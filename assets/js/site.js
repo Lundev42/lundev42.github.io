@@ -292,65 +292,134 @@
     var groups = section ? section.querySelectorAll(".peak-group") : [];
     if (!svg || !groups.length || !svg.getScreenCTM) return;
 
-    var open = null;
+    var open = {};      // groups whose peak names are showing (any number)
+    var hovered = null;
 
-    function show(name) {
-      if (name) section.setAttribute("data-peak-active", name);
-      else section.removeAttribute("data-peak-active");
-    }
-
-    function setOpen(name) {
-      open = name;
-      forEach(groups, function (g) {
-        var on = g.getAttribute("data-group") === name;
-        g.classList.toggle("is-open", on);
-        g.querySelector(".peak-group-name").setAttribute("aria-expanded", on ? "true" : "false");
+    function outlines() {
+      forEach(section.querySelectorAll(".peak-outline"), function (path) {
+        var name = path.getAttribute("data-group");
+        path.classList.toggle("is-on", !!open[name] || hovered === name);
       });
-      show(name);
     }
 
-    // Spread the labels of one row apart so none overlap: they keep their
-    // order and, in each run of touching labels, sit as close to their own
-    // peaks as they can (on average), inside the page.
-    function spread(items, width) {
-      var gap = 6, runs = [];
-      function settle(r) {
-        var sum = 0, off = 0, offs = [];
-        r.items.forEach(function (it) { offs.push(off + it.w / 2); off += it.w + gap; });
-        r.w = off - gap;
-        r.items.forEach(function (it, i) { sum += it.sx - offs[i]; });
-        r.left = Math.min(Math.max(sum / r.items.length, 8), width - 8 - r.w);
-        r.offs = offs;
-      }
-      items.forEach(function (it) {
-        var r = { items: [it] };
-        settle(r);
-        while (runs.length) {
-          var prev = runs[runs.length - 1];
-          if (prev.left + prev.w + gap <= r.left) break;
-          runs.pop();
-          r = { items: prev.items.concat(r.items) };
-          settle(r);
+    function toggle(g, on) {
+      var name = g.getAttribute("data-group");
+      if (on) open[name] = true; else delete open[name];
+      g.classList.toggle("is-open", on);
+      g.querySelector(".peak-group-name").setAttribute("aria-expanded", on ? "true" : "false");
+      outlines();
+    }
+
+    // Simple geometry for laying out the names.
+    function hitBox(a, b, pad) {
+      return a.l < b.r + pad && b.l < a.r + pad && a.t < b.b + pad && b.t < a.b + pad;
+    }
+    function cross(p1, p2, p3, p4) {
+      function o(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+      return o(p1, p2, p3) * o(p1, p2, p4) < 0 && o(p3, p4, p1) * o(p3, p4, p2) < 0;
+    }
+    function lineHitsBox(p, q, r) {
+      var inside = function (pt) { return pt.x > r.l && pt.x < r.r && pt.y > r.t && pt.y < r.b; };
+      if (inside(p) || inside(q)) return true;
+      var c = [{ x: r.l, y: r.t }, { x: r.r, y: r.t }, { x: r.r, y: r.b }, { x: r.l, y: r.b }];
+      for (var i = 0; i < 4; i++) if (cross(p, q, c[i], c[(i + 1) % 4])) return true;
+      return false;
+    }
+
+    // Each peak's name goes a little above its own top. Names are placed one
+    // at a time: each tries a few spots (straight above, a step higher, a
+    // little to either side) and takes the one with the shortest line that
+    // doesn't cover another name, cross another line or hide much of the
+    // outlined mountains. A handful of different orders are tried and the
+    // tidiest result wins.
+    function spot(it, placed, lead, width, minTop, rock) {
+      var best = null;
+      var tip = { x: it.sx, y: it.sy - 3 };
+      for (var k = 0; k < 4; k++) {
+        for (var s = 0; s <= 16; s++) {
+          var dx = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * it.w * 0.2;
+          var x = Math.min(Math.max(it.sx + dx, it.w / 2 + 8), width - it.w / 2 - 8);
+          var y = it.sy - lead - k * (it.h + 6);
+          var r = { l: x - it.w / 2, r: x + it.w / 2, t: y - it.h, b: y };
+          var foot = { x: x, y: y };
+          var len = Math.sqrt((x - it.sx) * (x - it.sx) + (y - it.sy) * (y - it.sy));
+          var cost = Math.abs(x - it.sx) * 0.6 + len * 0.6 + len * len / 120;
+          if (r.t < minTop) cost += 2000;
+          for (var i = 0; i < placed.length; i++) {
+            var o = placed[i];
+            if (hitBox(r, o.r, 4)) { cost += 5000; break; }
+            if (cross(foot, tip, o.foot, o.tip)) cost += 400;
+            if (lineHitsBox(foot, tip, o.r)) cost += 400;
+            if (lineHitsBox(o.foot, o.tip, r)) cost += 400;
+          }
+          for (var j = 0; j < rock.length; j++) {
+            var q = rock[j];
+            if (q.x > r.l - 2 && q.x < r.r + 2 && q.y > r.t - 2 && q.y < r.b + 2) cost += 12;
+          }
+          if (!best || cost < best.cost) best = { cost: cost, x: x, y: y, r: r, foot: foot, tip: tip };
         }
-        runs.push(r);
-      });
-      runs.forEach(function (r) {
-        r.items.forEach(function (it, i) { it.x = r.left + r.offs[i]; });
-      });
+      }
+      return best;
     }
 
-    // Each peak is given in the picture's own units. Its name sits in a row
-    // above the group's highest top, joined to its own top by a thin line;
-    // the group's name sits above that row. Peaks cropped away on narrow
-    // screens get no name, and a group with none in view is hidden.
+    function layout(items, lead, width, minTop, rock) {
+      var orders = [
+        items.slice().sort(function (a, b) { return a.sy - b.sy; }),
+        items.slice().sort(function (a, b) { return a.sx - b.sx; }),
+        items.slice().sort(function (a, b) { return b.sx - a.sx; }),
+        items.slice().sort(function (a, b) { return b.sy - a.sy; })
+      ];
+      var seed = 7;
+      for (var n = 0; n < 16; n++) {
+        var o = items.slice();
+        for (var i = o.length - 1; i > 0; i--) {
+          seed = (seed * 16807) % 2147483647;
+          var j = seed % (i + 1), t = o[i];
+          o[i] = o[j]; o[j] = t;
+        }
+        orders.push(o);
+      }
+      var bestTotal = Infinity, bestPlan = null;
+      orders.forEach(function (order) {
+        var placed = [], total = 0, plan = [];
+        for (var i = 0; i < order.length && total < bestTotal; i++) {
+          var b = spot(order[i], placed, lead, width, minTop, rock);
+          placed.push(b);
+          plan.push([order[i], b]);
+          total += b.cost;
+        }
+        if (total < bestTotal) { bestTotal = total; bestPlan = plan; }
+      });
+      (bestPlan || []).forEach(function (pair) { pair[0].x = pair[1].x; pair[0].y = pair[1].y; });
+    }
+
+    // Points along every outline, in screen pixels, so names can keep off
+    // the mountains they describe.
+    function rockPoints(m, box) {
+      var pts = [];
+      forEach(section.querySelectorAll(".peak-outline"), function (path) {
+        if (!path.getTotalLength) return;
+        var len = path.getTotalLength();
+        for (var i = 0; i <= 100; i++) {
+          var p = path.getPointAtLength(len * i / 100).matrixTransform(m);
+          pts.push({ x: p.x - box.left, y: p.y - box.top });
+        }
+      });
+      return pts;
+    }
+
+    // Peaks are given in the picture's own units. A group's name sits just
+    // above its highest top; opening the group lifts it clear of the names
+    // of its peaks. Peaks cropped away on narrow screens get no name, and a
+    // group with none in view is hidden.
     function place() {
       var m = svg.getScreenCTM();
       if (!m) return;
       var box = section.getBoundingClientRect();
-      var lead = parseFloat(getComputedStyle(section).getPropertyValue("--peak-lead")) || 26;
+      var lead = parseFloat(getComputedStyle(section).getPropertyValue("--peak-lead")) || 22;
       var pt = svg.createSVGPoint();
+      var all = [], per = [];
       forEach(groups, function (g) {
-        var title = g.querySelector(".peak-group-name");
         var items = [];
         forEach(g.querySelectorAll(".peak"), function (li) {
           pt.x = parseFloat(li.getAttribute("data-x"));
@@ -358,50 +427,57 @@
           var p = pt.matrixTransform(m);
           var it = { li: li, sx: p.x - box.left, sy: p.y - box.top, w: li.offsetWidth, h: li.offsetHeight };
           it.x = it.sx;
+          it.y = it.sy - lead;       // bottom of the name
           var inside = it.sx > 4 && it.sx < box.width - 4;
           li.classList.toggle("is-placed", inside);
-          if (inside) items.push(it);
+          if (inside) { items.push(it); all.push(it); }
         });
+        per.push({ g: g, items: items });
+      });
+      var inner = section.querySelector(".section-inner");
+      var minTop = inner ? inner.getBoundingClientRect().bottom - box.top + 12 : 0;
+      layout(all, lead, box.width, minTop, rockPoints(m, box));
+      forEach(all, function (it) {
+        var dx = it.sx - it.x, dy = it.sy - 3 - it.y;
+        it.li.style.left = it.x + "px";
+        it.li.style.top = it.y + "px";
+        it.li.style.setProperty("--lead-len", Math.max(0, Math.sqrt(dx * dx + dy * dy)) + "px");
+        it.li.style.setProperty("--lead-angle", -Math.atan2(dx, dy) + "rad");
+      });
+      per.forEach(function (o) {
+        var title = o.g.querySelector(".peak-group-name");
+        var items = o.items;
         title.classList.toggle("is-placed", items.length > 0);
         if (!items.length) {
-          if (open === g.getAttribute("data-group")) setOpen(null);
+          if (open[o.g.getAttribute("data-group")]) toggle(o.g, false);
           return;
         }
         var top = Math.min.apply(null, items.map(function (it) { return it.sy; }));
-        var rowH = Math.max.apply(null, items.map(function (it) { return it.h; }));
-        var row = top - lead;
-        spread(items, box.width);
-        forEach(items, function (it) {
-          var dx = it.sx - it.x, dy = it.sy - 3 - row;
-          it.li.style.left = it.x + "px";
-          it.li.style.top = row + "px";
-          it.li.style.setProperty("--lead-len", Math.max(0, Math.sqrt(dx * dx + dy * dy)) + "px");
-          it.li.style.setProperty("--lead-angle", -Math.atan2(dx, dy) + "rad");
-        });
+        var labelsTop = Math.min.apply(null, items.map(function (it) { return it.y - it.h; }));
         var lo = Math.min.apply(null, items.map(function (it) { return it.sx; }));
         var hi = Math.max.apply(null, items.map(function (it) { return it.sx; }));
         var half = title.offsetWidth / 2;
         var cx = Math.min(Math.max((lo + hi) / 2, half + 8), box.width - half - 8);
+        var bottom = top - 8;
         title.style.left = cx + "px";
-        title.style.top = (row - rowH - 6) + "px";
+        title.style.top = bottom + "px";
+        title.style.setProperty("--open-lift", Math.max(0, bottom - (labelsTop - 4)) + "px");
       });
     }
 
     forEach(groups, function (g) {
       var name = g.getAttribute("data-group");
       var title = g.querySelector(".peak-group-name");
-      title.addEventListener("mouseenter", function () { show(name); });
-      title.addEventListener("mouseleave", function () { show(open); });
-      title.addEventListener("focus", function () { show(name); });
-      title.addEventListener("blur", function () { show(open); });
-      title.addEventListener("click", function () { setOpen(open === name ? null : name); });
+      function hover(on) { hovered = on ? name : (hovered === name ? null : hovered); outlines(); }
+      title.addEventListener("mouseenter", function () { hover(true); });
+      title.addEventListener("mouseleave", function () { hover(false); });
+      title.addEventListener("focus", function () { hover(true); });
+      title.addEventListener("blur", function () { hover(false); });
+      title.addEventListener("click", function () { toggle(g, !open[name]); });
     });
 
-    document.addEventListener("click", function (e) {
-      if (open && !e.target.closest(".peak-group")) setOpen(null);
-    });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && open) setOpen(null);
+      if (e.key === "Escape") forEach(groups, function (g) { toggle(g, false); });
     });
 
     place();

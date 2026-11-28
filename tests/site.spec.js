@@ -1370,49 +1370,130 @@ test.describe("Mountain names over the About picture", () => {
     }
     await expect(page.locator("#om-meg .peak-map")).toHaveCount(0);
     await expect(page.locator('#om-meg a[href*="openstreetmap"]')).toHaveCount(0);
+    // the group name itself has no line
+    await expect(page.locator("#om-meg .peak-group-name .peak-lead")).toHaveCount(0);
   });
 
-  test("opening a group shows each peak's name, height and a line ending on its top", async ({ page }) => {
+  // Screen position of every summit in a group, worked out from the picture.
+  const summits = (page, g) =>
+    page.locator(`#om-meg .peak-group[data-group="${g}"] .peak`).evaluateAll((els) => {
+      const svg = document.querySelector("#om-meg .about-peaks");
+      const m = svg.getScreenCTM();
+      return els.map((el) => {
+        const pt = svg.createSVGPoint();
+        pt.x = +el.dataset.x; pt.y = +el.dataset.y;
+        const p = pt.matrixTransform(m);
+        return { x: p.x, y: p.y };
+      });
+    });
+
+  test("several groups stay open at once, each name with its height and a line ending on its top", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(PAGE_URL);
     for (const g of Object.keys(GROUPS)) {
-      const title = page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-group-name`);
-      await title.click();
-      await expect(title).toHaveAttribute("aria-expanded", "true");
-      await expect(page.locator("#om-meg")).toHaveAttribute("data-peak-active", g);
+      await page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-group-name`).click();
+    }
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(900);
+    for (const g of Object.keys(GROUPS)) {
+      await expect(page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-group-name`)).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator(`#om-meg .peak-outline[data-group="${g}"]`)).toHaveClass(/is-on/);
       await expect(page.locator(`#om-meg .peak-outline[data-group="${g}"]`)).toHaveCSS("opacity", "1");
       const peaks = page.locator(`#om-meg .peak-group[data-group="${g}"] .peak`);
       await expect(peaks).toHaveCount(GROUPS[g].length);
-      for (const li of await peaks.all()) {
-        await expect(li).toBeVisible();
-        const r = await li.evaluate((el) => {
-          const svg = document.querySelector("#om-meg .about-peaks");
-          const pt = svg.createSVGPoint();
-          pt.x = +el.dataset.x; pt.y = +el.dataset.y;
-          const top = pt.matrixTransform(svg.getScreenCTM());
-          const lead = el.querySelector(".peak-lead").getBoundingClientRect();
-          const box = el.getBoundingClientRect();
-          // the line's far end is the corner of its box away from the label
-          const endX = Math.abs(lead.left - (box.left + box.width / 2)) < 1 ? lead.right : lead.left;
-          return { dx: Math.abs(endX - top.x), dy: Math.abs(lead.bottom - top.y), above: box.bottom <= top.y };
-        });
-        expect(r.above).toBe(true);
-        expect(r.dx).toBeLessThan(3);
-        expect(r.dy).toBeLessThan(5);
+      for (const li of await peaks.all()) await expect(li).toBeVisible();
+      await expect(peaks.locator(".peak-alt").first()).toHaveText(/^\d{4} moh\.$/);
+      const tops = await summits(page, g);
+      const ends = await peaks.evaluateAll((els) => els.map((el) => {
+        const lead = el.querySelector(".peak-lead").getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        // the line's far end is the corner of its box away from the label
+        const endX = Math.abs(lead.left - (box.left + box.width / 2)) < 1 ? lead.right : lead.left;
+        return { x: endX, y: lead.bottom, bottom: box.bottom };
+      }));
+      ends.forEach((e, i) => {
+        expect(e.bottom).toBeLessThanOrEqual(tops[i].y);
+        expect(Math.abs(e.x - tops[i].x)).toBeLessThan(3);
+        expect(Math.abs(e.y - tops[i].y)).toBeLessThan(5);
+        // lines stay short: no name floats far above its mountain
+        expect(Math.hypot(e.x - tops[i].x, e.y - tops[i].y)).toBeLessThan(140);
+      });
+    }
+
+    // no two names cover each other, across all open groups
+    const boxes = await page.locator("#om-meg .peak:visible").evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { l: r.left, r: r.right, t: r.top, b: r.bottom, n: e.querySelector(".peak-title").textContent };
+    }));
+    expect(boxes.length).toBe(12);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], c = boxes[j];
+        const overlap = a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
+        expect(overlap, `${a.n} / ${c.n}`).toBe(false);
       }
     }
-    // labels in the open group never overlap each other
-    const boxes = await page.locator('#om-meg .peak-group[data-group="cinque"] .peak').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.right]));
-    for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);
+
+    // closing one group leaves the others open
     await page.locator('#om-meg .peak-group[data-group="cinque"] .peak-group-name').click();
-    await expect(page.locator("#om-meg")).not.toHaveAttribute("data-peak-active", /.*/);
     await expect(page.locator('#om-meg .peak-group[data-group="cinque"] .peak').first()).toBeHidden();
+    await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak').first()).toBeVisible();
+    await expect(page.locator('#om-meg .peak-group[data-group="odle"] .peak').first()).toBeVisible();
+    // Escape closes everything
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#om-meg .peak:visible")).toHaveCount(0);
+    await expect(page.locator('#om-meg .peak-group-name[aria-expanded="true"]')).toHaveCount(0);
   });
 
-  test("the group name itself has no line", async ({ page }) => {
+  test("group names have no box, sit just above their mountains and lift when opened", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await expect(page.locator("#om-meg .peak-group-name .peak-lead")).toHaveCount(0);
+    const title = page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name');
+    const look = await title.evaluate((el) => {
+      const cs = getComputedStyle(el), before = getComputedStyle(el, "::before");
+      return { bg: cs.backgroundColor, border: cs.borderTopWidth, beforeBg: before.backgroundColor, beforeContent: before.content };
+    });
+    expect(look.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(look.border).toBe("0px");
+    expect(look.beforeContent === "none" || look.beforeBg === "rgba(0, 0, 0, 0)").toBe(true);
+
+    const highest = Math.min(...(await summits(page, "trecime")).map((p) => p.y));
+    const closed = await title.boundingBox();
+    expect(closed.y + closed.height).toBeLessThanOrEqual(highest);
+    expect(highest - (closed.y + closed.height)).toBeLessThan(30);
+
+    await title.click();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(900);
+    const opened = await title.boundingBox();
+    expect(opened.y).toBeLessThan(closed.y - 10);
+    const labelsTop = Math.min(...(await page.locator('#om-meg .peak-group[data-group="trecime"] .peak').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))));
+    expect(opened.y + opened.height).toBeLessThanOrEqual(labelsTop);
   });
+
+  for (const width of [1280, 1024, 820, 390]) {
+    test(`with every group open at ${width}px no names overlap or leave the screen`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(PAGE_URL);
+      for (const t of await page.locator("#om-meg .peak-group-name:visible").all()) await t.click();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(900);
+      const boxes = await page.locator("#om-meg .peak:visible, #om-meg .peak-group-name:visible").evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, n: e.textContent.trim() };
+      }));
+      expect(boxes.length).toBeGreaterThan(3);
+      for (let i = 0; i < boxes.length; i++) {
+        expect(boxes[i].l).toBeGreaterThanOrEqual(0);
+        expect(boxes[i].r).toBeLessThanOrEqual(width);
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], c = boxes[j];
+          const overlap = a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1;
+          expect(overlap, `${a.n} / ${c.n}`).toBe(false);
+        }
+      }
+    });
+  }
 
   test("Dolomites caption, units and group name switch to English", async ({ page }) => {
     await page.goto(PAGE_URL);
