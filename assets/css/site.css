@@ -345,11 +345,11 @@ nav a.nav-active {
 }
 
 .theme-toggle svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -359,7 +359,7 @@ nav a.nav-active {
   stroke: none;
 }
 
-/* the palette's paint dots wear the five periods' colours, like a small
+/* the palette's paint dots wear the main periods' colours, like a small
    rainbow, so the button reads as "colours" at a glance */
 .theme-toggle svg .pal-dot {
   stroke: rgba(0, 0, 0, 0.45);
@@ -369,7 +369,6 @@ nav a.nav-active {
 .theme-toggle svg .pal-devonian { fill: #eeb04f; }
 .theme-toggle svg .pal-cambrian { fill: #4fcf8a; }
 .theme-toggle svg .pal-cretaceous { fill: #6384ff; }
-.theme-toggle svg .pal-quaternary { fill: #7c6cf0; }
 
 /* ── Colour theme picker ── */
 .theme-picker {

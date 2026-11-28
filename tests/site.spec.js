@@ -419,18 +419,22 @@ test.describe("Colour theme picker", () => {
     await expect(page.locator('.theme-option[data-theme-value="devonian"] .theme-icon svg .ti-eye')).toHaveCount(1);
   });
 
-  test("the palette button shows a rainbow of the five period colours", async ({ page }) => {
+  test("the palette button shows a rainbow of the main period colours, at the language button's height", async ({ page }) => {
     for (const theme of ["cretaceous", "quaternary"]) {
       if (theme !== "cretaceous") await choose(page, theme);
       const fills = await page.locator("#theme-toggle svg .pal-dot").evaluateAll((dots) =>
         dots.map((d) => getComputedStyle(d).fill)
       );
-      expect(fills).toHaveLength(5);
-      expect(new Set(fills).size).toBe(5);
+      expect(fills).toHaveLength(4);
+      expect(new Set(fills).size).toBe(4);
       // none of them is the plain outline colour of the button
       const outline = await page.locator("#theme-toggle").evaluate((b) => getComputedStyle(b).color);
       for (const f of fills) expect(f).not.toBe(outline);
     }
+    const heights = await page.evaluate(() =>
+      ["#theme-toggle", ".lang-toggle"].map((s) => document.querySelector(s).getBoundingClientRect().height)
+    );
+    expect(heights[0]).toBe(heights[1]);
   });
 
   for (const [theme, expected] of Object.entries(THEMES)) {
