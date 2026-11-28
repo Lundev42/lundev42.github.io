@@ -535,7 +535,7 @@
       var m = svg.getScreenCTM();
       if (!m) return;
       var box = section.getBoundingClientRect();
-      var lead = parseFloat(getComputedStyle(section).getPropertyValue("--peak-lead")) || 22;
+      var lead = parseFloat(getComputedStyle(section).getPropertyValue("--peak-lead")) || 15;
       var pt = svg.createSVGPoint();
       var all = [], per = [];
       forEach(groups, function (g) {
