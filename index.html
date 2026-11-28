@@ -461,10 +461,17 @@
       visibility: hidden;
     }
 
-    #om-meg .peak-group-name.is-placed { visibility: visible; }
+    /* the group names stay hidden until "Dolomittene, Italia" is clicked,
+       then fade in one after another */
+    #om-meg.names-on .peak-group-name.is-placed {
+      visibility: visible;
+      opacity: 1;
+      transition: transform 0.5s var(--ease-out-quart), opacity 0.45s ease var(--appear-delay, 0s), visibility 0s;
+    }
+    #om-meg .peak-group:nth-child(2) { --appear-delay: 0.08s; }
+    #om-meg .peak-group:nth-child(3) { --appear-delay: 0.16s; }
 
     /* same soft, borderless blur as the photo captions */
-    #om-meg .peak::before,
     #om-meg .scene-caption::before {
       content: "";
       position: absolute;
@@ -492,7 +499,8 @@
       cursor: pointer;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.5);
       transform: translate(-50%, calc(-100% - var(--lift, 0px)));
-      transition: transform 0.5s var(--ease-out-quart);
+      opacity: 0;
+      transition: transform 0.5s var(--ease-out-quart), opacity 0.25s ease, visibility 0s linear 0.25s;
     }
 
     #om-meg .peak-group.is-open .peak-group-name {
@@ -519,19 +527,23 @@
 
     #om-meg .peak-group-name:focus:not(:focus-visible) { outline: none; }
 
+    /* keyboard focus: no box, the underline shows instead and the name
+       gets a soft glow in the theme colour */
     #om-meg .peak-group-name:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-      border-radius: 6px;
+      outline: none;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 12px var(--accent);
     }
+    #om-meg .peak-group-name:focus-visible::after { transform: scaleX(0.35); }
+    #om-meg .peak-group.is-open .peak-group-name:focus-visible::after { transform: scaleX(1); }
 
     /* each peak: name and height, with a thin line down to its top */
     #om-meg .peak {
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 4px 9px 5px;
+      padding: 2px 4px 3px;
       line-height: 1.2;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.55), 0 0 3px rgba(0, 0, 0, 0.5);
       opacity: 0;
       transform: translate(-50%, calc(-100% + 6px));
       transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
@@ -577,6 +589,12 @@
       margin: 0;
       padding: 10px 18px;
       isolation: isolate;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      background: none;
+      font: inherit;
       font-size: 0.85rem;
       font-style: italic;
       line-height: 1.4;
@@ -584,12 +602,64 @@
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
     }
 
+    /* with scripts on, the caption is the switch for the mountain names */
+    .js #om-meg .scene-caption { cursor: pointer; }
+    .js #om-meg .scene-caption:hover::before,
+    .js #om-meg .scene-caption[aria-expanded="true"]::before { background: rgba(15, 17, 23, 0.42); }
+    #om-meg .scene-caption:focus:not(:focus-visible) { outline: none; }
+    #om-meg .scene-caption:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+    /* a small tapping hand tells readers the caption does something */
+    #om-meg .tap-hint { display: none; }
+    .js #om-meg .tap-hint {
+      display: block;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+      transform-origin: 50% 80%;
+      animation: tap-hint 2.6s ease-in-out infinite;
+    }
+    #om-meg .tap-hint .tap-ray { opacity: 0; animation: tap-ray 2.6s ease-in-out infinite; }
+    #om-meg .scene-caption[aria-expanded="true"] .tap-hint,
+    #om-meg .scene-caption[aria-expanded="true"] .tap-ray { animation: none; }
+
+    @keyframes tap-hint {
+      0%, 60%, 100% { transform: translateY(0) scale(1); }
+      70% { transform: translateY(2px) scale(0.92); }
+      80% { transform: translateY(0) scale(1); }
+    }
+    @keyframes tap-ray {
+      0%, 66%, 100% { opacity: 0; }
+      72%, 82% { opacity: 1; }
+    }
+
     /* Mid-size screens: the Odles tops sit close together, so their names
        are a touch smaller to keep the lines short. */
     @media (min-width: 769px) and (max-width: 1180px) {
-      #om-meg .peak { padding: 3px 7px 4px; }
+      #om-meg .peak { padding: 2px 3px 3px; }
       #om-meg .peak-title { font-size: 0.66rem; }
       #om-meg .peak-alt { font-size: 0.6rem; }
+    }
+
+    /* the pale ice-age sky: dark names with a light halo read better */
+    [data-theme="quaternary"] #om-meg .peak-group-name,
+    [data-theme="quaternary"] #om-meg .peak {
+      color: #142033;
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.8), 0 0 16px rgba(255, 255, 255, 0.5);
+    }
+    [data-theme="quaternary"] #om-meg .peak-alt { color: rgba(20, 32, 51, 0.82); }
+    [data-theme="quaternary"] #om-meg .peak-lead {
+      border-left-color: rgba(20, 32, 51, 0.7);
+      filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.8));
+    }
+    [data-theme="quaternary"] #om-meg .peak-group-name:focus-visible {
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 12px var(--accent);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -597,6 +667,8 @@
       #om-meg .peak-group-name,
       #om-meg .peak-group-name::after,
       #om-meg .peak { transition: none; }
+      #om-meg .tap-hint, #om-meg .tap-hint .tap-ray { animation: none; }
+      #om-meg .tap-hint .tap-ray { opacity: 1; }
     }
 
     /* scene-tones:start */
@@ -1911,12 +1983,12 @@
         --scene-min-h: var(--scene-h);
         --scene-pb: calc(var(--scene-h) * 0.86 + var(--scene-gap));
         /* room for the mountain names above the summits */
-        --scene-gap: 104px;
+        --scene-gap: 124px;
       }
 
       #om-meg { --peak-lead: 14px; }
       #om-meg .peak-group-name { font-size: 0.76rem; }
-      #om-meg .peak { padding: 3px 7px 4px; }
+      #om-meg .peak { padding: 2px 3px 3px; }
       #om-meg .peak-title { font-size: 0.66rem; }
       #om-meg .peak-alt { font-size: 0.62rem; }
       #om-meg .scene-caption { right: 8px; bottom: 10px; font-size: 0.78rem; }
@@ -3737,7 +3809,7 @@
       </svg>
       <!-- Group names sit above their peaks (placed by site.js); tapping one
            shows the name and height of each peak, with a line to its top. -->
-      <div class="peak-groups">
+      <div class="peak-groups" id="peak-groups">
         <div class="peak-group" data-group="odle">
           <button type="button" class="peak-group-name" aria-expanded="false" aria-controls="peaks-odle" data-i18n="peaks.odle.name">Odles / Geisler</button>
           <ul class="peak-list" id="peaks-odle">
@@ -3760,13 +3832,14 @@
           <button type="button" class="peak-group-name" aria-expanded="false" aria-controls="peaks-cinque" data-i18n="peaks.cinque.name">Cinque Torri</button>
           <ul class="peak-list" id="peaks-cinque">
             <li class="peak" data-x="1612.6" data-y="763.3"><span class="peak-title">Torre Inglese</span> <span class="peak-alt">2240 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
-            <li class="peak" data-x="1815.2" data-y="663.1"><span class="peak-title">Torre Quarta Alta</span> <span class="peak-alt">2240 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
+            <li class="peak" data-x="1815.2" data-y="663.1" data-nudge="-0.3"><span class="peak-title">Torre Quarta Alta</span> <span class="peak-alt">2240 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
             <li class="peak" data-x="1938.2" data-y="693.2"><span class="peak-title">Torre Latina</span> <span class="peak-alt">2300 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
-            <li class="peak" data-x="2195.9" data-y="403.3"><span class="peak-title">Torre Grande</span> <span class="peak-alt">2361 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
+            <li class="peak" data-x="2195.9" data-y="403.3" data-nudge="0.3"><span class="peak-title">Torre Grande</span> <span class="peak-alt">2361 <span data-i18n="peaks.unit">moh.</span></span><span class="peak-lead" aria-hidden="true"></span></li>
           </ul>
         </div>
       </div>
-      <p class="scene-caption" data-i18n="peaks.caption">Dolomittene, Italia</p>
+      <button type="button" class="scene-caption" aria-expanded="false" aria-controls="peak-groups" data-i18n-aria-label="peaks.toggle"
+              aria-label="Dolomittene, Italia: vis navnene på fjellene"><span data-i18n="peaks.caption">Dolomittene, Italia</span><svg class="tap-hint" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 12V5a1.5 1.5 0 0 1 3 0v6.5"/><path d="M12.5 10.5a1.5 1.5 0 0 1 3 0v1.5"/><path d="M15.5 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-1a5.5 5.5 0 0 1-4.2-2l-2.6-3.3a1.5 1.5 0 0 1 2.3-1.9l1.5 1.7"/><path class="tap-ray" d="M6.6 5.2 5.2 4.3M7.2 2.6 6.6 1.2M15.4 5.2l1.4-.9M14.8 2.6l.6-1.4"/></svg></button>
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="about.title">Om meg</h2>
@@ -4083,6 +4156,7 @@
         "hero.caption": "Fin utsikt over Visdalen på vei opp til Galdhøpiggen",
         "peaks.unit": "moh.",
         "peaks.caption": "Dolomittene, Italia",
+        "peaks.toggle": "Dolomittene, Italia: vis navnene på fjellene",
         "peaks.odle.name": "Odles / Geisler",
         "peaks.trecime.name": "Tre Cime di Lavaredo",
         "peaks.cinque.name": "Cinque Torri",
@@ -4155,6 +4229,7 @@
         "hero.caption": "A fine view over Visdalen on the way up to Galdhøpiggen",
         "peaks.unit": "m",
         "peaks.caption": "The Dolomites, Italy",
+        "peaks.toggle": "The Dolomites, Italy: show the mountain names",
         "peaks.odle.name": "Odles Group / Geisler Peaks",
         "peaks.trecime.name": "Tre Cime di Lavaredo",
         "peaks.cinque.name": "Cinque Torri",

@@ -318,7 +318,9 @@
       function o(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
       return o(p1, p2, p3) * o(p1, p2, p4) < 0 && o(p3, p4, p1) * o(p3, p4, p2) < 0;
     }
-    function lineHitsBox(p, q, r) {
+    function lineHitsBox(p, q, r0, pad) {
+      pad = pad || 0;
+      var r = { l: r0.l - pad, r: r0.r + pad, t: r0.t - pad, b: r0.b + pad };
       var inside = function (pt) { return pt.x > r.l && pt.x < r.r && pt.y > r.t && pt.y < r.b; };
       if (inside(p) || inside(q)) return true;
       var c = [{ x: r.l, y: r.t }, { x: r.r, y: r.t }, { x: r.r, y: r.b }, { x: r.l, y: r.b }];
@@ -326,51 +328,101 @@
       return false;
     }
 
-    // Each peak's name goes a little above its own top. Names are placed one
-    // at a time: each tries a few spots (straight above, a step higher, a
-    // little to either side) and takes the one with the shortest line that
-    // doesn't cover another name, cross another line or hide much of the
-    // outlined mountains. A handful of different orders are tried and the
-    // tidiest result wins.
-    function spot(it, placed, lead, width, minTop, rock) {
-      var best = null;
+    // Each peak's name goes a little above its own top. Every name has a
+    // set of possible spots (straight above, a step or more higher, a little
+    // to either side). A spot costs more the longer its line is, and much
+    // more if the name covers another name, its line passes through or close
+    // to another name, crosses another line, runs in front of a mountain or
+    // swaps places with a neighbouring peak's name.
+    function spots(it, lead, width) {
+      var list = [];
       var tip = { x: it.sx, y: it.sy - 3 };
-      for (var k = 0; k < 4; k++) {
-        for (var s = 0; s <= 16; s++) {
-          var dx = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * it.w * 0.2;
-          var x = Math.min(Math.max(it.sx + dx, it.w / 2 + 8), width - it.w / 2 - 8);
-          var y = it.sy - lead - k * (it.h + 6);
-          var r = { l: x - it.w / 2, r: x + it.w / 2, t: y - it.h, b: y };
-          var foot = { x: x, y: y };
+      for (var k = 0; k < 5; k++) {
+        for (var s = 0; s <= 24; s++) {
+          var dx = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * it.w * 0.15;
+          var x = Math.min(Math.max(it.ideal + dx, it.w / 2 + 8), width - it.w / 2 - 8);
+          var y = it.sy - lead - k * (it.h + 4);
           var len = Math.sqrt((x - it.sx) * (x - it.sx) + (y - it.sy) * (y - it.sy));
-          var cost = Math.abs(x - it.sx) * 0.6 + len * 0.6 + len * len / 120;
-          if (r.t < minTop) cost += 2000;
-          for (var i = 0; i < placed.length; i++) {
-            var o = placed[i];
-            if (hitBox(r, o.r, 4)) { cost += 5000; break; }
-            if (cross(foot, tip, o.foot, o.tip)) cost += 400;
-            if (lineHitsBox(foot, tip, o.r)) cost += 400;
-            if (lineHitsBox(o.foot, o.tip, r)) cost += 400;
-          }
-          for (var j = 0; j < rock.length; j++) {
-            var q = rock[j];
-            if (q.x > r.l - 2 && q.x < r.r + 2 && q.y > r.t - 2 && q.y < r.b + 2) cost += 12;
-          }
-          if (!best || cost < best.cost) best = { cost: cost, x: x, y: y, r: r, foot: foot, tip: tip };
+          list.push({
+            x: x, y: y, tip: tip, foot: { x: x, y: y }, group: it.group, sx: it.sx,
+            r: { l: x - it.w / 2, r: x + it.w / 2, t: y - it.h, b: y },
+            base: Math.abs(x - it.ideal) * 0.6 + len * 0.6 + len * len / 120
+          });
         }
+      }
+      return list;
+    }
+
+    // The part of a spot's cost that doesn't depend on the other names:
+    // its line, the space above the picture and the rock.
+    function fixedCost(c, blocks, rock) {
+      var cost = c.base, r = c.r, foot = c.foot, tip = c.tip;
+      if (r.t < 4) cost += 2000;
+      for (var k = 0; k < blocks.length; k++) if (hitBox(r, blocks[k], 12)) cost += 2000;
+      // a line running in front of the rock, away from its own top
+      var lo = Math.min(c.x, tip.x), hi = Math.max(c.x, tip.x);
+      for (var j = 1; j < rock.length; j++) {
+        var a = rock[j - 1], b = rock[j];
+        if (a.line !== b.line) continue;
+        if (Math.max(a.x, b.x) < lo || Math.min(a.x, b.x) > hi) continue;
+        if (Math.abs(a.x - tip.x) + Math.abs(a.y - tip.y) < 12) continue;
+        if (cross(foot, tip, a, b)) cost += 500;
+      }
+      for (j = 0; j < rock.length; j++) {
+        var q = rock[j];
+        if (q.x > r.l - 2 && q.x < r.r + 2 && q.y > r.t - 2 && q.y < r.b + 2) cost += 12;
+      }
+      return cost;
+    }
+
+    function score(c, others) {
+      var cost = c.fixed, r = c.r, foot = c.foot, tip = c.tip;
+      for (var i = 0; i < others.length; i++) {
+        var o = others[i];
+        if (hitBox(r, o.r, 4)) return cost + 5000;
+        if (cross(foot, tip, o.foot, o.tip)) cost += 400;
+        if (lineHitsBox(foot, tip, o.r, 2)) cost += 500;
+        else if (lineHitsBox(foot, tip, o.r, 10)) cost += 100;
+        if (lineHitsBox(o.foot, o.tip, r, 2)) cost += 500;
+        else if (lineHitsBox(o.foot, o.tip, r, 10)) cost += 100;
+        if (o.group === c.group && (o.sx - c.sx) * (o.foot.x - c.x) < 0) cost += 300;
+      }
+      return cost;
+    }
+
+    // spots are kept cheapest-first, so the search can stop early
+    function spot(it, others) {
+      var best = null;
+      for (var i = 0; i < it.spots.length; i++) {
+        var c = it.spots[i];
+        if (best && c.fixed >= best.cost) break;
+        var cost = score(c, others);
+        if (!best || cost < best.cost) best = { c: c, cost: cost };
       }
       return best;
     }
 
-    function layout(items, lead, width, minTop, rock) {
+    // Place the names one after another in many different orders, tidy the
+    // best few by moving each name again knowing where all the others are,
+    // then give the worst-placed name a few other spots and let its
+    // neighbours settle around it. The tidiest result wins.
+    function layout(items, lead, width, blocks, rock) {
+      items.forEach(function (it) {
+        it.spots = spots(it, lead, width);
+        it.spots.forEach(function (c) { c.fixed = fixedCost(c, blocks, rock); });
+        it.spots.sort(function (a, b) { return a.fixed - b.fixed; });
+      });
+      var bySy = items.slice().sort(function (a, b) { return a.sy - b.sy; });
       var orders = [
-        items.slice().sort(function (a, b) { return a.sy - b.sy; }),
+        bySy,
         items.slice().sort(function (a, b) { return a.sx - b.sx; }),
-        items.slice().sort(function (a, b) { return b.sx - a.sx; }),
-        items.slice().sort(function (a, b) { return b.sy - a.sy; })
+        items.slice().sort(function (a, b) { return b.sx - a.sx; })
       ];
+      items.forEach(function (first) {
+        orders.push([first].concat(bySy.filter(function (it) { return it !== first; })));
+      });
       var seed = 7;
-      for (var n = 0; n < 16; n++) {
+      for (var n = 0; n < 10; n++) {
         var o = items.slice();
         for (var i = o.length - 1; i > 0; i--) {
           seed = (seed * 16807) % 2147483647;
@@ -379,18 +431,75 @@
         }
         orders.push(o);
       }
-      var bestTotal = Infinity, bestPlan = null;
-      orders.forEach(function (order) {
-        var placed = [], total = 0, plan = [];
-        for (var i = 0; i < order.length && total < bestTotal; i++) {
-          var b = spot(order[i], placed, lead, width, minTop, rock);
-          placed.push(b);
-          plan.push([order[i], b]);
-          total += b.cost;
+
+      function others(plan, skip) {
+        var out = [];
+        for (var i = 0; i < plan.length; i++) if (plan[i] && i !== skip) out.push(plan[i].c);
+        return out;
+      }
+      function settle(plan, which, passes) {
+        for (var pass = 0; pass < passes; pass++) {
+          var changed = false;
+          which.forEach(function (i) {
+            var nb = spot(items[i], others(plan, i));
+            if (!plan[i] || nb.c !== plan[i].c) changed = true;
+            plan[i] = nb;
+          });
+          if (!changed) break;
         }
-        if (total < bestTotal) { bestTotal = total; bestPlan = plan; }
+      }
+      function total(plan) {
+        var sum = 0;
+        for (var i = 0; i < plan.length; i++) {
+          plan[i].cost = score(plan[i].c, others(plan, i));
+          sum += plan[i].cost;
+        }
+        return sum;
+      }
+      var all = items.map(function (_, i) { return i; });
+
+      var plans = orders.map(function (order) {
+        var plan = new Array(items.length);
+        order.forEach(function (it) {
+          var i = items.indexOf(it);
+          plan[i] = spot(it, others(plan, i));
+        });
+        return { plan: plan, total: total(plan) };
       });
-      (bestPlan || []).forEach(function (pair) { pair[0].x = pair[1].x; pair[0].y = pair[1].y; });
+      plans.sort(function (a, b) { return a.total - b.total; });
+
+      var best = null;
+      plans.slice(0, 4).forEach(function (cand) {
+        var plan = cand.plan.slice();
+        settle(plan, all, 4);
+        var sum = total(plan);
+        // repair: try the worst name elsewhere and let its group settle
+        for (var round = 0; round < 3; round++) {
+          var w = 0;
+          for (var i = 1; i < plan.length; i++) if (plan[i].cost > plan[w].cost) w = i;
+          if (plan[w].cost < 250) break;
+          var mates = all.filter(function (k) { return k !== w && items[k].group === items[w].group; });
+          var free = plan.map(function (p, k) { return mates.indexOf(k) < 0 && k !== w ? p : null; });
+          var picks = items[w].spots.map(function (c) {
+            return { c: c, cost: score(c, others(free, w)) };
+          }).sort(function (a, b) { return a.cost - b.cost; }).slice(0, 12);
+          var improved = false;
+          picks.forEach(function (pick) {
+            var trial = plan.slice();
+            mates.forEach(function (k) { trial[k] = null; });
+            trial[w] = pick;
+            mates.slice().sort(function (a, b) { return items[a].sy - items[b].sy; }).forEach(function (k) {
+              trial[k] = spot(items[k], others(trial, k));
+            });
+            settle(trial, mates, 2);
+            var tsum = total(trial);
+            if (tsum < sum - 1) { plan = trial; sum = tsum; improved = true; }
+          });
+          if (!improved) break;
+        }
+        if (!best || sum < best.total) best = { plan: plan, total: sum };
+      });
+      if (best) best.plan.forEach(function (p, i) { items[i].x = p.c.x; items[i].y = p.c.y; });
     }
 
     // Points along every outline, in screen pixels, so names can keep off
@@ -400,9 +509,9 @@
       forEach(section.querySelectorAll(".peak-outline"), function (path) {
         if (!path.getTotalLength) return;
         var len = path.getTotalLength();
-        for (var i = 0; i <= 100; i++) {
-          var p = path.getPointAtLength(len * i / 100).matrixTransform(m);
-          pts.push({ x: p.x - box.left, y: p.y - box.top });
+        for (var i = 0; i <= 160; i++) {
+          var p = path.getPointAtLength(len * i / 160).matrixTransform(m);
+          pts.push({ x: p.x - box.left, y: p.y - box.top, line: path });
         }
       });
       return pts;
@@ -425,7 +534,9 @@
           pt.x = parseFloat(li.getAttribute("data-x"));
           pt.y = parseFloat(li.getAttribute("data-y"));
           var p = pt.matrixTransform(m);
-          var it = { li: li, sx: p.x - box.left, sy: p.y - box.top, w: li.offsetWidth, h: li.offsetHeight };
+          var it = { li: li, group: g, sx: p.x - box.left, sy: p.y - box.top, w: li.offsetWidth, h: li.offsetHeight };
+          // a few names sit a little to one side of their top by choice
+          it.ideal = it.sx + (parseFloat(li.getAttribute("data-nudge")) || 0) * it.w;
           it.x = it.sx;
           it.y = it.sy - lead;       // bottom of the name
           var inside = it.sx > 4 && it.sx < box.width - 4;
@@ -434,9 +545,13 @@
         });
         per.push({ g: g, items: items });
       });
-      var inner = section.querySelector(".section-inner");
-      var minTop = inner ? inner.getBoundingClientRect().bottom - box.top + 12 : 0;
-      layout(all, lead, box.width, minTop, rockPoints(m, box));
+      // the text and the photo above the picture stay clear of the names
+      var blocks = [];
+      forEach(section.querySelectorAll(".text-col > *, .media-col img"), function (el) {
+        var b = el.getBoundingClientRect();
+        if (b.width && b.height) blocks.push({ l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top });
+      });
+      layout(all, lead, box.width, blocks, rockPoints(m, box));
       forEach(all, function (it) {
         var dx = it.sx - it.x, dy = it.sy - 3 - it.y;
         it.li.style.left = it.x + "px";
@@ -461,7 +576,7 @@
         var bottom = top - 8;
         title.style.left = cx + "px";
         title.style.top = bottom + "px";
-        title.style.setProperty("--open-lift", Math.max(0, bottom - (labelsTop - 4)) + "px");
+        title.style.setProperty("--open-lift", Math.max(0, bottom - (labelsTop - 10)) + "px");
       });
     }
 
@@ -480,12 +595,36 @@
       if (e.key === "Escape") forEach(groups, function (g) { toggle(g, false); });
     });
 
+    // "Dolomittene, Italia" in the corner shows or hides the mountain names
+    var caption = section.querySelector(".scene-caption");
+    if (caption) {
+      caption.addEventListener("click", function () {
+        var on = !section.classList.contains("names-on");
+        section.classList.toggle("names-on", on);
+        caption.setAttribute("aria-expanded", on ? "true" : "false");
+        if (!on) {
+          forEach(groups, function (g) { toggle(g, false); });
+          hovered = null;
+          outlines();
+        }
+        place();
+      });
+    }
+
+    // many size changes can arrive at once; lay the names out once per frame
+    var queued = false;
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      (window.requestAnimationFrame || setTimeout)(function () { queued = false; place(); });
+    }
+
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("load", place);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("load", schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
     if (window.ResizeObserver) {
-      var ro = new ResizeObserver(place);
+      var ro = new ResizeObserver(schedule);
       ro.observe(section);
       forEach(section.querySelectorAll(".peak-group-name, .peak"), function (el) { ro.observe(el); });
     }

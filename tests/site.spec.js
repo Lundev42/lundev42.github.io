@@ -1352,6 +1352,15 @@ test.describe("Course tables", () => {
   });
 });
 
+// The mountain names only appear after the caption in the picture's corner
+// is clicked.
+async function showNames(page) {
+  const caption = page.locator("#om-meg .scene-caption");
+  await caption.scrollIntoViewIfNeeded();
+  await caption.click();
+  await expect(caption).toHaveAttribute("aria-expanded", "true");
+}
+
 test.describe("Mountain names over the About picture", () => {
   const GROUPS = {
     odle: ["Furchetta", "Sas Rigais", "Odla di Funes", "Campanile di Funes", "Gran Fermeda"],
@@ -1359,9 +1368,22 @@ test.describe("Mountain names over the About picture", () => {
     cinque: ["Torre Inglese", "Torre Quarta Alta", "Torre Latina", "Torre Grande"],
   };
 
-  test("three group names over the peaks, peak names hidden until a group is opened", async ({ page }) => {
+  test("the caption in the corner shows the three group names; a group shows its peaks", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(PAGE_URL);
+    const caption = page.locator("#om-meg .scene-caption");
+    await expect(caption).toHaveJSProperty("tagName", "BUTTON");
+    await expect(caption).toHaveAttribute("aria-expanded", "false");
+    await expect(caption).toHaveAttribute("aria-label", "Dolomittene, Italia: vis navnene på fjellene");
+    // a small hand beside the caption shows it can be clicked
+    await expect(caption.locator(".tap-hint")).toBeVisible();
+    await expect(caption).toHaveCSS("cursor", "pointer");
+    // nothing is named until the caption is clicked
+    await expect(page.locator("#om-meg .peak-group-name:visible")).toHaveCount(0);
+    await expect(page.locator("#om-meg .peak:visible")).toHaveCount(0);
+
+    await caption.click();
+    await expect(caption).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#om-meg .peak-group-name")).toHaveText(["Odles / Geisler", "Tre Cime di Lavaredo", "Cinque Torri"]);
     for (const g of Object.keys(GROUPS)) {
       await expect(page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-title`)).toHaveText(GROUPS[g]);
@@ -1372,7 +1394,84 @@ test.describe("Mountain names over the About picture", () => {
     await expect(page.locator('#om-meg a[href*="openstreetmap"]')).toHaveCount(0);
     // the group name itself has no line
     await expect(page.locator("#om-meg .peak-group-name .peak-lead")).toHaveCount(0);
+
+    // a group then shows its peaks; clicking the caption again hides everything
+    await page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name').click();
+    await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak').first()).toBeVisible();
+    await caption.click();
+    await expect(caption).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#om-meg .peak-group-name:visible")).toHaveCount(0);
+    await expect(page.locator("#om-meg .peak:visible")).toHaveCount(0);
+    await expect(page.locator("#om-meg .peak-outline.is-on")).toHaveCount(0);
+    // and showing the names again starts with every group closed
+    await caption.click();
+    await expect(page.locator('#om-meg .peak-group-name[aria-expanded="true"]')).toHaveCount(0);
   });
+
+  test("peak names have no box, and keyboard focus on a group name draws no box either", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await showNames(page);
+    const title = page.locator('#om-meg .peak-group[data-group="odle"] .peak-group-name');
+    await title.click();
+    await page.keyboard.press("Shift");
+    const focus = await title.evaluate((el) => ({ focused: document.activeElement === el, outline: getComputedStyle(el).outlineStyle }));
+    expect(focus.focused).toBe(true);
+    expect(focus.outline).toBe("none");
+    const peak = page.locator('#om-meg .peak-group[data-group="odle"] .peak').first();
+    await expect(peak).toBeVisible();
+    const look = await peak.evaluate((el) => {
+      const cs = getComputedStyle(el), before = getComputedStyle(el, "::before");
+      return { bg: cs.backgroundColor, filter: cs.backdropFilter, before: before.content, beforeBg: before.backgroundColor };
+    });
+    expect(look.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(look.filter === "none" || look.filter === "").toBe(true);
+    expect(look.before === "none" || look.beforeBg === "rgba(0, 0, 0, 0)").toBe(true);
+  });
+
+  for (const width of [1920, 1440, 1280]) {
+    test(`at ${width}px no line runs in front of a mountain`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(PAGE_URL);
+      await showNames(page);
+      for (const t of await page.locator("#om-meg .peak-group-name:visible").all()) await t.click();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(900);
+      const hits = await page.evaluate(() => {
+        const svg = document.querySelector("#om-meg .about-peaks");
+        const m = svg.getScreenCTM();
+        const lines = [];
+        document.querySelectorAll("#om-meg .peak-outline").forEach((path) => {
+          const len = path.getTotalLength(), pts = [];
+          for (let i = 0; i <= 600; i++) pts.push(path.getPointAtLength((len * i) / 600).matrixTransform(m));
+          lines.push(pts);
+        });
+        const cross = (p1, p2, p3, p4) => {
+          const o = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+          return o(p1, p2, p3) * o(p1, p2, p4) < 0 && o(p3, p4, p1) * o(p3, p4, p2) < 0;
+        };
+        const out = [];
+        document.querySelectorAll("#om-meg .peak").forEach((li) => {
+          if (!li.classList.contains("is-placed")) return;
+          const pt = svg.createSVGPoint();
+          pt.x = +li.dataset.x; pt.y = +li.dataset.y;
+          const top = pt.matrixTransform(m);
+          const box = li.getBoundingClientRect();
+          const foot = { x: box.left + box.width / 2, y: box.bottom };
+          // stop the check a little short of the top the line points at
+          const d = Math.hypot(top.x - foot.x, top.y - foot.y);
+          const end = { x: top.x - ((top.x - foot.x) * 14) / d, y: top.y - ((top.y - foot.y) * 14) / d };
+          for (const pts of lines) {
+            for (let i = 1; i < pts.length; i++) {
+              if (cross(foot, end, pts[i - 1], pts[i])) { out.push(li.querySelector(".peak-title").textContent); return; }
+            }
+          }
+        });
+        return out;
+      });
+      expect(hits).toEqual([]);
+    });
+  }
 
   // Screen position of every summit in a group, worked out from the picture.
   const summits = (page, g) =>
@@ -1390,6 +1489,7 @@ test.describe("Mountain names over the About picture", () => {
   test("several groups stay open at once, each name with its height and a line ending on its top", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(PAGE_URL);
+    await showNames(page);
     for (const g of Object.keys(GROUPS)) {
       await page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-group-name`).click();
     }
@@ -1448,6 +1548,7 @@ test.describe("Mountain names over the About picture", () => {
   test("group names have no box, sit just above their mountains and lift when opened", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
+    await showNames(page);
     const title = page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name');
     const look = await title.evaluate((el) => {
       const cs = getComputedStyle(el), before = getComputedStyle(el, "::before");
@@ -1475,6 +1576,7 @@ test.describe("Mountain names over the About picture", () => {
     test(`with every group open at ${width}px no names overlap or leave the screen`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(PAGE_URL);
+      await showNames(page);
       for (const t of await page.locator("#om-meg .peak-group-name:visible").all()) await t.click();
       await page.mouse.move(2, 2);
       await page.waitForTimeout(900);
@@ -1497,9 +1599,11 @@ test.describe("Mountain names over the About picture", () => {
 
   test("Dolomites caption, units and group name switch to English", async ({ page }) => {
     await page.goto(PAGE_URL);
+    await showNames(page);
     await expect(page.locator("#om-meg .scene-caption")).toHaveText("Dolomittene, Italia");
     await page.click(".lang-toggle");
     await expect(page.locator("#om-meg .scene-caption")).toHaveText("The Dolomites, Italy");
+    await expect(page.locator("#om-meg .scene-caption")).toHaveAttribute("aria-label", "The Dolomites, Italy: show the mountain names");
     await expect(page.locator('#om-meg .peak-group[data-group="odle"] .peak-group-name')).toHaveText("Odles Group / Geisler Peaks");
     await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak-alt').nth(1)).toHaveText("2999 m");
   });
@@ -1507,6 +1611,7 @@ test.describe("Mountain names over the About picture", () => {
   test("names never cover the profile photo on a phone, even when open", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PAGE_URL);
+    await showNames(page);
     const title = page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name');
     await expect(title).toBeVisible();
     await title.click();
