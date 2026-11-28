@@ -1612,6 +1612,19 @@ test.describe("Mountain names over the About picture", () => {
     expect(r.caption).toBeLessThanOrEqual(1000);
   });
 
+  for (const height of [800, 700]) {
+    test(`Om meg in the menu puts the section's bottom at the window's bottom (${height}px tall window)`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height });
+      await page.goto(PAGE_URL);
+      await page.click('nav a[href="#om-meg"]');
+      await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("om-meg").getBoundingClientRect().bottom)), { timeout: 4000 }).toBe(height);
+      await expect(page).toHaveURL(/#om-meg$/);
+      const cap = await page.locator("#om-meg .scene-caption").boundingBox();
+      expect(cap.y + cap.height).toBeLessThanOrEqual(height);
+      await expect(page.locator('nav a[href="#om-meg"]')).toHaveAttribute("aria-current", "location");
+    });
+  }
+
   test("hand-placed names keep their side: Furchetta and Sas Rigais left of their tops, Torre Latina straight above", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(PAGE_URL);
