@@ -343,10 +343,18 @@
           var x = Math.min(Math.max(it.ideal + dx, it.w / 2 + 8), width - it.w / 2 - 8);
           var y = it.sy - lead - k * (it.h + 4);
           var len = Math.sqrt((x - it.sx) * (x - it.sx) + (y - it.sy) * (y - it.sy));
+          var cut = len > 24 ? 18 / len : 0;
           list.push({
-            x: x, y: y, tip: tip, foot: { x: x, y: y }, group: it.group, sx: it.sx,
+            x: x, y: y, tip: tip, foot: { x: x, y: y }, group: it.group, sx: it.sx, pinned: it.pinned,
+            // the line short of its last few pixels: tops of neighbouring
+            // peaks sit close together, so only the rest must keep its distance
+            near: { x: tip.x + (x - tip.x) * cut, y: tip.y + (y - tip.y) * cut },
             r: { l: x - it.w / 2, r: x + it.w / 2, t: y - it.h, b: y },
-            base: Math.abs(x - it.ideal) * 0.6 + len * 0.6 + len * len / 120
+            // a name with a chosen spot holds to it; the others keep their
+            // lines short
+            base: it.pinned
+              ? Math.abs(x - it.ideal) * 6 + (it.sy - y) * 0.6 + (it.sy - y) * (it.sy - y) / 120
+              : Math.abs(x - it.ideal) * 0.6 + len * 0.6 + len * len / 120
           });
         }
       }
@@ -368,7 +376,8 @@
         if (Math.abs(a.x - tip.x) + Math.abs(a.y - tip.y) < 12) continue;
         if (cross(foot, tip, a, b)) cost += 500;
       }
-      for (j = 0; j < rock.length; j++) {
+      // a hand-placed name may sit over the rock if that's where it was put
+      for (j = 0; j < rock.length && !c.pinned; j++) {
         var q = rock[j];
         if (q.x > r.l - 2 && q.x < r.r + 2 && q.y > r.t - 2 && q.y < r.b + 2) cost += 12;
       }
@@ -382,9 +391,9 @@
         if (hitBox(r, o.r, 4)) return cost + 5000;
         if (cross(foot, tip, o.foot, o.tip)) cost += 400;
         if (lineHitsBox(foot, tip, o.r, 2)) cost += 500;
-        else if (lineHitsBox(foot, tip, o.r, 10)) cost += 100;
+        else if (lineHitsBox(foot, c.near, o.r, 8)) cost += 40;
         if (lineHitsBox(o.foot, o.tip, r, 2)) cost += 500;
-        else if (lineHitsBox(o.foot, o.tip, r, 10)) cost += 100;
+        else if (lineHitsBox(o.foot, o.near, r, 8)) cost += 40;
         if (o.group === c.group && (o.sx - c.sx) * (o.foot.x - c.x) < 0) cost += 300;
       }
       return cost;
@@ -536,7 +545,11 @@
           var p = pt.matrixTransform(m);
           var it = { li: li, group: g, sx: p.x - box.left, sy: p.y - box.top, w: li.offsetWidth, h: li.offsetHeight };
           // a few names sit a little to one side of their top by choice
-          it.ideal = it.sx + (parseFloat(li.getAttribute("data-nudge")) || 0) * it.w;
+          // data-nudge: a spot chosen by hand, in name widths left (-) or
+          // right (+) of the top
+          var nudge = li.getAttribute("data-nudge");
+          it.pinned = nudge !== null;
+          it.ideal = it.sx + (parseFloat(nudge) || 0) * it.w;
           it.x = it.sx;
           it.y = it.sy - lead;       // bottom of the name
           var inside = it.sx > 4 && it.sx < box.width - 4;

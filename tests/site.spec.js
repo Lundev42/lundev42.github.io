@@ -1174,7 +1174,7 @@ test.describe("About me mountain background", () => {
         document.documentElement.setAttribute("data-theme", t);
         document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
       }, theme);
-      await page.locator("#om-meg").scrollIntoViewIfNeeded();
+      await page.locator("#om-meg .text-col").scrollIntoViewIfNeeded();
       await page.waitForTimeout(700);
       // note the text colour and where the text sits, then hide the text and
       // check every pixel of the rendered scene and sky behind it
@@ -1596,6 +1596,50 @@ test.describe("Mountain names over the About picture", () => {
       }
     });
   }
+
+  test("Om meg in the menu brings the section's top edge to the top of the window", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(PAGE_URL);
+    await page.click('nav a[href="#om-meg"]');
+    await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("om-meg").getBoundingClientRect().top)), { timeout: 4000 }).toBe(0);
+    // the heading stays clear of the menu bar, and the caption in the corner is on screen
+    const r = await page.evaluate(() => ({
+      h2: document.querySelector("#om-meg h2").getBoundingClientRect().top,
+      nav: document.querySelector("nav").getBoundingClientRect().bottom,
+      caption: document.querySelector("#om-meg .scene-caption").getBoundingClientRect().bottom,
+    }));
+    expect(r.h2).toBeGreaterThan(r.nav + 20);
+    expect(r.caption).toBeLessThanOrEqual(1000);
+  });
+
+  test("hand-placed names keep their side: Furchetta and Sas Rigais left of their tops, Torre Latina straight above", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(PAGE_URL);
+    await showNames(page);
+    for (const t of await page.locator("#om-meg .peak-group-name:visible").all()) await t.click();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(900);
+    const offsets = await page.evaluate(() => {
+      const svg = document.querySelector("#om-meg .about-peaks");
+      const m = svg.getScreenCTM();
+      const out = {};
+      document.querySelectorAll("#om-meg .peak").forEach((li) => {
+        const pt = svg.createSVGPoint();
+        pt.x = +li.dataset.x; pt.y = +li.dataset.y;
+        const top = pt.matrixTransform(m);
+        const box = li.getBoundingClientRect();
+        out[li.querySelector(".peak-title").textContent] = { dx: box.left + box.width / 2 - top.x, w: box.width, gap: top.y - box.bottom };
+      });
+      return out;
+    });
+    expect(offsets["Furchetta"].dx).toBeLessThan(-offsets["Furchetta"].w);
+    expect(offsets["Sas Rigais"].dx).toBeLessThan(-offsets["Sas Rigais"].w * 0.4);
+    expect(Math.abs(offsets["Odla di Funes"].dx)).toBeLessThan(offsets["Odla di Funes"].w * 0.25);
+    expect(offsets["Gran Fermeda"].dx).toBeGreaterThan(offsets["Gran Fermeda"].w * 0.5);
+    expect(Math.abs(offsets["Torre Latina"].dx)).toBeLessThan(3);
+    expect(offsets["Torre Quarta Alta"].dx).toBeLessThan(0);
+    for (const name of ["Furchetta", "Sas Rigais", "Odla di Funes", "Torre Latina"]) expect(offsets[name].gap).toBeLessThan(40);
+  });
 
   test("Dolomites caption, units and group name switch to English", async ({ page }) => {
     await page.goto(PAGE_URL);
