@@ -345,11 +345,11 @@ nav a.nav-active {
 }
 
 .theme-toggle svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -358,6 +358,18 @@ nav a.nav-active {
   fill: currentColor;
   stroke: none;
 }
+
+/* the palette's paint dots wear the five periods' colours, like a small
+   rainbow, so the button reads as "colours" at a glance */
+.theme-toggle svg .pal-dot {
+  stroke: rgba(0, 0, 0, 0.45);
+  stroke-width: 0.5;
+}
+.theme-toggle svg .pal-hadean { fill: #ff7a3d; }
+.theme-toggle svg .pal-devonian { fill: #eeb04f; }
+.theme-toggle svg .pal-cambrian { fill: #4fcf8a; }
+.theme-toggle svg .pal-cretaceous { fill: #6384ff; }
+.theme-toggle svg .pal-quaternary { fill: #7c6cf0; }
 
 /* ── Colour theme picker ── */
 .theme-picker {

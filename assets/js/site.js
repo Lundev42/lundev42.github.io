@@ -337,16 +337,29 @@
     function spots(it, lead, width) {
       var list = [];
       var tip = { x: it.sx, y: it.sy - 3 };
-      // heights in half steps of a name's own height above its top
-      for (var k = 0; k <= 4; k += 0.5) {
+      // heights in half steps of a name's own height above its top,
+      // plus a hand-set data-lift between those steps (e.g. 0.25)
+      var ks = [];
+      for (var q = 0; q <= 4; q += 0.5) ks.push(q);
+      if (it.pinned && it.lift % 0.5) ks.push(it.lift);
+      for (var ki = 0; ki < ks.length; ki++) {
+        var k = ks[ki], ideal = it.ideal;
+        if (ki >= 9) {
+          // a name lifted between steps keeps the line length it would
+          // have had at its usual height: it moves up and a little inwards
+          var len0 = Math.sqrt((it.ideal - it.sx) * (it.ideal - it.sx) + lead * lead);
+          var up = lead + k * (it.h + 4);
+          var side = Math.sqrt(Math.max(0, len0 * len0 - up * up));
+          ideal = it.sx + (it.ideal < it.sx ? -side : side);
+        }
         for (var s = 0; s <= 24; s++) {
           var dx = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * it.w * 0.15;
-          var x = Math.min(Math.max(it.ideal + dx, it.w / 2 + 8), width - it.w / 2 - 8);
+          var x = Math.min(Math.max(ideal + dx, it.w / 2 + 8), width - it.w / 2 - 8);
           var y = it.sy - lead - k * (it.h + 4);
           var len = Math.sqrt((x - it.sx) * (x - it.sx) + (y - it.sy) * (y - it.sy));
           var cut = len > 24 ? 18 / len : 0;
           list.push({
-            x: x, y: y, tip: tip, foot: { x: x, y: y }, group: it.group, sx: it.sx, pinned: it.pinned,
+            x: x, y: y, tip: tip, foot: { x: x, y: y }, group: it.group, sx: it.sx, pinned: it.pinned, between: ki >= 9,
             // the line short of its last few pixels: tops of neighbouring
             // peaks sit close together, so only the rest must keep its distance
             near: { x: tip.x + (x - tip.x) * cut, y: tip.y + (y - tip.y) * cut },
@@ -354,7 +367,7 @@
             // a name with a chosen spot holds to it; the others keep their
             // lines short
             base: it.pinned
-              ? Math.abs(x - it.ideal) * 6 + Math.abs(k - it.lift) * (it.h + 4) * 1.5 + (it.sy - y) * 0.2
+              ? Math.abs(x - ideal) * 6 + Math.abs(k - it.lift) * (it.h + 4) * 1.5 + (it.sy - y) * 0.2
               : Math.abs(x - it.ideal) * 0.6 + len * 0.6 + len * len / 120
           });
         }
@@ -391,10 +404,12 @@
         var o = others[i];
         if (hitBox(r, o.r, 4)) return cost + 5000;
         if (cross(foot, tip, o.foot, o.tip)) cost += 400;
+        // a name lifted by hand between steps may sit close to a line
+        var close = !c.between && !o.between;
         if (lineHitsBox(foot, tip, o.r, 2)) cost += 500;
-        else if (lineHitsBox(foot, c.near, o.r, 8)) cost += 40;
+        else if (close && lineHitsBox(foot, c.near, o.r, 8)) cost += 40;
         if (lineHitsBox(o.foot, o.tip, r, 2)) cost += 500;
-        else if (lineHitsBox(o.foot, o.near, r, 8)) cost += 40;
+        else if (close && lineHitsBox(o.foot, o.near, r, 8)) cost += 40;
         if (o.group === c.group && (o.sx - c.sx) * (o.foot.x - c.x) < 0) cost += 300;
       }
       return cost;
