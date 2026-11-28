@@ -337,7 +337,8 @@
     function spots(it, lead, width) {
       var list = [];
       var tip = { x: it.sx, y: it.sy - 3 };
-      for (var k = 0; k < 5; k++) {
+      // heights in half steps of a name's own height above its top
+      for (var k = 0; k <= 4; k += 0.5) {
         for (var s = 0; s <= 24; s++) {
           var dx = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * it.w * 0.15;
           var x = Math.min(Math.max(it.ideal + dx, it.w / 2 + 8), width - it.w / 2 - 8);
@@ -353,7 +354,7 @@
             // a name with a chosen spot holds to it; the others keep their
             // lines short
             base: it.pinned
-              ? Math.abs(x - it.ideal) * 6 + (it.sy - y) * 0.6 + (it.sy - y) * (it.sy - y) / 120
+              ? Math.abs(x - it.ideal) * 6 + Math.abs(k - it.lift) * (it.h + 4) * 1.5 + (it.sy - y) * 0.2
               : Math.abs(x - it.ideal) * 0.6 + len * 0.6 + len * len / 120
           });
         }
@@ -549,6 +550,8 @@
           // right (+) of the top
           var nudge = li.getAttribute("data-nudge");
           it.pinned = nudge !== null;
+          // data-lift: how many name heights higher than usual it sits
+          it.lift = parseFloat(li.getAttribute("data-lift")) || 0;
           it.ideal = it.sx + (parseFloat(nudge) || 0) * it.w;
           it.x = it.sx;
           it.y = it.sy - lead;       // bottom of the name

@@ -1625,7 +1625,7 @@ test.describe("Mountain names over the About picture", () => {
     });
   }
 
-  test("hand-placed names keep their side: Furchetta and Sas Rigais left of their tops, Torre Latina straight above", async ({ page }) => {
+  test("hand-placed names keep their side: Furchetta and Sas Rigais left of their tops, Torre Latina straight above and higher", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(PAGE_URL);
     await showNames(page);
@@ -1641,7 +1641,7 @@ test.describe("Mountain names over the About picture", () => {
         pt.x = +li.dataset.x; pt.y = +li.dataset.y;
         const top = pt.matrixTransform(m);
         const box = li.getBoundingClientRect();
-        out[li.querySelector(".peak-title").textContent] = { dx: box.left + box.width / 2 - top.x, w: box.width, gap: top.y - box.bottom };
+        out[li.querySelector(".peak-title").textContent] = { dx: box.left + box.width / 2 - top.x, w: box.width, gap: top.y - box.bottom, bottom: box.bottom };
       });
       return out;
     });
@@ -1651,7 +1651,9 @@ test.describe("Mountain names over the About picture", () => {
     expect(offsets["Gran Fermeda"].dx).toBeGreaterThan(offsets["Gran Fermeda"].w * 0.5);
     expect(Math.abs(offsets["Torre Latina"].dx)).toBeLessThan(3);
     expect(offsets["Torre Quarta Alta"].dx).toBeLessThan(0);
-    for (const name of ["Furchetta", "Sas Rigais", "Odla di Funes", "Torre Latina"]) expect(offsets[name].gap).toBeLessThan(40);
+    for (const name of ["Furchetta", "Sas Rigais", "Odla di Funes"]) expect(offsets[name].gap).toBeLessThan(40);
+    // Torre Latina sits a step higher, leaving room for Torre Quarta Alta below it
+    expect(offsets["Torre Latina"].bottom).toBeLessThan(offsets["Torre Quarta Alta"].bottom - 10);
   });
 
   test("Dolomites caption, units and group name switch to English", async ({ page }) => {
