@@ -176,92 +176,17 @@
   color: var(--text-muted);
 }
 
-.geo-timeline a,
-.learn-more a {
+.geo-timeline a {
   color: var(--accent);
   text-decoration: none;
   border-bottom: 1px solid var(--accent-border);
 }
 
-.geo-timeline a:hover,
-.learn-more a:hover {
+.geo-timeline a:hover {
   border-bottom-color: var(--accent);
 }
 
-/* ── Hazard list ── */
-.hazard-list {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  margin: 32px 0;
-}
-
-.hazard-list li {
-  padding: 18px 20px;
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: var(--text-muted);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-}
-
-.hazard-list strong {
-  display: block;
-  color: var(--text-heading);
-  margin-bottom: 4px;
-}
-
-/* ── Learn more ── */
-.learn-more {
-  margin-top: 40px;
-  max-width: 720px;
-}
-
-.learn-more h3 {
-  font-size: 1.1rem;
-  color: var(--text-heading);
-  margin-bottom: 12px;
-}
-
-.learn-more ul {
-  list-style: none;
-  display: grid;
-  gap: 10px;
-}
-
-.learn-more li {
-  color: var(--text-muted);
-  line-height: 1.6;
-}
-
-.geo-home-link {
-  display: inline-block;
-  margin-top: 36px;
-  padding: 10px 18px;
-  font-weight: 500;
-  color: #fff;
-  background: var(--accent-strong);
-  border-radius: 10px;
-  text-decoration: none;
-  transition: filter var(--duration-state) ease, transform 160ms var(--ease-out-quart);
-}
-
-.geo-home-link:hover {
-  filter: brightness(1.12);
-}
-
-.geo-home-link:active {
-  transform: scale(0.97);
-}
-
 @media (max-width: 768px) {
-  .hazard-list {
-    grid-template-columns: 1fr;
-  }
-
   .cycle-node-label {
     font-size: 24px;
   }

@@ -14,6 +14,11 @@
   var root = document.documentElement;
   root.classList.add("js");
 
+  // Arriving from another page with a section in the link (index.html#om-meg):
+  // go straight to it instead of gliding down from the top. site.js lifts
+  // this once the page has loaded, so in-page links glide again.
+  if (location.hash) root.classList.add("arriving");
+
   var MODES = { hadean: "dark", cambrian: "dark", devonian: "dark", cretaceous: "dark", quaternary: "light" };
   var OLD = { dark: "cretaceous", light: "quaternary", white: "quaternary", green: "cambrian", purple: "hadean", natural: "devonian" };
 

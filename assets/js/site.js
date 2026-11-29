@@ -666,19 +666,46 @@
      On a window taller than the section the section's top goes to the
      window's top instead (the picture is then fully in view anyway). ── */
   (function () {
+    var root = document.documentElement;
     var section = document.getElementById("om-meg");
+
+    // Arriving from another page (see theme-init.js): the jump to the section
+    // is instant; once the page has settled, in-page links glide again.
+    function settled() {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { root.classList.remove("arriving"); });
+      });
+    }
+    if (document.readyState === "complete") settled();
+    else window.addEventListener("load", settled);
+
     if (!section) return;
+    function target() {
+      var r = section.getBoundingClientRect();
+      return Math.round(window.scrollY + Math.max(r.top, r.bottom - window.innerHeight));
+    }
     forEach(document.querySelectorAll('a[href="#om-meg"]'), function (link) {
       link.addEventListener("click", function (e) {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        var r = section.getBoundingClientRect();
-        var y = window.scrollY + Math.max(r.top, r.bottom - window.innerHeight);
         var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        window.scrollTo({ top: Math.round(y), behavior: calm ? "auto" : "smooth" });
+        window.scrollTo({ top: target(), behavior: calm ? "auto" : "smooth" });
         if (history.pushState && location.hash !== "#om-meg") history.pushState(null, "", "#om-meg");
       });
     });
+
+    // Coming from another page to index.html#om-meg lands the same way as
+    // the menu link, straight away (and once more when the page has loaded,
+    // unless the reader has started scrolling by then).
+    if (location.hash === "#om-meg" && root.classList.contains("arriving")) {
+      var moved = false;
+      var stop = function () { moved = true; };
+      ["wheel", "touchstart", "keydown"].forEach(function (t) { window.addEventListener(t, stop, { once: true, passive: true }); });
+      window.scrollTo({ top: target(), behavior: "auto" });
+      window.addEventListener("load", function () {
+        if (!moved) window.scrollTo({ top: target(), behavior: "auto" });
+      });
+    }
   })();
 
   /* ── Mobile menu ── */

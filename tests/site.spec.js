@@ -92,7 +92,7 @@ test.describe("i18n language switching", () => {
   test("updates page title on language switch", async ({ page }) => {
     await expect(page).toHaveTitle("Vetle – Geologi og Geofare");
     await page.click(".lang-toggle");
-    await expect(page).toHaveTitle(/Geology and Geo-Hazards/);
+    await expect(page).toHaveTitle(/Geology and Geohazards/);
   });
 
   test("updates image alt texts on language switch", async ({ page }) => {
@@ -602,6 +602,60 @@ test.describe("Multi-page navigation", () => {
   test("bacheloroppgave.html bachelor link points to #bachelor", async ({ page }) => {
     await page.goto(BACHELOR_URL);
     await expect(page.locator('nav a[data-i18n="nav.bachelor"]')).toHaveAttribute("href", "#bachelor");
+  });
+
+  // From a subpage, Om meg and Bakgrunn open the front page right at the
+  // section: no glide down from the top of the page.
+  for (const [from, hash] of [[BACHELOR_URL, "om-meg"], ["/geologi.html", "om-meg"], [BACHELOR_URL, "bakgrunn"], ["/geologi.html", "bakgrunn"]]) {
+    test(`from ${from} the ${hash} link lands straight on the section`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(from);
+      await page.addInitScript(() => {
+        window.__ys = [];
+        const t0 = performance.now();
+        const tick = () => {
+          window.__ys.push(Math.round(window.scrollY));
+          if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.click(`nav a[href="index.html#${hash}"]`);
+      await expect(page).toHaveURL(new RegExp(`index\\.html#${hash}$`));
+      await page.waitForTimeout(1700);
+      const ys = await page.evaluate(() => window.__ys);
+      const final = ys[ys.length - 1];
+      expect(final).toBeGreaterThan(300);
+      // a glide passes through many positions on the way; a jump does not
+      const between = new Set(ys.filter((y) => y > 0 && Math.abs(y - final) > 120));
+      expect(between.size).toBeLessThanOrEqual(1);
+      const r = await page.evaluate((id) => document.getElementById(id).getBoundingClientRect().toJSON(), hash);
+      if (hash === "om-meg") expect(Math.round(r.bottom)).toBe(900);
+      else expect(Math.round(r.top)).toBeLessThanOrEqual(80);
+      // in-page links glide again once the page has settled
+      expect(await page.evaluate(() => document.documentElement.classList.contains("arriving"))).toBe(false);
+    });
+  }
+
+  test("the subpages have no label above their heading, and Geologi ends with Norway's history", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    await expect(page.locator("#bachelor .section-label")).toHaveCount(0);
+    await expect(page.locator("#bachelor h1")).toBeVisible();
+    await page.goto("/geologi.html");
+    await expect(page.locator("#geo-intro .section-label")).toHaveCount(0);
+    await expect(page.locator("#geofare, #geolog, .hazard-list, .geo-home-link")).toHaveCount(0);
+    await expect(page.locator(".toc a")).toHaveCount(3);
+    await expect(page.locator("main > section").last()).toHaveAttribute("id", "norge");
+  });
+
+  test("Geohazards is written as one word on every page", async ({ page }) => {
+    for (const url of [PAGE_URL, BACHELOR_URL, "/geologi.html", STARSTEER_URL, COP2025_URL, COP2024_URL]) {
+      await page.goto(url);
+      await page.click(".lang-toggle");
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      const text = await page.evaluate(() => document.title + " " + document.body.innerText);
+      expect(text).not.toMatch(/Geo-?\s?Hazards?/);
+      await page.evaluate(() => localStorage.removeItem("lang"));
+    }
   });
 });
 
