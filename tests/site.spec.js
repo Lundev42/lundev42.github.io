@@ -90,9 +90,9 @@ test.describe("i18n language switching", () => {
   });
 
   test("updates page title on language switch", async ({ page }) => {
-    await expect(page).toHaveTitle("Vetle – Geologi og Geofare");
+    await expect(page).toHaveTitle("Velkommen – Vetle Lunde");
     await page.click(".lang-toggle");
-    await expect(page).toHaveTitle(/Geology and Geohazards/);
+    await expect(page).toHaveTitle("Welcome – Vetle Lunde");
   });
 
   test("updates image alt texts on language switch", async ({ page }) => {
