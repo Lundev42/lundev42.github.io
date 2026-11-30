@@ -643,7 +643,7 @@ test.describe("Multi-page navigation", () => {
     await page.goto("/geologi.html");
     await expect(page.locator("#geo-intro .section-label")).toHaveCount(0);
     await expect(page.locator("#geofare, #geolog, .hazard-list, .geo-home-link")).toHaveCount(0);
-    await expect(page.locator(".toc a")).toHaveCount(3);
+    await expect(page.locator(".toc a")).toHaveCount(4);
     await expect(page.locator("main > section").last()).toHaveAttribute("id", "norge");
   });
 
@@ -1754,3 +1754,149 @@ test.describe("Mountain names over the About picture", () => {
     }
   });
 });
+
+test.describe("Earth's history timeline on Geologi", () => {
+  const GEO = "/geologi.html";
+  const panel = (page) => page.locator(".eh-panel.is-active");
+
+  async function open(page) {
+    await page.goto(GEO);
+    await page.locator("#jordas-historie").scrollIntoViewIfNeeded();
+    await expect(page.locator(".eh.is-ready")).toHaveCount(1);
+  }
+
+  // the drawn layer for a period, in page pixels
+  function layerBox(page, id) {
+    return page.locator(`.eh-svg .eh-layer[data-eh="${id}"] .eh-base`).boundingBox();
+  }
+
+  test("is in the table of contents and starts at the Hadean", async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.toc a[href="#jordas-historie"]')).toHaveText("Jordas historie");
+    await expect(page.locator(".eh-tab")).toHaveCount(8);
+    await expect(page.locator(".eh-svg .eh-layer")).toHaveCount(12);
+    await expect(page.locator("#eh-tab-hadean")).toHaveAttribute("aria-selected", "true");
+    await expect(panel(page)).toHaveCount(1);
+    await expect(panel(page)).toHaveAttribute("id", "eh-hadean");
+    await expect(panel(page).locator("h3")).toHaveText("Hadeikum");
+    await expect(panel(page).locator(".eh-art svg")).toBeVisible();
+    await expect(panel(page).locator(".eh-clock-text")).toHaveText("Hvis jordas historie var ett døgn: kl. 00:00–02:49");
+  });
+
+  test("clicking a name or its layer opens that period's card", async ({ page }) => {
+    await open(page);
+    await page.click("#eh-tab-cretaceous");
+    await expect(panel(page)).toHaveAttribute("id", "eh-cretaceous");
+    await expect(page.locator("#eh-tab-cretaceous")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('.eh-svg .eh-layer[data-eh="cretaceous"]')).toHaveClass(/is-active/);
+    await expect(panel(page).locator(".eh-clock-text")).toHaveText("Hvis jordas historie var ett døgn: kl. 23:14:16–23:39:11");
+    // the Ekofisk link goes to the ConocoPhillips page
+    await expect(panel(page).locator(".eh-norway a")).toHaveAttribute("href", "conocophillips-2025.html");
+    await page.locator('.eh-svg .eh-layer[data-eh="devonian"]').click();
+    await expect(panel(page)).toHaveAttribute("id", "eh-devonian");
+  });
+
+  test("arrow keys, Home and End move through the periods", async ({ page }) => {
+    await open(page);
+    await page.focus("#eh-tab-hadean");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator("#eh-tab-archean")).toBeFocused();
+    await expect(panel(page)).toHaveAttribute("id", "eh-archean");
+    await page.keyboard.press("Home");
+    await expect(page.locator("#eh-tab-quaternary")).toBeFocused();
+    await expect(panel(page)).toHaveAttribute("id", "eh-quaternary");
+    await page.keyboard.press("ArrowDown");
+    await expect(panel(page)).toHaveAttribute("id", "eh-cretaceous");
+    await page.keyboard.press("End");
+    await expect(panel(page)).toHaveAttribute("id", "eh-hadean");
+    // only the chosen tab is in the tab order
+    await expect(page.locator('.eh-tab[tabindex="0"]')).toHaveCount(1);
+  });
+
+  test("Older and Younger step through the cards and stop at the ends", async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.eh-step[data-step="older"]')).toBeDisabled();
+    await page.click('.eh-step[data-step="younger"]');
+    await expect(panel(page)).toHaveAttribute("id", "eh-archean");
+    await page.click('.eh-step[data-step="older"]');
+    await expect(panel(page)).toHaveAttribute("id", "eh-hadean");
+    await page.click("#eh-tab-quaternary");
+    await expect(page.locator('.eh-step[data-step="younger"]')).toBeDisabled();
+    await expect(panel(page).locator(".eh-clock-human")).toContainText("23:59:54");
+  });
+
+  test("true time squeezes everything from the Cambrian into the top of the column", async ({ page }) => {
+    await open(page);
+    const even = await layerBox(page, "quaternary");
+    const evenHadean = await layerBox(page, "hadean");
+    // equal height: every period gets the same room, and its line runs straight to its name
+    expect(Math.abs(even.height - evenHadean.height)).toBeLessThan(1);
+    const flat = await page.locator('.eh-link[data-eh="permian"]').evaluate((l) => Math.abs(l.y1.baseVal.value - l.y2.baseVal.value));
+    expect(flat).toBeLessThan(0.5);
+    await expect(page.locator(".eh-truenote")).toBeHidden();
+
+    await page.click('.eh-scale-btn[data-scale="true"]');
+    await expect(page.locator('.eh-scale-btn[data-scale="true"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".eh-truenote")).toBeVisible();
+    await expect.poll(async () => (await layerBox(page, "quaternary")).height, { timeout: 3000 }).toBeLessThan(2.5);
+    const top = await layerBox(page, "quaternary");
+    const cambrian = await layerBox(page, "cambrian");
+    const hadean = await layerBox(page, "hadean");
+    const column = hadean.y + hadean.height - top.y;
+    expect((cambrian.y + cambrian.height - top.y) / column).toBeLessThan(0.13);
+    expect((await layerBox(page, "proterozoic")).height / column).toBeGreaterThan(0.4);
+    await expect(page.locator(".eh-ticks")).toHaveCSS("opacity", "1");
+
+    await page.click('.eh-scale-btn[data-scale="even"]');
+    await expect.poll(async () => (await layerBox(page, "quaternary")).height, { timeout: 3000 }).toBeCloseTo(even.height, 0);
+  });
+
+  test("Use as colour theme switches the whole site to that period", async ({ page }) => {
+    await open(page);
+    await page.click("#eh-tab-cambrian");
+    const button = panel(page).locator(".eh-try");
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(button).toHaveAccessibleName("Bruk som fargetema");
+    await button.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "cambrian");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveAccessibleName("Fargetemaet nå");
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("cambrian");
+    await expect(page.locator('.theme-option[data-theme-value="cambrian"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#eh-tab-cambrian")).toHaveClass(/is-theme/);
+    // periods without a theme of their own have no button
+    await page.click("#eh-tab-permian");
+    await expect(panel(page).locator(".eh-try")).toHaveCount(0);
+  });
+
+  test("names, clock and scale follow the language", async ({ page }) => {
+    await open(page);
+    await page.click(".lang-toggle");
+    await expect(page.locator("#eh-tab-hadean .eh-tab-name")).toHaveText("Hadean");
+    await expect(panel(page).locator(".eh-clock-text")).toHaveText("If Earth’s history were one day: 00:00–02:49");
+    await expect(page.locator('.eh-scale-btn[data-scale="true"]')).toHaveText("True time");
+    await expect(page.locator(".eh-list")).toHaveAttribute("aria-label", "Periods in Earth’s history");
+    await page.click('.eh-scale-btn[data-scale="true"]');
+    await expect(page.locator(".eh-ticks text").first()).toHaveText("today");
+    await expect(page.locator(".eh-ticks text").last()).toHaveText("4 bn");
+  });
+
+  for (const width of [390, 820, 1280]) {
+    test(`at ${width}px the column, names and card fit without spilling over`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const spill = await page.locator(".eh-tab, .eh-gap").evaluateAll((rows) =>
+        rows.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.scrollHeight > r.clientHeight + 1).map((r) => r.textContent.trim())
+      );
+      expect(spill).toEqual([]);
+      // the drawn column never runs into the names
+      const svg = await page.locator(".eh-svg").boundingBox();
+      const list = await page.locator(".eh-list").boundingBox();
+      expect(svg.x + svg.width).toBeLessThanOrEqual(list.x + 1);
+      await page.click("#eh-tab-permian");
+      await expect(panel(page)).toBeInViewport({ ratio: 0.3 });
+    });
+  }
+});
+

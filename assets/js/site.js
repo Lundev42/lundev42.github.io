@@ -47,6 +47,10 @@
     if (el && value) el.setAttribute("content", value);
   }
 
+  // parts of a page that build text in code (the Earth's history clock)
+  // redraw themselves when the language changes
+  var langHooks = [];
+
   function setLanguage(lang) {
     var dict = translations[lang];
     if (!dict) return;
@@ -82,6 +86,8 @@
       var value = dict[el.getAttribute("data-i18n-aria-label")];
       if (value != null) el.setAttribute("aria-label", value);
     });
+
+    langHooks.forEach(function (fn) { fn(lang); });
   }
 
   var langToggle = document.querySelector(".lang-toggle");
@@ -166,6 +172,13 @@
         e.preventDefault();
         next.focus();
       }
+    });
+
+    // Any other button with data-apply-theme (the Earth's history cards)
+    // picks that period as the colour theme too
+    document.addEventListener("click", function (e) {
+      var button = e.target.closest ? e.target.closest("[data-apply-theme]") : null;
+      if (button) applyTheme(button.getAttribute("data-apply-theme"), true);
     });
 
     // Close when focus or a click moves elsewhere
@@ -706,6 +719,342 @@
         if (!moved) window.scrollTo({ top: target(), behavior: "auto" });
       });
     }
+  })();
+
+  /* ── Earth's history (geologi.html) ──
+     A column of rock layers, the oldest at the bottom, drawn next to the
+     list of periods. Picking a period (click, tap, arrow keys or the
+     Older/Younger buttons) shows its card. "True time" stretches each layer
+     to its real length, and lines tie the names to their thin layers. ── */
+  (function () {
+    var box = document.querySelector(".eh");
+    if (!box) return;
+    var NS = "http://www.w3.org/2000/svg";
+    var AGE = 4567; // million years
+    var svg = box.querySelector(".eh-svg");
+    var list = box.querySelector(".eh-list");
+    var tabs = Array.prototype.slice.call(list.querySelectorAll(".eh-tab"));
+    var panels = box.querySelectorAll(".eh-panel");
+    var panelBox = box.querySelector(".eh-panels");
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    var layers = Array.prototype.map.call(list.querySelectorAll(".eh-tab, .eh-gap"), function (el) {
+      var layer = {
+        el: el,
+        id: el.getAttribute("data-eh"),
+        start: parseFloat(el.getAttribute("data-start")),
+        end: parseFloat(el.getAttribute("data-end")),
+        color: el.getAttribute("data-color"),
+        pattern: el.getAttribute("data-pattern"),
+        width: parseFloat(el.getAttribute("data-width")) || 1,
+        tab: el.classList.contains("eh-tab")
+      };
+      el.style.setProperty("--eh-c", layer.color);
+      return layer;
+    });
+
+    function make(name, attrs, parent) {
+      var el = document.createElementNS(NS, name);
+      for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) el.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    // map-style rock patterns, drawn over each layer's colour
+    var INK = "rgba(0,0,0,0.3)";
+    var PATTERNS = {
+      till: [14, 10, '<circle cx="3" cy="3" r="1.6"/><circle cx="10" cy="7" r="2.2"/><circle cx="6" cy="8.5" r="0.9"/>'],
+      hatch: [6, 6, '<path d="M0 6 L6 0 M-1 1 L1 -1 M5 7 L7 5"/>'],
+      chalk: [16, 8, '<path d="M0 0.5 H16 M0 4.5 H16 M4 0.5 V4.5 M12 4.5 V8.5"/>'],
+      lava: [14, 10, '<path d="M2 2 L4 6 L6 2 M9 6 L11 10 L13 6"/>'],
+      sand: [8, 8, '<circle cx="2" cy="2" r="0.8" fill="' + INK + '"/><circle cx="6" cy="5" r="0.7" fill="' + INK + '"/><circle cx="3" cy="7" r="0.6" fill="' + INK + '"/>'],
+      shale: [10, 4, '<path d="M0 1 H7 M5 3 H10"/>'],
+      pebbles: [18, 12, '<ellipse cx="4" cy="4" rx="2.6" ry="1.6"/><ellipse cx="12" cy="9" rx="2.2" ry="1.4"/><circle cx="14" cy="2.5" r="1"/>'],
+      gneiss: [20, 8, '<path d="M0 4 Q5 0 10 4 T20 4"/>'],
+      magma: [12, 12, '<path d="M1 9 L4 6 L7 8 L11 4" stroke="rgba(255,230,160,0.55)"/>']
+    };
+
+    var defsBuilt = false;
+    function buildDefs() {
+      var defs = make("defs", {}, svg);
+      Object.keys(PATTERNS).forEach(function (key) {
+        var p = PATTERNS[key];
+        var pat = make("pattern", { id: "eh-p-" + key, width: p[0], height: p[1], patternUnits: "userSpaceOnUse" }, defs);
+        var g = make("g", { fill: "none", stroke: INK, "stroke-width": "0.8" }, pat);
+        g.innerHTML = p[2];
+      });
+      // light from the left, like a cliff face
+      var shade = make("linearGradient", { id: "eh-shade", x1: "0", y1: "0", x2: "1", y2: "0" }, defs);
+      make("stop", { offset: "0", "stop-color": "#fff", "stop-opacity": "0.18" }, shade);
+      make("stop", { offset: "0.5", "stop-color": "#000", "stop-opacity": "0" }, shade);
+      make("stop", { offset: "1", "stop-color": "#000", "stop-opacity": "0.24" }, shade);
+      defsBuilt = true;
+    }
+
+    var geo = null;   // sizes and the two layouts, from the list's own rows
+    var parts = null; // the drawn elements
+    var t = 0;        // 0 = equal heights, 1 = true time
+    var mode = 0;
+    var current = -1;
+
+    function measure() {
+      var W = svg.getBoundingClientRect().width;
+      var first = layers[0].el, last = layers[layers.length - 1].el;
+      var top = first.offsetTop, bottom = last.offsetTop + last.offsetHeight;
+      var tick = Math.round(W * 0.2), link = Math.round(W * 0.17);
+      geo = { W: W, H: list.offsetHeight, tick: tick, col: W - tick - link, link: link, top: top, span: bottom - top };
+      layers.forEach(function (l) {
+        l.even = [l.el.offsetTop, l.el.offsetTop + l.el.offsetHeight];
+        l.row = l.el.offsetTop + l.el.offsetHeight / 2;
+        l.real = [top + l.end / AGE * geo.span, top + l.start / AGE * geo.span];
+      });
+    }
+
+    function build() {
+      measure();
+      while (svg.lastChild && svg.lastChild.nodeName !== "defs") svg.removeChild(svg.lastChild);
+      if (!defsBuilt) buildDefs();
+      svg.setAttribute("width", geo.W);
+      svg.setAttribute("height", geo.H);
+      svg.setAttribute("viewBox", "0 0 " + geo.W + " " + geo.H);
+      var dict = currentDict();
+      var ticks = make("g", { "class": "eh-ticks" }, svg);
+      var tickParts = [0, 1000, 2000, 3000, 4000].map(function (ma) {
+        var label = ma ? (ma / 1000) + " " + (dict["geo.eh.bn"] || "bn") : (dict["geo.eh.now"] || "today");
+        var text = make("text", { x: geo.tick - 7, "text-anchor": "end", "dominant-baseline": "middle" }, ticks);
+        text.textContent = label;
+        var line = make("line", { x1: geo.tick - 4, x2: geo.tick }, ticks);
+        return { ma: ma, text: text, line: line };
+      });
+      var links = make("g", { "class": "eh-links" }, svg);
+      var rock = make("g", { "class": "eh-rock" }, svg);
+      parts = { ticks: ticks, tickParts: tickParts, layers: [] };
+      layers.forEach(function (l, i) {
+        var g = make("g", { "class": "eh-layer" + (l.tab ? " eh-pick" : " eh-gapl"), "data-eh": l.id }, rock);
+        var w = geo.col * l.width;
+        var x = geo.tick;
+        var base = make("rect", { x: x, width: w, fill: l.color, "class": "eh-base" }, g);
+        var pat = make("rect", { x: x, width: w, fill: "url(#eh-p-" + l.pattern + ")" }, g);
+        var shade = make("rect", { x: x, width: w, fill: "url(#eh-shade)" }, g);
+        var ring = make("rect", { x: x - 1, width: w + 2, "class": "eh-ring" }, g);
+        var line = l.tab ? make("line", { "class": "eh-link", "data-eh": l.id }, links) : null;
+        if (l.tab) {
+          g.addEventListener("click", function () { select(tabs.indexOf(l.el), true); });
+          g.addEventListener("mouseenter", function () { l.el.classList.add("is-hover"); });
+          g.addEventListener("mouseleave", function () { l.el.classList.remove("is-hover"); });
+        }
+        parts.layers.push({ l: l, g: g, rects: [base, pat, shade], ring: ring, line: line, right: x + w });
+      });
+      update();
+      mark();
+    }
+
+    function update() {
+      if (!parts) return;
+      parts.layers.forEach(function (p) {
+        var l = p.l;
+        var y0 = l.even[0] + (l.real[0] - l.even[0]) * t;
+        var y1 = l.even[1] + (l.real[1] - l.even[1]) * t;
+        if (y1 - y0 < 1.5) y1 = y0 + 1.5;
+        p.rects.forEach(function (r) { r.setAttribute("y", y0.toFixed(2)); r.setAttribute("height", (y1 - y0).toFixed(2)); });
+        p.ring.setAttribute("y", (y0 - 1).toFixed(2));
+        p.ring.setAttribute("height", (y1 - y0 + 2).toFixed(2));
+        if (p.line) {
+          var mid = (y0 + y1) / 2;
+          p.line.setAttribute("x1", (p.right + 3).toFixed(2));
+          p.line.setAttribute("y1", mid.toFixed(2));
+          p.line.setAttribute("x2", (geo.W - 2).toFixed(2));
+          p.line.setAttribute("y2", l.row.toFixed(2));
+        }
+      });
+      parts.ticks.style.opacity = t;
+      parts.tickParts.forEach(function (tp) {
+        var y = geo.top + tp.ma / AGE * geo.span;
+        tp.text.setAttribute("y", y.toFixed(2));
+        tp.line.setAttribute("y1", y.toFixed(2));
+        tp.line.setAttribute("y2", y.toFixed(2));
+      });
+    }
+
+    var anim = 0;
+    function animateTo(target) {
+      cancelAnimationFrame(anim);
+      if (calm) { t = target; update(); return; }
+      var from = t, t0 = null, dur = 750;
+      function frame(now) {
+        if (t0 === null) t0 = now;
+        var k = Math.min(1, (now - t0) / dur);
+        k = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        t = from + (target - from) * k;
+        update();
+        if (k < 1) anim = requestAnimationFrame(frame);
+      }
+      anim = requestAnimationFrame(frame);
+    }
+
+    forEach(box.querySelectorAll(".eh-scale-btn"), function (button) {
+      button.addEventListener("click", function () {
+        mode = button.getAttribute("data-scale") === "true" ? 1 : 0;
+        forEach(box.querySelectorAll(".eh-scale-btn"), function (b) {
+          b.setAttribute("aria-pressed", b === button ? "true" : "false");
+        });
+        box.classList.toggle("is-true", mode === 1);
+        animateTo(mode);
+      });
+    });
+
+    // ── the 24-hour clock: Earth's 4.6 billion years squeezed into one day
+    function daySeconds(ma) { return (AGE - ma) / AGE * 86400; }
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    function clockTime(sec, seconds) {
+      sec = Math.floor(sec + 1e-6);
+      var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+      return pad(h) + ":" + pad(m) + (seconds ? ":" + pad(s) : "");
+    }
+    function point(sec, r) {
+      var a = sec / 86400 * 2 * Math.PI;
+      return [24 + r * Math.sin(a), 24 - r * Math.cos(a)];
+    }
+
+    function drawClock(el, color) {
+      var start = daySeconds(parseFloat(el.getAttribute("data-start")));
+      var end = daySeconds(parseFloat(el.getAttribute("data-end")));
+      var seconds = end - start < 3600;
+      var dict = currentDict();
+      el.innerHTML = "";
+      var face = make("svg", { viewBox: "0 0 48 48", "class": "eh-dial", "aria-hidden": "true", focusable: "false" }, el);
+      make("circle", { cx: 24, cy: 24, r: 21, "class": "eh-dial-face" }, face);
+      [0, 21600, 43200, 64800].forEach(function (s) {
+        var a = point(s, 21), b = point(s, 17.5);
+        make("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], "class": "eh-dial-tick" }, face);
+      });
+      var shown = Math.max(end - start, 600); // the shortest stay visible as a sliver
+      var a0 = point(start, 15), a1 = point(Math.min(86400 - 1, start + shown), 15);
+      var large = shown > 43200 ? 1 : 0;
+      make("path", {
+        d: "M" + a0[0].toFixed(2) + " " + a0[1].toFixed(2) + " A15 15 0 " + large + " 1 " + a1[0].toFixed(2) + " " + a1[1].toFixed(2),
+        stroke: color, "class": "eh-dial-arc"
+      }, face);
+      var hand = point(start, 12);
+      make("line", { x1: 24, y1: 24, x2: hand[0].toFixed(2), y2: hand[1].toFixed(2), "class": "eh-dial-hand" }, face);
+      make("circle", { cx: 24, cy: 24, r: 1.8, "class": "eh-dial-hub" }, face);
+      var text = document.createElement("p");
+      text.className = "eh-clock-text";
+      var endText = end >= 86400 ? "24:00" + (seconds ? ":00" : "") : clockTime(end, seconds);
+      text.textContent = (dict["geo.eh.clock"] || "").replace("{start}", clockTime(start, seconds)).replace("{end}", endText);
+      var human = el.getAttribute("data-human");
+      if (human) {
+        var more = document.createElement("span");
+        more.className = "eh-clock-human";
+        more.textContent = (dict["geo.eh.human"] || "").replace("{human}", clockTime(daySeconds(parseFloat(human)), true));
+        text.appendChild(document.createTextNode(" "));
+        text.appendChild(more);
+      }
+      el.appendChild(text);
+    }
+
+    function drawClocks() {
+      forEach(panels, function (panel) {
+        var tab = document.getElementById(panel.getAttribute("aria-labelledby"));
+        var clock = panel.querySelector(".eh-clock");
+        if (!tab) return;
+        panel.style.setProperty("--eh-c", tab.getAttribute("data-color"));
+        if (clock) drawClock(clock, tab.getAttribute("data-color"));
+      });
+    }
+
+    // ── choosing a period
+    function select(i, fromPointer) {
+      if (i < 0 || i >= tabs.length) return;
+      current = i;
+      tabs.forEach(function (tab, k) {
+        var on = k === i;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+      });
+      var id = tabs[i].getAttribute("aria-controls");
+      forEach(panels, function (panel) { panel.classList.toggle("is-active", panel.id === id); });
+      mark();
+      var older = box.querySelector('[data-step="older"]'), younger = box.querySelector('[data-step="younger"]');
+      if (older) older.disabled = i === tabs.length - 1;
+      if (younger) younger.disabled = i === 0;
+      // on a phone the card sits below the column: bring it into view
+      if (fromPointer && panelBox) {
+        var r = panelBox.getBoundingClientRect();
+        if (r.top > window.innerHeight - 120) panelBox.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
+      }
+    }
+
+    function mark() {
+      if (!parts) return;
+      var id = current >= 0 ? tabs[current].getAttribute("data-eh") : null;
+      parts.layers.forEach(function (p) {
+        var on = p.l.id === id;
+        p.g.classList.toggle("is-active", on);
+        if (p.line) p.line.classList.toggle("is-active", on);
+      });
+    }
+
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener("click", function () { select(i, true); });
+      tab.addEventListener("mouseenter", function () {
+        var p = parts && parts.layers.filter(function (q) { return q.l.el === tab; })[0];
+        if (p) p.g.classList.add("is-hover");
+      });
+      tab.addEventListener("mouseleave", function () {
+        if (parts) parts.layers.forEach(function (q) { q.g.classList.remove("is-hover"); });
+      });
+    });
+
+    // arrow keys move up (younger) and down (older) the column
+    list.addEventListener("keydown", function (e) {
+      var next = null;
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = current - 1;
+      else if (e.key === "ArrowDown" || e.key === "ArrowRight") next = current + 1;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
+      if (next === null) return;
+      e.preventDefault();
+      next = Math.max(0, Math.min(tabs.length - 1, next));
+      select(next, false);
+      tabs[next].focus();
+    });
+
+    forEach(box.querySelectorAll(".eh-step"), function (button) {
+      button.addEventListener("click", function () {
+        select(current + (button.getAttribute("data-step") === "older" ? 1 : -1), false);
+      });
+    });
+
+    // the "Use as colour theme" buttons and the swatches follow the theme
+    function syncTheme() {
+      var theme = root.getAttribute("data-theme");
+      forEach(box.querySelectorAll("[data-apply-theme]"), function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-apply-theme") === theme ? "true" : "false");
+      });
+      tabs.forEach(function (tab) {
+        tab.classList.toggle("is-theme", tab.getAttribute("data-theme-period") === theme);
+      });
+    }
+    if (window.MutationObserver) {
+      new MutationObserver(syncTheme).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    }
+
+    box.classList.add("is-ready");
+    select(tabs.length - 1, false); // start at the beginning: the Hadean
+    build();
+    drawClocks();
+    syncTheme();
+
+    var queued = 0;
+    function rebuild() {
+      cancelAnimationFrame(queued);
+      queued = requestAnimationFrame(build);
+    }
+    if (window.ResizeObserver) new ResizeObserver(rebuild).observe(list);
+    else window.addEventListener("resize", rebuild);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebuild);
+    langHooks.push(function () { rebuild(); drawClocks(); });
   })();
 
   /* ── Mobile menu ── */

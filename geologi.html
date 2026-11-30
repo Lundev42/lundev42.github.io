@@ -93,6 +93,7 @@
           <ol>
             <li><a href="#bergarter" data-i18n="geo.rocks.label">Bergarter</a></li>
             <li><a href="#platetektonikk" data-i18n="geo.plates.label">Platetektonikk</a></li>
+            <li><a href="#jordas-historie" data-i18n="geo.eh.label">Jordas historie</a></li>
             <li><a href="#norge" data-i18n="geo.norway.label">Norges historie</a></li>
           </ol>
         </div>
@@ -161,7 +162,345 @@
       </div>
     </section>
 
-    <section id="norge" class="page-section alt">
+    <section id="jordas-historie" class="page-section alt">
+      <div class="page-inner reveal">
+        <div class="prose">
+          <span class="section-label" data-i18n="geo.eh.label">Jordas historie</span>
+          <h2 data-i18n="geo.eh.title">Fra magmahav til istider</h2>
+          <p data-i18n="geo.eh.p1">Jorda er rundt 4,6 milliarder år gammel. Trykk på et lag i søylen for å bla gjennom historien, fra den eldste tiden nederst til i dag øverst – akkurat slik bergartene ligger lag på lag.</p>
+        </div>
+        <div class="eh">
+          <div class="eh-scale" role="group" aria-labelledby="eh-scale-label">
+            <span class="eh-scale-label" id="eh-scale-label" data-i18n="geo.eh.scale">Vis tiden med</span>
+            <button type="button" class="eh-scale-btn" data-scale="even" aria-pressed="true" data-i18n="geo.eh.even">Lik høyde</button>
+            <button type="button" class="eh-scale-btn" data-scale="true" aria-pressed="false" data-i18n="geo.eh.true">Ekte tid</button>
+          </div>
+          <div class="eh-chart">
+            <svg class="eh-svg" aria-hidden="true" focusable="false"></svg>
+            <div class="eh-list" role="tablist" aria-orientation="vertical" aria-label="Perioder i jordas historie" data-i18n-aria-label="geo.eh.list">
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-quaternary" aria-controls="eh-quaternary" aria-selected="false" tabindex="-1" data-eh="quaternary" data-start="2.58" data-end="0" data-color="#7c6cf0" data-pattern="till" data-width="0.66" data-theme-period="quaternary">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.quaternary.name">Kvartær</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.quaternary.when">2,6 mill. år siden – i dag</span>
+              </button>
+              <div class="eh-gap" aria-hidden="true" data-eh="gap4" data-start="66" data-end="2.58" data-color="#8a8f99" data-pattern="hatch" data-width="0.76"><span data-i18n="geo.eh.gap4">Paleogen og neogen</span></div>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-cretaceous" aria-controls="eh-cretaceous" aria-selected="false" tabindex="-1" data-eh="cretaceous" data-start="145" data-end="66" data-color="#6384ff" data-pattern="chalk" data-width="0.72" data-theme-period="cretaceous">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.cretaceous.name">Kritt</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.cretaceous.when">145–66 mill. år siden</span>
+              </button>
+              <div class="eh-gap" aria-hidden="true" data-eh="gap3" data-start="252" data-end="145" data-color="#8a8f99" data-pattern="hatch" data-width="0.82"><span data-i18n="geo.eh.gap3">Trias og jura</span></div>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-permian" aria-controls="eh-permian" aria-selected="false" tabindex="-1" data-eh="permian" data-start="299" data-end="252" data-color="#d9573b" data-pattern="lava" data-width="1.0">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.permian.name">Perm</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.permian.when">299–252 mill. år siden</span>
+              </button>
+              <div class="eh-gap" aria-hidden="true" data-eh="gap2" data-start="359" data-end="299" data-color="#8a8f99" data-pattern="hatch" data-width="0.8"><span data-i18n="geo.eh.gap2">Karbon</span></div>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-devonian" aria-controls="eh-devonian" aria-selected="false" tabindex="-1" data-eh="devonian" data-start="419" data-end="359" data-color="#eeb04f" data-pattern="sand" data-width="0.95" data-theme-period="devonian">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.devonian.name">Devon</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.devonian.when">419–359 mill. år siden</span>
+              </button>
+              <div class="eh-gap" aria-hidden="true" data-eh="gap1" data-start="485" data-end="419" data-color="#8a8f99" data-pattern="hatch" data-width="0.74"><span data-i18n="geo.eh.gap1">Ordovicium og silur</span></div>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-cambrian" aria-controls="eh-cambrian" aria-selected="false" tabindex="-1" data-eh="cambrian" data-start="539" data-end="485" data-color="#4fcf8a" data-pattern="shale" data-width="0.7" data-theme-period="cambrian">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.cambrian.name">Kambrium</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.cambrian.when">539–485 mill. år siden</span>
+              </button>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-proterozoic" aria-controls="eh-proterozoic" aria-selected="false" tabindex="-1" data-eh="proterozoic" data-start="2500" data-end="539" data-color="#b88a6a" data-pattern="pebbles" data-width="0.86">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.proterozoic.name">Proterozoikum</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.proterozoic.when">2,5 mrd.–539 mill. år siden</span>
+              </button>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-archean" aria-controls="eh-archean" aria-selected="false" tabindex="-1" data-eh="archean" data-start="4031" data-end="2500" data-color="#c76b8e" data-pattern="gneiss" data-width="0.92">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.archean.name">Arkeikum</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.archean.when">4,0–2,5 mrd. år siden</span>
+              </button>
+              <button type="button" class="eh-tab" role="tab" id="eh-tab-hadean" aria-controls="eh-hadean" aria-selected="false" tabindex="-1" data-eh="hadean" data-start="4567" data-end="4031" data-color="#ff7a3d" data-pattern="magma" data-width="0.78" data-theme-period="hadean">
+                <span class="eh-swatch" aria-hidden="true"></span>
+                <span class="eh-tab-name" data-i18n="geo.eh.hadean.name">Hadeikum</span>
+                <span class="eh-tab-when" data-i18n="geo.eh.hadean.when">4,6–4,0 mrd. år siden</span>
+              </button>
+            </div>
+          </div>
+          <p class="eh-truenote" data-i18n="geo.eh.truenote">I ekte tid får de siste 539 millioner årene, fra kambrium til i dag, plass i de øverste 12 % av søylen. Nesten hele jordas historie skjedde før dyrene fantes.</p>
+          <div class="eh-panels">
+            <div class="eh-panel" role="tabpanel" id="eh-hadean" aria-labelledby="eh-tab-hadean" data-eh="hadean">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-had-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14060a"/><stop offset=".75" stop-color="#5a160c"/><stop offset="1" stop-color="#8a2a10"/></linearGradient>
+                    <radialGradient id="eh-had-moon" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#d9c7bd"/><stop offset="1" stop-color="#7d6a62"/></radialGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-had-sky)"/>
+                  <circle cx="14" cy="12" r="0.8" fill="#ffe6c8" opacity=".7"/><circle cx="40" cy="22" r="0.6" fill="#ffe6c8" opacity=".7"/><circle cx="70" cy="9" r="0.7" fill="#ffe6c8" opacity=".7"/><circle cx="96" cy="26" r="0.5" fill="#ffe6c8" opacity=".7"/><circle cx="112" cy="8" r="0.8" fill="#ffe6c8" opacity=".7"/><circle cx="186" cy="16" r="0.6" fill="#ffe6c8" opacity=".7"/><circle cx="176" cy="40" r="0.5" fill="#ffe6c8" opacity=".7"/><circle cx="58" cy="40" r="0.5" fill="#ffe6c8" opacity=".7"/>
+                  <circle cx="150" cy="36" r="27" fill="#ff7a3d" opacity=".12"/>
+                  <circle cx="150" cy="36" r="21" fill="url(#eh-had-moon)"/>
+                  <circle cx="143" cy="30" r="3.4" fill="#6e5c55" opacity=".6"/><circle cx="157" cy="42" r="4.4" fill="#6e5c55" opacity=".5"/><circle cx="152" cy="27" r="2" fill="#6e5c55" opacity=".6"/>
+                  <path d="M26 6 L52 30" stroke="#ffb47a" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+                  <path d="M84 4 L98 18" stroke="#ffb47a" stroke-width="1" stroke-linecap="round" opacity=".6"/>
+                  <path d="M0 86 L28 82 L52 88 L82 80 L116 87 L148 81 L176 86 L200 83 V120 H0Z" fill="#2a0e09"/>
+                  <path d="M8 104 L30 97 L44 106 L64 100 L80 109 M96 92 L112 99 L106 110 M128 100 L150 95 L166 104 L190 98" fill="none" stroke="#ff7a3d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".28"/>
+                  <path d="M8 104 L30 97 L44 106 L64 100 L80 109 M96 92 L112 99 L106 110 M128 100 L150 95 L166 104 L190 98" fill="none" stroke="#ffb05a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M30 86 L50 56 L58 56 L80 86Z" fill="#3d150d"/>
+                  <path d="M50 56 L58 56 L60 64 C56 70 60 78 56 86 L52 86 C54 76 50 70 50 62Z" fill="#ff8a3d"/>
+                  <circle cx="54" cy="46" r="5" fill="#ffb05a"/><circle cx="48" cy="38" r="3" fill="#ff7a3d"/><circle cx="61" cy="36" r="2.6" fill="#ffc87a"/><circle cx="55" cy="28" r="1.8" fill="#ff7a3d"/>
+                  <ellipse cx="128" cy="112" rx="24" ry="4" fill="#ff9a45"/><ellipse cx="128" cy="111" rx="14" ry="2" fill="#ffd28a"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.hadean.when">4,6–4,0 mrd. år siden</p>
+                <h3 data-i18n="geo.eh.hadean.name">Hadeikum</h3>
+                <p data-i18n="geo.eh.hadean.text">Jorda er nyfødt og glødende. Et hav av magma dekker overflaten, og en kollisjon med en planet på størrelse med Mars slynger ut materialet som blir til Månen. Etter hvert kjøles skorpa ned, og de første havene samler seg.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.hadean.norway">Ingen bergarter fra denne tiden finnes i Norge. De eldste mineralkornene på jorda, små zirkoner fra Australia, er rundt 4,4 milliarder år gamle.</span></p>
+                <div class="eh-clock" data-start="4567" data-end="4031"></div>
+                <button type="button" class="eh-try" data-apply-theme="hadean" aria-pressed="false"><span class="eh-try-dot" aria-hidden="true"></span><span class="eh-try-off" data-i18n="geo.eh.try">Bruk som fargetema</span><span class="eh-try-on" data-i18n="geo.eh.tryon">Fargetemaet nå</span></button>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-archean" aria-labelledby="eh-tab-archean" data-eh="archean">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-arc-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9763f"/><stop offset="1" stop-color="#f3c886"/></linearGradient>
+                    <linearGradient id="eh-arc-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d8a80"/><stop offset="1" stop-color="#2f5552"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-arc-sky)"/>
+                  <circle cx="42" cy="30" r="13" fill="#fff1c9" opacity=".75"/>
+                  <ellipse cx="150" cy="40" rx="16" ry="6" fill="#8d7466" opacity=".55"/><ellipse cx="160" cy="30" rx="11" ry="5" fill="#8d7466" opacity=".4"/>
+                  <path d="M118 66 L142 46 L150 46 L176 66Z" fill="#7b5040"/>
+                  <rect y="64" width="200" height="56" fill="url(#eh-arc-sea)"/>
+                  <path d="M0 70 H200 M20 76 H90 M120 74 H190" stroke="#8fb5aa" stroke-width=".8" opacity=".6"/>
+                  <path d="M0 108 C40 104 80 110 120 106 C150 103 180 108 200 106 V120 H0Z" fill="#6d6248"/>
+                  <g fill="#8a7650" stroke="#5e4e32" stroke-width="1">
+                    <path d="M14 112 C14 90 26 84 36 84 C46 84 58 90 58 112Z"/>
+                    <path d="M64 110 C64 98 72 94 79 94 C86 94 94 98 94 110Z"/>
+                    <path d="M120 112 C120 86 134 78 146 78 C158 78 172 86 172 112Z"/>
+                  </g>
+                  <g fill="none" stroke="#5e4e32" stroke-width=".9" opacity=".8">
+                    <path d="M20 104 C22 94 30 90 36 90 C42 90 50 94 52 104 M26 108 C28 100 32 97 36 97 C40 97 44 100 46 108"/>
+                    <path d="M70 106 C72 101 76 99 79 99 C82 99 86 101 88 106"/>
+                    <path d="M127 104 C130 92 138 86 146 86 C154 86 162 92 165 104 M134 108 C136 99 141 95 146 95 C151 95 156 99 158 108"/>
+                  </g>
+                  <rect y="64" width="200" height="56" fill="#4f7f7a" opacity=".18"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.archean.when">4,0–2,5 mrd. år siden</p>
+                <h3 data-i18n="geo.eh.archean.name">Arkeikum</h3>
+                <p data-i18n="geo.eh.archean.text">De første kontinentene vokser fram, og i grunne hav dukker det første livet opp: bakterier som bygger kuppelformede matter kalt stromatolitter. Lufta har nesten ikke oksygen, og himmelen kan ha vært disig og oransje.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.archean.norway">Norges eldste bergarter, gneiser i Sør-Varanger i Finnmark, er nesten 3 milliarder år gamle.</span></p>
+                <div class="eh-clock" data-start="4031" data-end="2500"></div>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-proterozoic" aria-labelledby="eh-tab-proterozoic" data-eh="proterozoic">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <radialGradient id="eh-pro-ball" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#dfeaf3"/><stop offset="1" stop-color="#93aac0"/></radialGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="#0b1322"/>
+                  <circle cx="12" cy="14" r="0.8" fill="#dfe8ff" opacity=".7"/><circle cx="30" cy="90" r="0.6" fill="#dfe8ff" opacity=".7"/><circle cx="52" cy="24" r="0.5" fill="#dfe8ff" opacity=".7"/><circle cx="160" cy="12" r="0.7" fill="#dfe8ff" opacity=".7"/><circle cx="186" cy="52" r="0.6" fill="#dfe8ff" opacity=".7"/><circle cx="174" cy="100" r="0.8" fill="#dfe8ff" opacity=".7"/><circle cx="20" cy="58" r="0.5" fill="#dfe8ff" opacity=".7"/><circle cx="150" cy="108" r="0.5" fill="#dfe8ff" opacity=".7"/><circle cx="190" cy="24" r="0.4" fill="#dfe8ff" opacity=".7"/>
+                  <circle cx="24" cy="26" r="7" fill="#fff3c4"/><circle cx="24" cy="26" r="12" fill="#fff3c4" opacity=".15"/>
+                  <circle cx="104" cy="62" r="46" fill="url(#eh-pro-ball)"/>
+                  <path d="M62 70 C78 74 92 66 110 72 C126 77 138 70 148 72" fill="none" stroke="#5f8fbf" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+                  <path d="M78 40 L90 48 L86 58 M118 30 L114 44 L126 52 M96 88 L108 94 L120 90" fill="none" stroke="#a9bfd3" stroke-width="1.1" stroke-linecap="round"/>
+                  <path d="M74 34 C84 24 100 20 112 22" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.proterozoic.when">2,5 mrd.–539 mill. år siden</p>
+                <h3 data-i18n="geo.eh.proterozoic.name">Proterozoikum</h3>
+                <p data-i18n="geo.eh.proterozoic.text">Bakterier som driver fotosyntese fyller lufta med oksygen, og de første cellene med cellekjerne utvikler seg. Mot slutten fryser nesten hele kloden til is flere ganger – det som kalles «Snøball-jorda».</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.proterozoic.norway">Reusch-morenen ved Varangerfjorden ble lagt igjen av en isbre for over en halv milliard år siden, og er et berømt bevis på disse eldgamle istidene. Mye av grunnfjellet i Sør-Norge ble også dannet eller omdannet i denne tiden.</span></p>
+                <div class="eh-clock" data-start="2500" data-end="539"></div>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-cambrian" aria-labelledby="eh-tab-cambrian" data-eh="cambrian">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-cam-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#137066"/><stop offset="1" stop-color="#0a3436"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-cam-sea)"/>
+                  <path d="M40 0 L70 0 L30 120 L0 120Z M120 0 L140 0 L120 120 L96 120Z" fill="#ffffff" opacity=".05"/>
+                  <path d="M0 98 C30 92 60 100 100 96 C140 92 170 99 200 95 V120 H0Z" fill="#c4ac78"/>
+                  <g fill="#e08d5c" stroke="#9d5634" stroke-width=".8">
+                    <path d="M20 98 L18 66 C18 62 26 62 26 66 L24 98Z"/><path d="M30 98 L30 76 C30 72 37 72 37 76 L35 98Z"/>
+                    <path d="M174 96 L172 72 C172 68 179 68 179 72 L178 96Z"/>
+                  </g>
+                  <ellipse cx="22" cy="66" rx="3" ry="1.4" fill="#7a3d22"/><ellipse cx="33.5" cy="76" rx="2.6" ry="1.2" fill="#7a3d22"/><ellipse cx="175.5" cy="72" rx="2.6" ry="1.2" fill="#7a3d22"/>
+                  <path d="M50 98 C46 86 54 80 50 68 M58 98 C62 88 56 82 60 72 M186 96 C182 86 190 80 186 70" fill="none" stroke="#4fcf8a" stroke-width="2.2" stroke-linecap="round"/>
+                  <g transform="translate(112 62) rotate(-12) scale(1.25)">
+                    <g fill="#8b6f4e" stroke="#4e3d29" stroke-width=".7">
+                      <path d="M-22 -13 L-27 8 L-18 -10Z"/><path d="M22 -13 L27 8 L18 -10Z"/>
+                      <rect x="-20.0" y="-13.0" width="40.0" height="4" rx="2"/><rect x="-18.7" y="-8.7" width="37.4" height="4" rx="2"/><rect x="-17.4" y="-4.4" width="34.8" height="4" rx="2"/><rect x="-16.1" y="-0.1" width="32.2" height="4" rx="2"/><rect x="-14.8" y="4.2" width="29.6" height="4" rx="2"/><rect x="-13.5" y="8.5" width="27.0" height="4" rx="2"/><rect x="-12.2" y="12.8" width="24.4" height="4" rx="2"/>
+                      <path d="M-12 17 Q0 31 12 17Z"/>
+                      <path d="M-23 -12 C-21 -32 21 -32 23 -12Z"/>
+                    </g>
+                    <ellipse cx="0" cy="-21" rx="6.5" ry="7.5" fill="#a98a62"/>
+                    <ellipse cx="-11" cy="-19" rx="3.2" ry="2.2" fill="#2e2216"/><ellipse cx="11" cy="-19" rx="3.2" ry="2.2" fill="#2e2216"/>
+                    <path d="M-6.5 -12 V18 M6.5 -12 V18" stroke="#4e3d29" stroke-width=".9"/>
+                  </g>
+                  <g transform="translate(156 104) rotate(24) scale(0.45)">
+                    <g fill="#8b6f4e" stroke="#4e3d29" stroke-width=".7">
+                      <path d="M-22 -13 L-27 8 L-18 -10Z"/><path d="M22 -13 L27 8 L18 -10Z"/>
+                      <rect x="-20.0" y="-13.0" width="40.0" height="4" rx="2"/><rect x="-18.7" y="-8.7" width="37.4" height="4" rx="2"/><rect x="-17.4" y="-4.4" width="34.8" height="4" rx="2"/><rect x="-16.1" y="-0.1" width="32.2" height="4" rx="2"/><rect x="-14.8" y="4.2" width="29.6" height="4" rx="2"/><rect x="-13.5" y="8.5" width="27.0" height="4" rx="2"/><rect x="-12.2" y="12.8" width="24.4" height="4" rx="2"/>
+                      <path d="M-12 17 Q0 31 12 17Z"/>
+                      <path d="M-23 -12 C-21 -32 21 -32 23 -12Z"/>
+                    </g>
+                    <ellipse cx="0" cy="-21" rx="6.5" ry="7.5" fill="#a98a62"/>
+                    <ellipse cx="-11" cy="-19" rx="3.2" ry="2.2" fill="#2e2216"/><ellipse cx="11" cy="-19" rx="3.2" ry="2.2" fill="#2e2216"/>
+                    <path d="M-6.5 -12 V18 M6.5 -12 V18" stroke="#4e3d29" stroke-width=".9"/>
+                  </g>
+                  <circle cx="70" cy="30" r="1.6" fill="#cfeee8" opacity=".5"/><circle cx="76" cy="20" r="1.1" fill="#cfeee8" opacity=".5"/><circle cx="150" cy="24" r="1.4" fill="#cfeee8" opacity=".4"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.cambrian.when">539–485 mill. år siden</p>
+                <h3 data-i18n="geo.eh.cambrian.name">Kambrium</h3>
+                <p data-i18n="geo.eh.cambrian.text">Livet eksploderer i havet. På kort tid, geologisk sett, dukker nesten alle de store dyregruppene opp, mange med skall og skjelett. Trilobittene kryper langs havbunnen.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.cambrian.norway">I Oslo-området finnes svart alunskifer fra kambrium, og der kan man finne fossiler av trilobitter.</span></p>
+                <div class="eh-clock" data-start="539" data-end="485"></div>
+                <button type="button" class="eh-try" data-apply-theme="cambrian" aria-pressed="false"><span class="eh-try-dot" aria-hidden="true"></span><span class="eh-try-off" data-i18n="geo.eh.try">Bruk som fargetema</span><span class="eh-try-on" data-i18n="geo.eh.tryon">Fargetemaet nå</span></button>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-devonian" aria-labelledby="eh-tab-devonian" data-eh="devonian">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-dev-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c5a48"/><stop offset="1" stop-color="#10291f"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-dev-sea)"/>
+                  <path d="M0 104 C40 98 80 106 120 102 C150 99 180 104 200 101 V120 H0Z" fill="#7a4a32"/>
+                  <path d="M14 104 C10 92 18 86 14 74 M22 104 C26 94 20 88 24 80 M176 102 C172 92 180 86 176 76" fill="none" stroke="#6fa55a" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M118 47 L134 32 L142 52Z" fill="#56656b"/>
+                  <path d="M96 76 L108 94 L116 77Z" fill="#56656b"/>
+                  <path d="M36 62 C36 46 58 40 84 42 C112 44 142 50 160 58 L184 46 L177 62 L186 78 L160 68 C140 77 112 82 84 82 C60 82 36 77 36 62Z" fill="#66787f"/>
+                  <path d="M84 82 C112 82 140 77 160 68 L163 66 C140 72 112 74 86 74Z" fill="#8fa1a6" opacity=".6"/>
+                  <path d="M36 62 C36 48 56 41 80 42 L98 44 L102 62 L96 80 L80 82 C58 82 36 77 36 62Z" fill="#9aa9ad" stroke="#4a585c" stroke-width="1"/>
+                  <path d="M72 43 L76 81 M84 43 L98 62 L86 81" fill="none" stroke="#4a585c" stroke-width=".9"/>
+                  <path d="M37 64 L68 67" stroke="#1d2427" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M44 64 L47 71 L50 65Z M54 65 L57 71 L60 66Z" fill="#eee6cf"/>
+                  <circle cx="55" cy="54" r="4" fill="#f2e6c8"/><circle cx="54.4" cy="54" r="2" fill="#151515"/>
+                  <circle cx="24" cy="40" r="1.8" fill="#cfe6da" opacity=".5"/><circle cx="28" cy="30" r="1.2" fill="#cfe6da" opacity=".5"/><circle cx="170" cy="26" r="1.4" fill="#cfe6da" opacity=".4"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.devonian.when">419–359 mill. år siden</p>
+                <h3 data-i18n="geo.eh.devonian.name">Devon</h3>
+                <p data-i18n="geo.eh.devonian.text">Fiskenes tidsalder. Store pansrede fisker jakter i havet, de første skogene sprer seg på land, og noen fisker tar de første stegene opp på land.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.devonian.norway">Den kaledonske fjellkjeden kollapser. På Vestlandet ble rød sandstein og konglomerat avsatt i store bassenger, for eksempel ved Hornelen i Nordfjord og i Solund.</span></p>
+                <div class="eh-clock" data-start="419" data-end="359"></div>
+                <button type="button" class="eh-try" data-apply-theme="devonian" aria-pressed="false"><span class="eh-try-dot" aria-hidden="true"></span><span class="eh-try-off" data-i18n="geo.eh.try">Bruk som fargetema</span><span class="eh-try-on" data-i18n="geo.eh.tryon">Fargetemaet nå</span></button>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-permian" aria-labelledby="eh-tab-permian" data-eh="permian">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-per-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e1a2a"/><stop offset=".7" stop-color="#9a4a34"/><stop offset="1" stop-color="#d0743e"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-per-sky)"/>
+                  <ellipse cx="103" cy="40" rx="30" ry="9" fill="#5a4048" opacity=".55"/><ellipse cx="114" cy="28" rx="20" ry="7" fill="#5a4048" opacity=".4"/>
+                  <path d="M0 58 L34 50 L64 60 L80 86 L0 86Z" fill="#4c2a28"/>
+                  <path d="M200 54 L164 48 L132 60 L120 86 L200 86Z" fill="#43252a"/>
+                  <path d="M0 58 L34 50 L64 60 L66 63 L34 54 L0 62Z M200 54 L164 48 L132 60 L131 63 L164 52 L200 58Z" fill="#6a3c36"/>
+                  <path d="M78 86 L98 62 L106 62 L124 86Z" fill="#2a1513"/>
+                  <path d="M98 62 L106 62 L110 72 C104 76 110 82 104 86 L98 86 C102 80 96 74 99 68Z" fill="#ff8a3d"/>
+                  <circle cx="102" cy="52" r="5" fill="#ffb05a"/><circle cx="95" cy="44" r="2.8" fill="#ff7a3d"/><circle cx="109" cy="43" r="2.4" fill="#ffd08a"/>
+                  <path d="M0 86 H200 V120 H0Z" fill="#3a221d"/>
+                  <path d="M60 92 C80 88 96 96 118 92" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+                  <path d="M126 118 C122 100 136 90 158 90 C182 90 196 102 194 118Z" fill="#7a4d46" stroke="#4e2e2a" stroke-width="1"/>
+                  <g fill="#f1d8c2" stroke="#a77462" stroke-width=".5"><path transform="translate(142 104) rotate(10)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(158 98) rotate(-25)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(174 106) rotate(30)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(150 112) rotate(-10)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(168 114) rotate(15)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(184 110) rotate(-35)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/><path transform="translate(138 113) rotate(40)" d="M0 -3.4 L5.6 0 L0 3.4 L-5.6 0Z"/></g>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.permian.when">299–252 mill. år siden</p>
+                <h3 data-i18n="geo.eh.permian.name">Perm</h3>
+                <p data-i18n="geo.eh.permian.text">Alle kontinentene er samlet i superkontinentet Pangea. Perioden ender med den største masseutryddelsen i jordas historie, da rundt ni av ti arter i havet forsvant.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.permian.norway">Jordskorpa revnet i Oslofeltet. Vulkaner dekket landskapet med lava, blant annet rombeporfyr, en bergart med rombeformede krystaller som nesten bare finnes her, i Kenya og i Antarktis.</span></p>
+                <div class="eh-clock" data-start="299" data-end="252"></div>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-cretaceous" aria-labelledby="eh-tab-cretaceous" data-eh="cretaceous">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-cre-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a55"/><stop offset=".65" stop-color="#7a5470"/><stop offset="1" stop-color="#e48a52"/></linearGradient>
+                    <linearGradient id="eh-cre-trail" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb05a" stop-opacity="0"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-cre-sky)"/>
+                  <path d="M200 0 L200 10 L152 32 L148 26Z" fill="url(#eh-cre-trail)"/>
+                  <circle cx="148" cy="30" r="9" fill="#ffb05a" opacity=".3"/>
+                  <circle cx="148" cy="30" r="4.6" fill="#fff2d6"/>
+                  <path d="M98 30 l7 -3 l3 2 l3 -2 l7 3 l-7 -.6 l-3 2 l-3 -2Z M118 40 l4 -2 l2 1.2 l2 -1.2 l4 2 l-4 -.4 l-2 1.2 l-2 -1.2Z" fill="#1c1a2a"/>
+                  <rect y="78" width="200" height="42" fill="#2f5b7c"/>
+                  <path d="M90 86 H200 M120 94 H190 M100 104 H170" stroke="#e48a52" stroke-width="1" opacity=".35"/>
+                  <path d="M0 40 L56 42 L70 80 L0 80Z" fill="#eef0e8"/>
+                  <path d="M0 40 L56 42 L57 46 L0 44Z" fill="#6f8f4a"/>
+                  <path d="M0 52 L58 54 M0 62 L62 64 M0 71 L66 73" stroke="#4a4f55" stroke-width="1.4" stroke-dasharray="3 4" stroke-linecap="round"/>
+                  <path d="M56 42 L70 80 L64 80 L52 46Z" fill="#c9ccc4"/>
+                  <path d="M0 80 C24 82 52 78 72 82" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".6"/>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.cretaceous.when">145–66 mill. år siden</p>
+                <h3 data-i18n="geo.eh.cretaceous.name">Kritt</h3>
+                <p data-i18n="geo.eh.cretaceous.text">Dinosaurene rår på land, og varme hav dekker store deler av kontinentene. Kalkskall fra bittesmå alger hoper seg opp til tykke lag med kritt. Perioden ender brått da en asteroide treffer Mexico.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n-html="geo.eh.cretaceous.norway">Kritt fra slutten av denne perioden er en av reservoarbergartene i <a href="conocophillips-2025.html">Ekofiskfeltet</a> i Nordsjøen, der jeg har jobbet.</span></p>
+                <div class="eh-clock" data-start="145" data-end="66"></div>
+                <button type="button" class="eh-try" data-apply-theme="cretaceous" aria-pressed="false"><span class="eh-try-dot" aria-hidden="true"></span><span class="eh-try-off" data-i18n="geo.eh.try">Bruk som fargetema</span><span class="eh-try-on" data-i18n="geo.eh.tryon">Fargetemaet nå</span></button>
+              </div>
+            </div>
+            <div class="eh-panel" role="tabpanel" id="eh-quaternary" aria-labelledby="eh-tab-quaternary" data-eh="quaternary">
+              <div class="eh-art">
+                <svg viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="eh-qua-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc0da"/><stop offset="1" stop-color="#e8f0f5"/></linearGradient>
+                  </defs>
+                  <rect width="200" height="120" fill="url(#eh-qua-sky)"/>
+                  <path d="M64 34 C84 28 118 24 142 28 L106 88 L94 88Z" fill="#e4eff7"/>
+                  <path d="M0 82 L30 28 L50 50 L68 32 L98 82Z" fill="#6d7b8a"/>
+                  <path d="M30 28 L40 46 L34 42 L28 48 L22 42Z M68 32 L76 46 L70 43 L64 47 L60 44Z" fill="#ffffff"/>
+                  <path d="M104 82 L138 24 L160 46 L178 34 L200 56 V82Z" fill="#5d6a78"/>
+                  <path d="M138 24 L148 42 L142 38 L136 44 L130 38Z M178 34 L186 46 L180 43 L174 46Z" fill="#ffffff"/>
+                  <path d="M86 50 L94 54 M108 46 L104 54 M92 64 L100 66 M106 62 L103 70 M96 76 L102 78" stroke="#97b6cb" stroke-width="1" stroke-linecap="round"/>
+                  <path d="M0 82 C40 78 80 86 120 82 C150 79 180 84 200 82 V120 H0Z" fill="#8f9b72"/>
+                  <path d="M90 84 C92 80 108 80 110 84 C106 87 94 87 90 84Z" fill="#e4eff7"/>
+                  <path d="M0 100 C50 96 120 104 200 98 V120 H0Z" fill="#7d8a60"/>
+                  <g transform="translate(138 106)">
+                    <path d="M-4 -2 C-14 -4 -16 6 -12 14" fill="none" stroke="#5a3b26" stroke-width="5" stroke-linecap="round"/>
+                    <rect x="2" y="-4" width="7" height="16" rx="2" fill="#5a3b26"/><rect x="12" y="-4" width="7" height="16" rx="2" fill="#4c311f"/>
+                    <rect x="30" y="-4" width="7" height="16" rx="2" fill="#5a3b26"/><rect x="40" y="-4" width="7" height="16" rx="2" fill="#4c311f"/>
+                    <path d="M0 -6 C0 -26 16 -32 30 -28 C42 -25 50 -18 50 -6 C50 2 42 4 30 4 L8 4 C2 4 0 0 0 -6Z" fill="#6b4630"/>
+                    <circle cx="0" cy="-14" r="11" fill="#6b4630"/><circle cx="2" cy="-22" r="7" fill="#6b4630"/>
+                    <path d="M-8 -6 C-16 2 -14 10 -4 8" fill="none" stroke="#f4eddc" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="-4" cy="-15" r="1.3" fill="#1c140e"/>
+                    <path d="M6 4 l3 4 l3 -4 l3 4 l3 -4 l3 4 l3 -4 l3 4 l3 -4 l3 4 l3 -4" fill="none" stroke="#6b4630" stroke-width="1.6"/>
+                    <path d="M50 -10 C55 -8 56 -2 54 2" fill="none" stroke="#5a3b26" stroke-width="1.6" stroke-linecap="round"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="eh-body">
+                <p class="eh-when" data-i18n="geo.eh.quaternary.when">2,6 mill. år siden – i dag</p>
+                <h3 data-i18n="geo.eh.quaternary.name">Kvartær</h3>
+                <p data-i18n="geo.eh.quaternary.text">Istidene kommer og går, mange ganger. Breer graver ut fjorder og daler, mammuter vandrer på tundraen, og moderne mennesker sprer seg over hele kloden.</p>
+                <p class="eh-norway"><strong data-i18n="geo.eh.norway">I Norge:</strong> <span data-i18n="geo.eh.quaternary.norway">For rundt 20 000 år siden lå Norge under en kilometertykk isbre. Den formet fjordene og U-dalene vi ser i dag, og landet hever seg fortsatt etter at isen smeltet.</span></p>
+                <div class="eh-clock" data-start="2.58" data-end="0" data-human="0.3"></div>
+                <button type="button" class="eh-try" data-apply-theme="quaternary" aria-pressed="false"><span class="eh-try-dot" aria-hidden="true"></span><span class="eh-try-off" data-i18n="geo.eh.try">Bruk som fargetema</span><span class="eh-try-on" data-i18n="geo.eh.tryon">Fargetemaet nå</span></button>
+              </div>
+            </div>
+            <div class="eh-nav">
+              <button type="button" class="eh-step" data-step="older"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg><span data-i18n="geo.eh.older">Eldre</span></button>
+              <button type="button" class="eh-step" data-step="younger"><span data-i18n="geo.eh.younger">Yngre</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><polyline points="6 15 12 9 18 15"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="norge" class="page-section">
       <div class="page-inner reveal">
         <div class="prose">
           <span class="section-label" data-i18n="geo.norway.label">Norges historie</span>
@@ -280,7 +619,60 @@
         "theme.quaternary.age": "2,6 mill. år siden – i dag",
         "footer.text": "Geologi og Geofare",
         "page.title": "Hva er geologi? – Vetle Lunde",
-        "meta.description": "En enkel innføring i geologi for nysgjerrige: bergarter, platetektonikk og Norges geologiske historie."
+        "meta.description": "En enkel innføring i geologi for nysgjerrige: bergarter, platetektonikk og Norges geologiske historie.",
+        "geo.eh.label": "Jordas historie",
+        "geo.eh.title": "Fra magmahav til istider",
+        "geo.eh.p1": "Jorda er rundt 4,6 milliarder år gammel. Trykk på et lag i søylen for å bla gjennom historien, fra den eldste tiden nederst til i dag øverst – akkurat slik bergartene ligger lag på lag.",
+        "geo.eh.scale": "Vis tiden med",
+        "geo.eh.even": "Lik høyde",
+        "geo.eh.true": "Ekte tid",
+        "geo.eh.truenote": "I ekte tid får de siste 539 millioner årene, fra kambrium til i dag, plass i de øverste 12 % av søylen. Nesten hele jordas historie skjedde før dyrene fantes.",
+        "geo.eh.list": "Perioder i jordas historie",
+        "geo.eh.older": "Eldre",
+        "geo.eh.younger": "Yngre",
+        "geo.eh.norway": "I Norge:",
+        "geo.eh.try": "Bruk som fargetema",
+        "geo.eh.tryon": "Fargetemaet nå",
+        "geo.eh.clock": "Hvis jordas historie var ett døgn: kl. {start}–{end}",
+        "geo.eh.human": "Moderne mennesker dukker opp kl. {human}, bare seks sekunder før midnatt.",
+        "geo.eh.bn": "mrd.",
+        "geo.eh.now": "i dag",
+        "geo.eh.gap1": "Ordovicium og silur",
+        "geo.eh.gap2": "Karbon",
+        "geo.eh.gap3": "Trias og jura",
+        "geo.eh.gap4": "Paleogen og neogen",
+        "geo.eh.hadean.name": "Hadeikum",
+        "geo.eh.hadean.when": "4,6–4,0 mrd. år siden",
+        "geo.eh.hadean.text": "Jorda er nyfødt og glødende. Et hav av magma dekker overflaten, og en kollisjon med en planet på størrelse med Mars slynger ut materialet som blir til Månen. Etter hvert kjøles skorpa ned, og de første havene samler seg.",
+        "geo.eh.hadean.norway": "Ingen bergarter fra denne tiden finnes i Norge. De eldste mineralkornene på jorda, små zirkoner fra Australia, er rundt 4,4 milliarder år gamle.",
+        "geo.eh.archean.name": "Arkeikum",
+        "geo.eh.archean.when": "4,0–2,5 mrd. år siden",
+        "geo.eh.archean.text": "De første kontinentene vokser fram, og i grunne hav dukker det første livet opp: bakterier som bygger kuppelformede matter kalt stromatolitter. Lufta har nesten ikke oksygen, og himmelen kan ha vært disig og oransje.",
+        "geo.eh.archean.norway": "Norges eldste bergarter, gneiser i Sør-Varanger i Finnmark, er nesten 3 milliarder år gamle.",
+        "geo.eh.proterozoic.name": "Proterozoikum",
+        "geo.eh.proterozoic.when": "2,5 mrd.–539 mill. år siden",
+        "geo.eh.proterozoic.text": "Bakterier som driver fotosyntese fyller lufta med oksygen, og de første cellene med cellekjerne utvikler seg. Mot slutten fryser nesten hele kloden til is flere ganger – det som kalles «Snøball-jorda».",
+        "geo.eh.proterozoic.norway": "Reusch-morenen ved Varangerfjorden ble lagt igjen av en isbre for over en halv milliard år siden, og er et berømt bevis på disse eldgamle istidene. Mye av grunnfjellet i Sør-Norge ble også dannet eller omdannet i denne tiden.",
+        "geo.eh.cambrian.name": "Kambrium",
+        "geo.eh.cambrian.when": "539–485 mill. år siden",
+        "geo.eh.cambrian.text": "Livet eksploderer i havet. På kort tid, geologisk sett, dukker nesten alle de store dyregruppene opp, mange med skall og skjelett. Trilobittene kryper langs havbunnen.",
+        "geo.eh.cambrian.norway": "I Oslo-området finnes svart alunskifer fra kambrium, og der kan man finne fossiler av trilobitter.",
+        "geo.eh.devonian.name": "Devon",
+        "geo.eh.devonian.when": "419–359 mill. år siden",
+        "geo.eh.devonian.text": "Fiskenes tidsalder. Store pansrede fisker jakter i havet, de første skogene sprer seg på land, og noen fisker tar de første stegene opp på land.",
+        "geo.eh.devonian.norway": "Den kaledonske fjellkjeden kollapser. På Vestlandet ble rød sandstein og konglomerat avsatt i store bassenger, for eksempel ved Hornelen i Nordfjord og i Solund.",
+        "geo.eh.permian.name": "Perm",
+        "geo.eh.permian.when": "299–252 mill. år siden",
+        "geo.eh.permian.text": "Alle kontinentene er samlet i superkontinentet Pangea. Perioden ender med den største masseutryddelsen i jordas historie, da rundt ni av ti arter i havet forsvant.",
+        "geo.eh.permian.norway": "Jordskorpa revnet i Oslofeltet. Vulkaner dekket landskapet med lava, blant annet rombeporfyr, en bergart med rombeformede krystaller som nesten bare finnes her, i Kenya og i Antarktis.",
+        "geo.eh.cretaceous.name": "Kritt",
+        "geo.eh.cretaceous.when": "145–66 mill. år siden",
+        "geo.eh.cretaceous.text": "Dinosaurene rår på land, og varme hav dekker store deler av kontinentene. Kalkskall fra bittesmå alger hoper seg opp til tykke lag med kritt. Perioden ender brått da en asteroide treffer Mexico.",
+        "geo.eh.cretaceous.norway": "Kritt fra slutten av denne perioden er en av reservoarbergartene i <a href=\"conocophillips-2025.html\">Ekofiskfeltet<\/a> i Nordsjøen, der jeg har jobbet.",
+        "geo.eh.quaternary.name": "Kvartær",
+        "geo.eh.quaternary.when": "2,6 mill. år siden – i dag",
+        "geo.eh.quaternary.text": "Istidene kommer og går, mange ganger. Breer graver ut fjorder og daler, mammuter vandrer på tundraen, og moderne mennesker sprer seg over hele kloden.",
+        "geo.eh.quaternary.norway": "For rundt 20 000 år siden lå Norge under en kilometertykk isbre. Den formet fjordene og U-dalene vi ser i dag, og landet hever seg fortsatt etter at isen smeltet."
       },
       "en": {
         "back.link": "Back to the home page",
@@ -361,7 +753,60 @@
         "theme.quaternary.age": "2.6 million years ago – today",
         "footer.text": "Geology and Geohazards",
         "page.title": "What is geology? – Vetle Lunde",
-        "meta.description": "A simple introduction to geology for the curious: rocks, plate tectonics, and Norway’s geological history."
+        "meta.description": "A simple introduction to geology for the curious: rocks, plate tectonics, and Norway’s geological history.",
+        "geo.eh.label": "Earth’s history",
+        "geo.eh.title": "From magma oceans to ice ages",
+        "geo.eh.p1": "Earth is about 4.6 billion years old. Tap a layer in the column to step through its history, from the oldest time at the bottom to today at the top – just as rocks lie layer upon layer.",
+        "geo.eh.scale": "Show time as",
+        "geo.eh.even": "Equal height",
+        "geo.eh.true": "True time",
+        "geo.eh.truenote": "In true time, the last 539 million years, from the Cambrian to today, fit into the top 12% of the column. Almost all of Earth’s history happened before there were animals.",
+        "geo.eh.list": "Periods in Earth’s history",
+        "geo.eh.older": "Older",
+        "geo.eh.younger": "Younger",
+        "geo.eh.norway": "In Norway:",
+        "geo.eh.try": "Use as colour theme",
+        "geo.eh.tryon": "Current colour theme",
+        "geo.eh.clock": "If Earth’s history were one day: {start}–{end}",
+        "geo.eh.human": "Modern humans appear at {human}, just six seconds before midnight.",
+        "geo.eh.bn": "bn",
+        "geo.eh.now": "today",
+        "geo.eh.gap1": "Ordovician and Silurian",
+        "geo.eh.gap2": "Carboniferous",
+        "geo.eh.gap3": "Triassic and Jurassic",
+        "geo.eh.gap4": "Paleogene and Neogene",
+        "geo.eh.hadean.name": "Hadean",
+        "geo.eh.hadean.when": "4.6–4.0 billion years ago",
+        "geo.eh.hadean.text": "Earth is newborn and glowing. An ocean of magma covers the surface, and a collision with a Mars-sized planet throws out the material that becomes the Moon. Slowly the crust cools and the first oceans gather.",
+        "geo.eh.hadean.norway": "No rocks from this time survive in Norway. The oldest mineral grains on Earth, tiny zircons from Australia, are about 4.4 billion years old.",
+        "geo.eh.archean.name": "Archean",
+        "geo.eh.archean.when": "4.0–2.5 billion years ago",
+        "geo.eh.archean.text": "The first continents grow, and in shallow seas the first life appears: bacteria that build dome-shaped mats called stromatolites. The air holds almost no oxygen, and the sky may have been a hazy orange.",
+        "geo.eh.archean.norway": "Norway’s oldest rocks, gneisses in Sør-Varanger in Finnmark, are almost 3 billion years old.",
+        "geo.eh.proterozoic.name": "Proterozoic",
+        "geo.eh.proterozoic.when": "2.5 billion–539 million years ago",
+        "geo.eh.proterozoic.text": "Bacteria using photosynthesis fill the air with oxygen, and the first cells with a nucleus evolve. Towards the end, almost the whole planet freezes over several times – known as “Snowball Earth”.",
+        "geo.eh.proterozoic.norway": "Reusch’s Moraine by the Varangerfjord was left by a glacier more than half a billion years ago and is a famous piece of evidence for these ancient ice ages. Much of the bedrock in southern Norway was also formed or reshaped in this time.",
+        "geo.eh.cambrian.name": "Cambrian",
+        "geo.eh.cambrian.when": "539–485 million years ago",
+        "geo.eh.cambrian.text": "Life explodes in the sea. In a short time, geologically speaking, almost all the major animal groups appear, many with shells and skeletons. Trilobites crawl along the sea floor.",
+        "geo.eh.cambrian.norway": "Around Oslo there is black alum shale from the Cambrian, where you can find trilobite fossils.",
+        "geo.eh.devonian.name": "Devonian",
+        "geo.eh.devonian.when": "419–359 million years ago",
+        "geo.eh.devonian.text": "The age of fishes. Large armoured fish hunt in the sea, the first forests spread on land, and some fish take the first steps onto land.",
+        "geo.eh.devonian.norway": "The Caledonian mountains collapse. In western Norway, red sandstone and conglomerate filled large basins, for example at Hornelen in Nordfjord and in Solund.",
+        "geo.eh.permian.name": "Permian",
+        "geo.eh.permian.when": "299–252 million years ago",
+        "geo.eh.permian.text": "All the continents are gathered in the supercontinent Pangaea. The period ends with the largest mass extinction in Earth’s history, when about nine in ten species in the sea disappeared.",
+        "geo.eh.permian.norway": "The crust split apart in the Oslo Rift. Volcanoes covered the land with lava, including rhomb porphyry, a rock with diamond-shaped crystals found almost nowhere else except Kenya and Antarctica.",
+        "geo.eh.cretaceous.name": "Cretaceous",
+        "geo.eh.cretaceous.when": "145–66 million years ago",
+        "geo.eh.cretaceous.text": "Dinosaurs rule the land, and warm seas cover large parts of the continents. Lime shells from tiny algae pile up into thick layers of chalk. The period ends abruptly when an asteroid hits Mexico.",
+        "geo.eh.cretaceous.norway": "Chalk from the end of this period is one of the reservoir rocks of the <a href=\"conocophillips-2025.html\">Ekofisk field<\/a> in the North Sea, where I have worked.",
+        "geo.eh.quaternary.name": "Quaternary",
+        "geo.eh.quaternary.when": "2.6 million years ago – today",
+        "geo.eh.quaternary.text": "Ice ages come and go, many times. Glaciers carve out fjords and valleys, mammoths roam the tundra, and modern humans spread across the globe.",
+        "geo.eh.quaternary.norway": "About 20,000 years ago Norway lay under a kilometre-thick ice sheet. It shaped the fjords and U-shaped valleys we see today, and the land is still rising after the ice melted."
       }
     }
   </script>
