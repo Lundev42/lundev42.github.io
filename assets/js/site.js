@@ -226,7 +226,10 @@
           obs.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.15 });
+    // Fade in once the top of a block is a little way into the window. (A
+    // share of the block's height would never be reached by a block taller
+    // than a few windows, which would then stay invisible.)
+    }, { threshold: 0, rootMargin: "0px 0px -10% 0px" });
     forEach(reveals, function (el) { obs.observe(el); });
   })();
 

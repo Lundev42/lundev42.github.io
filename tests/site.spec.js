@@ -1881,6 +1881,22 @@ test.describe("Earth's history timeline on Geologi", () => {
     await expect(page.locator(".eh-ticks text").last()).toHaveText("4 bn");
   });
 
+  test("a block taller than several windows still fades in", async ({ page }) => {
+    // e.g. a browser that still has an old stylesheet: every card shows at once
+    await page.setViewportSize({ width: 1059, height: 400 });
+    await page.goto(GEO);
+    await page.addStyleTag({ content: ".eh.is-ready .eh-panel { display: grid !important; }" });
+    const block = page.locator("#jordas-historie .reveal");
+    const height = await block.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height / 400).toBeGreaterThan(1 / 0.15);
+    await page.evaluate(() => {
+      const e = document.getElementById("jordas-historie");
+      window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY, behavior: "instant" });
+    });
+    await expect(block).toHaveClass(/visible/);
+    await expect(block).toHaveCSS("opacity", "1");
+  });
+
   for (const width of [390, 820, 1280]) {
     test(`at ${width}px the column, names and card fit without spilling over`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

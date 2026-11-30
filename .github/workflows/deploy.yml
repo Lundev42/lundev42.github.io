@@ -48,6 +48,13 @@ jobs:
           cp -r images/optimized _site/images/
           cp images/og-image.jpg _site/images/
           touch _site/.nojekyll
+      # Give every stylesheet and script link this commit's id (?v=...), so
+      # a browser never mixes a new page with old cached styles or scripts.
+      - name: Version asset links
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i -E "s#((href|src)=\"assets/(css|js)/[A-Za-z0-9_-]+\.(css|js))\"#\1?v=$v\"#g" _site/*.html
+          grep -c "?v=$v" _site/*.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
