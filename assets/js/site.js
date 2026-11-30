@@ -5,6 +5,7 @@
  *   - colour theme picker (geological periods: hadean, cambrian, devonian, cretaceous, quaternary)
  *   - scroll reveal animation
  *   - active section highlighting in the navigation
+ *   - short explanations for glossary terms (bacheloroppgave.html)
  *   - mobile (hamburger) menu
  *
  * Plain ES5, no dependencies, no inline event handlers (keeps the
@@ -1058,6 +1059,166 @@
     else window.addEventListener("resize", rebuild);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebuild);
     langHooks.push(function () { rebuild(); drawClocks(); });
+  })();
+
+  /* ── Glossary terms (bacheloroppgave.html) ──
+     A dotted term in the text is a link to its entry in the glossary at
+     the bottom of the page, and without JavaScript it simply jumps there.
+     Here, pressing it opens a short explanation next to the word instead.
+     The box goes into the page straight after the term, so the keyboard
+     reaches it next and a screen reader reads it in place. */
+  (function () {
+    if (!document.querySelector(".glossary")) return;
+
+    var POP_ID = "term-pop";
+    var pop = null;    // the open explanation, if any
+    var opener = null; // the term that opened it
+
+    function termOf(el) {
+      while (el && el.nodeType === 1) {
+        if (el.tagName === "A" && el.classList.contains("term")) return el;
+        el = el.parentNode;
+      }
+      return null;
+    }
+
+    function entryFor(link) {
+      var hash = link.getAttribute("href") || "";
+      if (hash.charAt(0) !== "#") return null;
+      var entry = document.getElementById(hash.slice(1));
+      return entry && entry.classList.contains("gloss-item") ? entry : null;
+    }
+
+    function markTerms() {
+      forEach(document.querySelectorAll("a.term"), function (link) {
+        link.setAttribute("aria-expanded", link === opener ? "true" : "false");
+      });
+    }
+
+    function close(returnFocus) {
+      if (!pop) return;
+      if (pop.parentNode) pop.parentNode.removeChild(pop);
+      pop = null;
+      if (opener) {
+        opener.setAttribute("aria-expanded", "false");
+        opener.removeAttribute("aria-controls");
+        if (returnFocus && document.body.contains(opener)) opener.focus();
+      }
+      opener = null;
+    }
+
+    // Below the term, or above it when there is no room below; always
+    // inside the window. Measured from where left/top 0 lands, so it works
+    // whichever element the box is positioned against.
+    function place() {
+      if (!pop || !opener) return;
+      var rects = opener.getClientRects();
+      if (!rects.length) return;
+      var first = rects[0];
+      var last = rects[rects.length - 1];
+      var edge = 16;
+      var gap = 8;
+      pop.style.left = "0px";
+      pop.style.top = "0px";
+      var origin = pop.getBoundingClientRect();
+      var viewW = document.documentElement.clientWidth;
+      var left = Math.max(edge, Math.min(last.left, viewW - origin.width - edge));
+      var top = last.bottom + gap;
+      var navBar = document.querySelector("nav");
+      var navBottom = navBar ? navBar.getBoundingClientRect().bottom : 0;
+      if (top + origin.height > window.innerHeight - edge && first.top - gap - origin.height > navBottom + edge) {
+        top = first.top - gap - origin.height;
+        left = Math.max(edge, Math.min(first.left, viewW - origin.width - edge));
+      }
+      pop.style.left = Math.round(left - origin.left) + "px";
+      pop.style.top = Math.round(top - origin.top) + "px";
+    }
+
+    function open(link) {
+      var entry = entryFor(link);
+      if (!entry) return;
+      close(false);
+      var dict = currentDict();
+      var dt = entry.querySelector("dt");
+      var dd = entry.querySelector("dd");
+
+      pop = document.createElement("span");
+      pop.className = "term-pop";
+      pop.id = POP_ID;
+      pop.setAttribute("role", "group");
+      pop.setAttribute("aria-labelledby", POP_ID + "-title");
+
+      var title = document.createElement("span");
+      title.className = "term-pop-title";
+      title.id = POP_ID + "-title";
+      title.textContent = dt ? dt.textContent : link.textContent;
+
+      var text = document.createElement("span");
+      text.className = "term-pop-text";
+      text.textContent = dd ? dd.textContent : "";
+
+      var more = document.createElement("a");
+      more.className = "term-pop-more";
+      more.href = "#" + entry.id;
+      more.textContent = dict["thesis.glossary.more"] || "Se hele ordlisten";
+
+      var shut = document.createElement("button");
+      shut.type = "button";
+      shut.className = "term-pop-close";
+      shut.setAttribute("aria-label", dict["thesis.glossary.close"] || "Lukk forklaringen");
+      shut.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
+
+      pop.appendChild(title);
+      pop.appendChild(text);
+      pop.appendChild(more);
+      pop.appendChild(shut);
+      link.parentNode.insertBefore(pop, link.nextSibling);
+
+      opener = link;
+      link.setAttribute("aria-expanded", "true");
+      link.setAttribute("aria-controls", POP_ID);
+      place();
+    }
+
+    document.addEventListener("click", function (e) {
+      var link = termOf(e.target);
+      if (link && entryFor(link)) {
+        // a new tab or window still follows the link
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (link === opener) close(true);
+        else open(link);
+        return;
+      }
+      if (!pop) return;
+      if (!pop.contains(e.target)) {
+        close(false);
+      } else if (e.target.closest(".term-pop-close")) {
+        close(true);
+      } else if (e.target.closest(".term-pop-more")) {
+        // let the jump to the glossary happen first
+        setTimeout(function () { close(false); }, 0);
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (pop && (e.key === "Escape" || e.key === "Esc")) close(true);
+    });
+
+    // close once the keyboard moves on past the term and its explanation
+    document.addEventListener("focusin", function (e) {
+      if (pop && e.target !== opener && !pop.contains(e.target)) close(false);
+    });
+
+    window.addEventListener("resize", place);
+
+    // switching language rebuilds the text (and the terms in it)
+    langHooks.push(function () {
+      close(false);
+      markTerms();
+    });
+
+    markTerms();
   })();
 
   /* ── Mobile menu ── */

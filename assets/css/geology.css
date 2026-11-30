@@ -1,49 +1,5 @@
 /* Styles for geologi.html (the "What is geology?" introduction). Loaded after subpage.css. */
 
-/* ── Table of contents ── */
-.toc {
-  margin-top: 40px;
-  padding: 18px 22px;
-  max-width: 720px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-}
-
-.toc-title {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-}
-
-.toc ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-}
-
-.toc a {
-  display: inline-block;
-  padding: 6px 14px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--accent);
-  text-decoration: none;
-  background: var(--accent-bg);
-  border-radius: 999px;
-  transition: background var(--duration-state) ease;
-}
-
-.toc a:hover,
-.toc a:focus-visible {
-  background: var(--accent-hover);
-}
-
 /* ── Rock type cards ── */
 .rock-types {
   display: grid;

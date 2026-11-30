@@ -14,12 +14,12 @@ test.describe("Bacheloroppgave section", () => {
   });
 
   test("has three images in the bachelor gallery", async ({ page }) => {
-    const images = page.locator("#bachelor .gallery-grid img");
+    const images = page.locator("#metode .gallery-grid img");
     await expect(images).toHaveCount(3);
   });
 
   test("bachelor images use local sources", async ({ page }) => {
-    const images = page.locator("#bachelor .gallery-grid img");
+    const images = page.locator("#metode .gallery-grid img");
     const src1 = await images.nth(0).getAttribute("src");
     const src2 = await images.nth(1).getAttribute("src");
     // Optimised WebP copies of IMG_3906.JPG and IMG_7509.jpeg
@@ -28,13 +28,171 @@ test.describe("Bacheloroppgave section", () => {
   });
 
   test("first image has caption 'Den vakre naturen i Trøndelag'", async ({ page }) => {
-    const caption = page.locator("#bachelor .gallery-grid figure:nth-child(1) figcaption");
+    const caption = page.locator("#metode .gallery-grid figure:nth-child(1) figcaption");
     await expect(caption).toHaveText("Den vakre naturen i Trøndelag");
   });
 
   test("second image has caption 'Bratte fjellsider'", async ({ page }) => {
-    const caption = page.locator("#bachelor .gallery-grid figure:nth-child(2) figcaption");
+    const caption = page.locator("#metode .gallery-grid figure:nth-child(2) figcaption");
     await expect(caption).toHaveText("Bratte fjellsider");
+  });
+});
+
+test.describe("Bachelor thesis explainer", () => {
+  const NVA = "https://nva.sikt.no/registration/019f9400af1a-0e0fcddc-d41b-4506-89a6-247f57fd2d7c";
+
+  test("the link to the full thesis comes first, above the title", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const banner = page.locator(".thesis-banner");
+    const link = banner.locator("a");
+    await expect(banner).toContainText("Du kan finne og lese hele bacheloroppgaven på nva.sikt.no");
+    await expect(link).toHaveAttribute("href", NVA);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    await expect(link).toHaveAttribute("rel", /noreferrer/);
+    const bannerBeforeTitle = await banner.evaluate((el) => {
+      const h1 = document.querySelector("h1");
+      return !!(el.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(bannerBeforeTitle).toBe(true);
+    await expect(banner).toBeInViewport();
+    await page.click(".lang-toggle");
+    await expect(banner).toContainText("You can find and read the full bachelor thesis");
+    await expect(link).toHaveAttribute("href", NVA);
+  });
+
+  test("the story runs from the big picture to the glossary", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const ids = await page.locator("main > section").evaluateAll((s) => s.map((x) => x.id));
+    expect(ids).toEqual(["bachelor", "det-store-bildet", "metode", "funn", "betydning", "ordliste"]);
+    const toc = await page.locator(".toc a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    expect(toc).toEqual(["#det-store-bildet", "#metode", "#funn", "#betydning", "#ordliste"]);
+  });
+
+  test("every figure placeholder names its thesis figure and has a caption", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const read = () =>
+      page.locator(".thesis-fig").evaluateAll((figs) =>
+        figs.map((f) => ({
+          id: f.id,
+          num: f.querySelector(".fig-slot").getAttribute("data-figure"),
+          label: f.querySelector(".fig-slot-label").textContent.trim(),
+          caption: f.querySelector("figcaption").textContent.trim(),
+        }))
+      );
+    let figs = await read();
+    expect(figs).toHaveLength(25);
+    expect(new Set(figs.map((f) => f.num)).size).toBe(25);
+    for (const f of figs) {
+      expect(f.id).toBe("figur-" + f.num);
+      expect(f.label).toMatch(new RegExp("^\\[SETT INN FIGUR " + f.num + ": .{5,}\\]$"));
+      expect(f.caption).toMatch(new RegExp("^Figur " + f.num + " .{20,}"));
+    }
+    await page.click(".lang-toggle");
+    figs = await read();
+    for (const f of figs) {
+      expect(f.label).toMatch(new RegExp("^\\[INSERT FIGURE " + f.num + ": .{5,}\\]$"));
+      expect(f.caption).toMatch(new RegExp("^Figure " + f.num + " .{20,}"));
+    }
+  });
+
+  test("a glossary term opens a short explanation, and Escape closes it", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const term = page.locator('a.term[href="#ord-zirkon"]').first();
+    await expect(term).toHaveAttribute("aria-expanded", "false");
+    await term.click();
+    const pop = page.locator(".term-pop");
+    await expect(pop).toBeVisible();
+    await expect(term).toHaveAttribute("aria-expanded", "true");
+    await expect(term).toHaveAttribute("aria-controls", "term-pop");
+    await expect(pop.locator(".term-pop-title")).toHaveText((await page.locator("#ord-zirkon dt").textContent()) || "");
+    await expect(pop.locator(".term-pop-text")).toHaveText((await page.locator("#ord-zirkon dd").textContent()) || "");
+    expect(page.url()).not.toContain("#ord-zirkon"); // explained in place, no jump
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+    await expect(term).toBeFocused();
+    await expect(term).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the explanation fits a small phone and closes on a tap elsewhere", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(BACHELOR_URL);
+    for (const href of ["#ord-baltika", "#ord-mla"]) {
+      const term = page.locator(`a.term[href="${href}"]`).first();
+      await term.scrollIntoViewIfNeeded();
+      await term.click();
+      const box = await page.locator(".term-pop").boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      await page.mouse.click(4, 600);
+      await expect(page.locator(".term-pop")).toHaveCount(0);
+    }
+  });
+
+  test("the explanation follows the language", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    await page.locator('a.term[href="#ord-baltika"]').first().click();
+    await page.click(".lang-toggle"); // closes the open one
+    await expect(page.locator(".term-pop")).toHaveCount(0);
+    await page.locator('a.term[href="#ord-baltika"]').first().click();
+    await expect(page.locator(".term-pop-title")).toHaveText("Baltica and Laurentia");
+    await expect(page.locator(".term-pop-more")).toHaveText("See the full glossary");
+    await expect(page.locator(".term-pop-close")).toHaveAttribute("aria-label", "Close the explanation");
+    await page.locator(".term-pop-close").click();
+    await expect(page.locator(".term-pop")).toHaveCount(0);
+  });
+
+  test("every glossary term has an entry, and every entry is used", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const broken = () =>
+      page.locator("a.term").evaluateAll((links) =>
+        links
+          .map((a) => a.getAttribute("href") || "")
+          .filter((h) => {
+            const entry = document.getElementById(h.slice(1));
+            return !entry || !entry.classList.contains("gloss-item");
+          })
+      );
+    expect(await page.locator("a.term").count()).toBeGreaterThan(20);
+    expect(await broken()).toEqual([]);
+    await page.click(".lang-toggle");
+    expect(await broken()).toEqual([]);
+    const unused = await page.locator(".gloss-item").evaluateAll((items) =>
+      items.filter((g) => !document.querySelector('a.term[href="#' + g.id + '"]')).map((g) => g.id)
+    );
+    expect(unused).toEqual([]);
+  });
+
+  test("the young-grain bars are drawn to the same scale as their numbers", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const rows = await page.locator(".share").evaluateAll((items) =>
+      items.map((r) => ({
+        width: parseFloat(getComputedStyle(r, "::after").width),
+        value: parseFloat(r.querySelector(".share-num").textContent.replace(",", ".")),
+      }))
+    );
+    expect(rows).toHaveLength(3);
+    const top = rows.reduce((a, b) => (b.value > a.value ? b : a));
+    for (const r of rows) expect(r.width / top.width).toBeCloseTo(r.value / top.value, 2);
+  });
+
+  test("the fieldwork photos sit in the method section, three across on a computer", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BACHELOR_URL);
+    const figures = page.locator("#metode .gallery-grid figure");
+    await expect(figures).toHaveCount(3);
+    const tops = await figures.evaluateAll((f) => f.map((x) => Math.round(x.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+  });
+
+  test("every Norwegian string has an English translation", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const missing = await page.evaluate(() => {
+      const t = JSON.parse(document.getElementById("i18n-data").textContent);
+      return Object.keys(t.nb).filter((k) => !(k in t.en)).concat(Object.keys(t.en).filter((k) => !(k in t.nb)));
+    });
+    expect(missing).toEqual([]);
   });
 });
 
@@ -865,7 +1023,7 @@ test.describe("Accessibility improvements", () => {
 
   test("gallery images have loading=lazy on bacheloroppgave", async ({ page }) => {
     await page.goto(BACHELOR_URL);
-    const imgs = page.locator("#bachelor .gallery-grid img");
+    const imgs = page.locator("#metode .gallery-grid img");
     await expect(imgs.nth(0)).toHaveAttribute("loading", "lazy");
     await expect(imgs.nth(1)).toHaveAttribute("loading", "lazy");
     await expect(imgs.nth(2)).toHaveAttribute("loading", "lazy");
@@ -874,7 +1032,7 @@ test.describe("Accessibility improvements", () => {
 
   test("images have width and height attributes on bacheloroppgave", async ({ page }) => {
     await page.goto(BACHELOR_URL);
-    const imgs = page.locator("#bachelor .gallery-grid img");
+    const imgs = page.locator("#metode .gallery-grid img");
     await expect(imgs.nth(0)).toHaveAttribute("width");
     await expect(imgs.nth(0)).toHaveAttribute("height");
   });
