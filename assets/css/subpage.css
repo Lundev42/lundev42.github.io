@@ -229,6 +229,13 @@
   }
 }
 
+/* An odd last image sits centred under the others instead of leaving a gap. */
+.gallery-grid figure:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 10px);
+}
+
 .gallery-grid figcaption {
   font-size: 0.85rem;
   color: var(--text-muted);
@@ -264,5 +271,10 @@
   .gallery-grid {
     grid-template-columns: 1fr;
     margin-top: 40px;
+  }
+
+  .gallery-grid figure:last-child:nth-child(odd) {
+    width: auto;
+    justify-self: stretch;
   }
 }

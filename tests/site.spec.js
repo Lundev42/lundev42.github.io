@@ -13,9 +13,9 @@ test.describe("Bacheloroppgave section", () => {
     await page.goto(BACHELOR_URL);
   });
 
-  test("has two images in the bachelor gallery", async ({ page }) => {
+  test("has three images in the bachelor gallery", async ({ page }) => {
     const images = page.locator("#bachelor .gallery-grid img");
-    await expect(images).toHaveCount(2);
+    await expect(images).toHaveCount(3);
   });
 
   test("bachelor images use local sources", async ({ page }) => {
@@ -862,25 +862,15 @@ test.describe("Accessibility improvements", () => {
     await expect(page.locator("nav")).toHaveAttribute("aria-label", "Main navigation");
   });
 
-  test("below-the-fold images have loading=lazy on index", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    const aboutImg = page.locator('#om-meg img[src*="vetle-vinter"]');
-    await expect(aboutImg).toHaveAttribute("loading", "lazy");
-  });
 
   test("gallery images have loading=lazy on bacheloroppgave", async ({ page }) => {
     await page.goto(BACHELOR_URL);
     const imgs = page.locator("#bachelor .gallery-grid img");
     await expect(imgs.nth(0)).toHaveAttribute("loading", "lazy");
     await expect(imgs.nth(1)).toHaveAttribute("loading", "lazy");
+    await expect(imgs.nth(2)).toHaveAttribute("loading", "lazy");
   });
 
-  test("images have width and height attributes on index", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    const aboutImg = page.locator('#om-meg img[src*="vetle-vinter"]');
-    await expect(aboutImg).toHaveAttribute("width");
-    await expect(aboutImg).toHaveAttribute("height");
-  });
 
   test("images have width and height attributes on bacheloroppgave", async ({ page }) => {
     await page.goto(BACHELOR_URL);
@@ -1014,7 +1004,8 @@ test.describe('Motion design (impeccable skill)', function () {
 
 /* ── CSS Fix Tests ── */
 
-test.describe("Profile image dark-mode shadow (Fix 1)", () => {
+// Skipped while the About me section has no photo; re-enable when the new one is added.
+test.describe.skip("Profile image dark-mode shadow (Fix 1)", () => {
   test("dark mode uses light shadow", async ({ page }) => {
     await page.goto(PAGE_URL);
     await page.evaluate(() => {
@@ -1093,7 +1084,8 @@ test.describe("Navigation bar vertical centering (Fix 3)", () => {
 test.describe("About me photos", () => {
   test("only the profile photo is left; the three small photos and the viewer are gone", async ({ page }) => {
     await page.goto(PAGE_URL);
-    await expect(page.locator("#om-meg img")).toHaveCount(1);
+    // The profile photo is removed until a new one is chosen.
+    await expect(page.locator("#om-meg img")).toHaveCount(0);
     await expect(page.locator(".about-sub-gallery")).toHaveCount(0);
     await expect(page.locator("#lightbox")).toHaveCount(0);
     await expect(page.locator("[data-lightbox]")).toHaveCount(0);
@@ -1117,7 +1109,8 @@ test.describe("About me mountain background", () => {
       range.selectNodeContents(el);
       Array.from(range.getClientRects()).forEach((b) => boxes.push(b));
     });
-    boxes.push(document.querySelector("#om-meg .media-col img").getBoundingClientRect());
+    const photo = document.querySelector("#om-meg .media-col img");
+    if (photo) boxes.push(photo.getBoundingClientRect());
     return {
       section: { top: section.top, bottom: section.bottom, left: section.left, right: section.right, height: section.height },
       next: next.top,
@@ -1362,7 +1355,8 @@ test.describe("Hero and About cleanup", () => {
     await expect(page.locator("#om-meg")).not.toContainText("three-year bachelor");
   });
 
-  test("the profile photo is smaller: 250 px wide on desktop, 220 px on phones", async ({ page }) => {
+  // Skipped while the About me section has no photo; re-enable when the new one is added.
+  test.skip("the profile photo is smaller: 250 px wide on desktop, 220 px on phones", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     let box = await page.locator("#om-meg .media-col img").boundingBox();
@@ -1739,7 +1733,8 @@ test.describe("Mountain names over the About picture", () => {
     await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak-alt').nth(1)).toHaveText("2999 m");
   });
 
-  test("names never cover the profile photo on a phone, even when open", async ({ page }) => {
+  // Skipped while the About me section has no photo; re-enable when the new one is added.
+  test.skip("names never cover the profile photo on a phone, even when open", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PAGE_URL);
     await showNames(page);

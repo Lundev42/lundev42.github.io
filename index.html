@@ -1628,6 +1628,12 @@
       justify-content: space-between;
     }
 
+    /* Keeps the section as tall as it was with the profile photo (250 x 296 px)
+       while the photo is out, so the mountain picture keeps its place. */
+    @media (min-width: 769px) {
+      #om-meg .section-inner { min-height: 297px; }
+    }
+
     #om-meg .text-col {
       min-width: 0;
     }
@@ -3857,19 +3863,6 @@
           <p data-i18n="about.text">Hei, mitt navn er Vetle! Jeg er 23 år og kommer fra Stavanger.</p>
           <p data-i18n="about.text2">Siden barndommen har jeg hatt en stor interesse for geologi. Ønsket om å forstå hvorfor landskapet ser ut slik som det gjør, har vært en viktig drivkraft i min interesse for faget.</p>
         </div>
-        <div class="media-col">
-          <figure>
-            <img
-              src="images/optimized/vetle-vinter-600.webp"
-              alt="Vetle på fjelltur om vinteren"
-              data-i18n-alt="about.img8394.alt"
-              loading="lazy"
-              decoding="async"
-              width="600"
-              height="711"
-            />
-          </figure>
-        </div>
       </div>
     </section>
 
@@ -4174,7 +4167,6 @@
         "about.title": "Om meg",
         "about.text": "Hei, mitt navn er Vetle! Jeg er 23 år og kommer fra Stavanger.",
         "about.text2": "Siden barndommen har jeg hatt en stor interesse for geologi. Ønsket om å forstå hvorfor landskapet ser ut slik som det gjør, har vært en viktig drivkraft i min interesse for faget.",
-        "about.img8394.alt": "Vetle på fjelltur om vinteren",
         "about.job1.title": "ConocoPhillips",
         "about.job1.text": "Arbeidet mitt besto av å hjelpe reservoarkarakteriserings teamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten bestod av databehandling i Excel etterfulgt av analysearbeid i Spotfire.",
         "about.job2.title": "ConocoPhillips",
@@ -4247,7 +4239,6 @@
         "about.title": "About me",
         "about.text": "Hi, my name is Vetle! I’m 23 years old and from Stavanger.",
         "about.text2": "Since childhood, I’ve had a great interest in geology. The desire to understand why the landscape looks the way it does has been an important driving force in my interest in the subject.",
-        "about.img8394.alt": "Vetle on a winter mountain hike",
         "about.job1.title": "ConocoPhillips",
         "about.job1.text": "My work consisted of helping the reservoir characterisation team to create a usable biostratigraphic database. This work supports the geological interpretation following the drilling campaign on the Tommeliten A gas condensate field, and contributed to the complete model update for 2024/2025. The workflow consisted of data processing in Excel followed by analysis work in Spotfire.",
         "about.job2.title": "ConocoPhillips",
