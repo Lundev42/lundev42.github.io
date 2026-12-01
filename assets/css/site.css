@@ -42,6 +42,9 @@
   --accent-hover: rgba(99, 132, 255, 0.25);
   --accent-bg: rgba(99, 132, 255, 0.15);
   --accent-border: rgba(99, 132, 255, 0.3);
+  /* accent for small text on accent-tinted pills, a touch lighter (dark)
+     or darker (light) than --accent so it stays readable */
+  --accent-ink: #6f8eff;
   --nav-bg: rgba(15, 17, 23, 0.78);
   --nav-border: rgba(255, 255, 255, 0.06);
   --card-bg: rgba(255, 255, 255, 0.04);
@@ -79,6 +82,7 @@
   --accent-hover: rgba(59, 84, 199, 0.14);
   --accent-bg: rgba(59, 84, 199, 0.07);
   --accent-border: rgba(59, 84, 199, 0.28);
+  --accent-ink: #3349b8;
   --nav-bg: rgba(232, 235, 240, 0.92);
   --nav-border: rgba(0, 0, 0, 0.09);
   --card-bg: #f1f3f6;
@@ -106,6 +110,7 @@
   --accent-hover: rgba(238, 176, 79, 0.24);
   --accent-bg: rgba(238, 176, 79, 0.13);
   --accent-border: rgba(238, 176, 79, 0.32);
+  --accent-ink: var(--accent);
   --nav-bg: rgba(23, 19, 14, 0.8);
   --nav-border: rgba(255, 255, 255, 0.07);
   --card-bg: rgba(255, 255, 255, 0.04);
@@ -128,6 +133,7 @@
   --accent-hover: rgba(255, 122, 61, 0.24);
   --accent-bg: rgba(255, 122, 61, 0.13);
   --accent-border: rgba(255, 122, 61, 0.32);
+  --accent-ink: var(--accent);
   --nav-bg: rgba(22, 12, 10, 0.8);
   --nav-border: rgba(255, 255, 255, 0.07);
   --card-bg: rgba(255, 255, 255, 0.04);
@@ -150,6 +156,7 @@
   --accent-hover: rgba(79, 207, 138, 0.22);
   --accent-bg: rgba(79, 207, 138, 0.13);
   --accent-border: rgba(79, 207, 138, 0.3);
+  --accent-ink: var(--accent);
   --nav-bg: rgba(12, 22, 18, 0.8);
   --nav-border: rgba(255, 255, 255, 0.07);
   --card-bg: rgba(255, 255, 255, 0.04);
@@ -284,18 +291,18 @@ nav ul a:active {
 
 /* Active navigation state */
 nav a.nav-active {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-bg);
 }
 
 [data-mode="light"] nav a.nav-active {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-hover);
 }
 
 [data-mode="light"] nav a:hover,
 [data-mode="light"] nav a:focus-visible {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-hover);
 }
 
@@ -340,7 +347,7 @@ nav a.nav-active {
 [data-mode="light"] .lang-toggle:focus-visible,
 [data-mode="light"] .theme-toggle:hover,
 [data-mode="light"] .theme-toggle:focus-visible {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: #000;
 }
 
@@ -386,6 +393,12 @@ nav a.nav-active {
   right: 0;
   z-index: 110;
   min-width: 248px;
+  /* On a short screen (a phone held sideways) the list scrolls instead of
+     running off the bottom, so every period can still be picked */
+  max-height: calc(100vh - var(--nav-height) - 12px);
+  max-height: calc(100dvh - var(--nav-height) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--bg-primary);
   border: 1px solid var(--card-border);

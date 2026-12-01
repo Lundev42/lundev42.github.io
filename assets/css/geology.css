@@ -214,7 +214,7 @@
 
 .eh-scale-btn[aria-pressed="true"],
 .eh-try[aria-pressed="true"] {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-bg);
   border-color: var(--accent-border);
   font-weight: 600;
@@ -295,7 +295,7 @@
 }
 
 .eh-tab[aria-selected="true"] .eh-tab-name {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .eh-tab-when {
@@ -315,6 +315,11 @@
   white-space: nowrap;
   color: var(--text-muted);
   opacity: 0.8;
+}
+
+/* on the light theme the dimmed labels were too faint to read */
+[data-mode="light"] .eh-gap {
+  opacity: 1;
 }
 
 .eh-pick {
@@ -635,5 +640,14 @@
 
   .eh-truenote {
     max-width: none;
+  }
+}
+
+/* The smallest phones: the longest gap label ("Paleogene and Neogene")
+   loses its letter-spacing so it fits beside the column */
+@media (max-width: 359px) {
+  .eh-gap {
+    font-size: 0.66rem;
+    letter-spacing: 0;
   }
 }

@@ -417,9 +417,9 @@ test.describe("SEO and accessibility must-haves", () => {
 
   test("meta description updates on language switch", async ({ page }) => {
     const desc = page.locator('meta[name="description"]');
-    await expect(desc).toHaveAttribute("content", /geologistudent/);
+    await expect(desc).toHaveAttribute("content", /masterstudent i geologi/);
     await page.click(".lang-toggle");
-    await expect(desc).toHaveAttribute("content", /geology student/);
+    await expect(desc).toHaveAttribute("content", /master’s student in geology/);
   });
 });
 
@@ -2069,3 +2069,151 @@ test.describe("Earth's history timeline on Geologi", () => {
   }
 });
 
+
+test.describe("Fixes from the December 2026 bug sweep", () => {
+  // WCAG contrast between an element's text and what is painted behind it:
+  // its own and its parents' background colours, laid over each other.
+  function textContrast(el) {
+    const parse = (c) => {
+      const p = c.match(/rgba?\(([^)]+)\)/)[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    };
+    const over = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
+    const lum = (c) => {
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    };
+    const layers = [];
+    let opacity = 1;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      opacity *= parseFloat(cs.opacity);
+      const c = parse(cs.backgroundColor);
+      if (c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+    }
+    let bg = { r: 255, g: 255, b: 255, a: 1 };
+    for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg);
+    const fg = parse(getComputedStyle(el).color);
+    const text = over({ r: fg.r, g: fg.g, b: fg.b, a: fg.a * opacity }, bg);
+    const [hi, lo] = [lum(text), lum(bg)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  // Small text in the accent colour on an accent-tinted pill or card
+  const PILLS = {
+    "/geologi.html": ["nav a.nav-active", ".toc a", ".section-label", "#eh-tab-hadean .eh-tab-name", ".eh-scale-btn[aria-pressed='true']", ".eh-gap span"],
+    "/bacheloroppgave.html": [".callout--key .callout-label", ".age-group--main .age-name"],
+  };
+
+  for (const theme of ["hadean", "cambrian", "devonian", "cretaceous", "quaternary"]) {
+    test(`small labels on tinted pills are easy to read in the ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      for (const [path, selectors] of Object.entries(PILLS)) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        for (const sel of selectors) {
+          const ratio = await page.locator(sel).first().evaluate(textContrast);
+          expect(ratio, `${sel} on ${path}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+
+  for (const [width, height] of [[667, 375], [844, 390], [932, 430]]) {
+    test(`a phone held sideways (${width}x${height}) shows the whole name below the menu bar`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE_URL);
+      await expect(page.locator("#hjem")).toHaveClass(/loaded/);
+      const r = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return {
+          nav: box("nav").bottom,
+          geolog: box("#hjem .hero-geolog").top,
+          hint: box("#hjem .scroll-hint").bottom,
+          caption: box("#hjem .hero-caption").top,
+          captionBottom: box("#hjem .hero-caption").bottom,
+          oneLine: box("#hjem h1").height < parseFloat(getComputedStyle(document.querySelector("#hjem h1")).fontSize) * 1.6,
+        };
+      });
+      expect(r.geolog).toBeGreaterThanOrEqual(r.nav);
+      expect(r.hint).toBeLessThanOrEqual(r.caption);
+      expect(r.captionBottom).toBeLessThanOrEqual(height);
+      expect(r.oneLine).toBe(true);
+    });
+  }
+
+  test("the hero on a computer screen is laid out as before", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(PAGE_URL);
+    await expect(page.locator("#hjem")).toHaveCSS("padding-top", "0px");
+    await expect(page.locator("#hjem .hero-content")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, -40)");
+    await expect(page.locator("#hjem h1")).toHaveCSS("font-size", "44.8px");
+  });
+
+  test("on a short screen the colour menu scrolls, so the last period can still be picked", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.goto(PAGE_URL);
+    await page.click("#theme-toggle");
+    const menu = page.locator("#theme-menu");
+    await expect(menu).toBeVisible();
+    const box = await menu.boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(320);
+    const last = page.locator('.theme-option[data-theme-value="quaternary"]');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await last.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "quaternary");
+  });
+
+  test("the contact buttons take on the tone of every dark colour theme", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    for (const theme of ["hadean", "cambrian", "devonian", "cretaceous"]) {
+      await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const bg = await page.locator(".contact-link-btn").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      // see-through white, so the section's own colour shows through
+      expect(bg, theme).toMatch(/^rgba\(255, 255, 255, 0\.0\d+\)$/);
+    }
+  });
+
+  test("the longest gap label in Earth's history fits on a 320 px phone in English", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/geologi.html");
+    await page.click(".lang-toggle");
+    await page.locator("#jordas-historie").scrollIntoViewIfNeeded();
+    await expect(page.locator(".eh.is-ready")).toHaveCount(1);
+    const gap = page.locator('.eh-gap[data-eh="gap4"]');
+    await expect(gap).toHaveText("Paleogene and Neogene");
+    expect(await gap.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test("the Geologi intro no longer promises the removed part about what a geologist does", async ({ page }) => {
+    await page.goto("/geologi.html");
+    const intro = page.locator('[data-i18n="geo.intro"]');
+    await expect(intro).toContainText("ser ut som de gjør.");
+    await expect(intro).not.toContainText("geolog egentlig");
+    await page.click(".lang-toggle");
+    await expect(intro).toContainText("look the way they do.");
+    await expect(intro).not.toContainText("what a geologist");
+  });
+
+  test("the front page description says master's student in Trondheim, in both languages", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const desc = page.locator('meta[name="description"]');
+    await expect(desc).toHaveAttribute("content", /masterstudent i geologi i Trondheim/);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /masterstudent i geologi i Trondheim/);
+    await page.click(".lang-toggle");
+    await expect(desc).toHaveAttribute("content", /master’s student in geology in Trondheim/);
+  });
+
+  test("every page describes the link-preview photo as the front page caption does", async ({ page }) => {
+    for (const path of [PAGE_URL, BACHELOR_URL, STARSTEER_URL, COP2025_URL, COP2024_URL, "/geologi.html"]) {
+      await page.goto(path);
+      await expect(page.locator('meta[property="og:image:alt"]'), path).toHaveAttribute("content", "Utsikt over Visdalen på vei opp til Galdhøpiggen");
+    }
+  });
+});

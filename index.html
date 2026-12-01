@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Portefølje for Vetle Øyvind Larsen Lunde – geologistudent ved Høgskulen på Vestlandet i Sogndal. Geologi og Geofare.">
+  <meta name="description" content="Portefølje for Vetle Øyvind Larsen Lunde – masterstudent i geologi i Trondheim, med bachelor i geologi og geofare fra Høgskulen på Vestlandet i Sogndal.">
   <meta property="og:title" content="Velkommen – Vetle Lunde">
-  <meta property="og:description" content="Portefølje for Vetle Øyvind Larsen Lunde – geologistudent ved Høgskulen på Vestlandet i Sogndal.">
+  <meta property="og:description" content="Portefølje for Vetle Øyvind Larsen Lunde – masterstudent i geologi i Trondheim, med bachelor i geologi og geofare fra Høgskulen på Vestlandet i Sogndal.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lundev42.github.io/">
   <meta property="og:image" content="https://lundev42.github.io/images/og-image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Utsikt over Visdalen fra Galdhøpiggen">
+  <meta property="og:image:alt" content="Utsikt over Visdalen på vei opp til Galdhøpiggen">
   <meta property="og:site_name" content="Vetle Lunde">
   <meta property="og:locale" content="nb_NO">
   <meta property="og:locale:alternate" content="en_US">
@@ -2075,6 +2075,40 @@
       }
     }
 
+    /* ── Short screens (a phone held sideways) ──
+       The name and poem are taller than the space under the menu bar, so
+       centring them pushed the name up behind the bar. Here the text starts
+       below the bar, keeps clear of the photo caption and sits a bit tighter. */
+    @media (max-height: 500px) {
+      #hjem {
+        padding: calc(var(--nav-height) + 12px) 0 60px;
+      }
+
+      #hjem .hero-content {
+        transform: none;
+      }
+
+      #hjem .hero-geolog {
+        font-size: 1.5rem;
+        margin-bottom: 0;
+      }
+
+      #hjem h1 {
+        font-size: min(2rem, 6.6vw);
+        margin-bottom: 10px;
+      }
+
+      #hjem .subtitle {
+        font-size: 0.9rem;
+        line-height: 1.5;
+        margin-bottom: 0;
+      }
+
+      #hjem .scroll-hint {
+        margin-top: 6px;
+      }
+    }
+
     [data-mode="light"] .contact-link-btn {
       background: var(--accent);
       border-color: var(--accent);
@@ -2137,8 +2171,9 @@
       font-size: 0.95rem;
       font-weight: 500;
       color: #fff;
-      background: #252831;
-      border: 1px solid #3a3e4a;
+      /* see-through white, so the buttons take on each colour theme's tone */
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 10px;
       cursor: pointer;
       text-decoration: none;
@@ -4192,7 +4227,7 @@
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",
         "page.title": "Velkommen – Vetle Lunde",
-        "meta.description": "Portefølje for Vetle Øyvind Larsen Lunde – geologistudent ved Høgskulen på Vestlandet i Sogndal. Geologi og Geofare.",
+        "meta.description": "Portefølje for Vetle Øyvind Larsen Lunde – masterstudent i geologi i Trondheim, med bachelor i geologi og geofare fra Høgskulen på Vestlandet i Sogndal.",
         "skip.link": "Hopp til hovedinnhold",
         "lang.switch": "EN",
         "theme.choose": "Velg fargetema",
@@ -4264,7 +4299,7 @@
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",
         "page.title": "Welcome – Vetle Lunde",
-        "meta.description": "Portfolio of Vetle Øyvind Larsen Lunde – geology student at Western Norway University of Applied Sciences in Sogndal. Geology and Geohazards.",
+        "meta.description": "Portfolio of Vetle Øyvind Larsen Lunde – master’s student in geology in Trondheim, with a bachelor’s in Geology and Geohazards from Western Norway University of Applied Sciences in Sogndal.",
         "skip.link": "Skip to main content",
         "lang.switch": "NO",
         "theme.choose": "Choose colour theme",

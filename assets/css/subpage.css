@@ -60,7 +60,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
   border-radius: 999px;
@@ -161,7 +161,7 @@
   padding: 6px 14px;
   font-size: 0.85rem;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   background: var(--accent-bg);
   border-radius: 999px;

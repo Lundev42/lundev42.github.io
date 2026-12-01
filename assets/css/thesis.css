@@ -428,7 +428,7 @@ a.term[aria-expanded="true"] {
   line-height: 1.4;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .callout-label::before {
@@ -977,7 +977,7 @@ a.term[aria-expanded="true"] {
   line-height: 1.4;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .age-group .age-range {
