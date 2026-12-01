@@ -2320,10 +2320,11 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
     expect(r.sw).toBe(r.vw);
   });
 
-  test("the town dots hold still: no blinking or ripple", async ({ page }) => {
+  test("the town dots hold still: no blinking, ripple or growing, even with the mouse on a degree", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await page.locator(".norway-map").scrollIntoViewIfNeeded();
-    const r = await page.evaluate(() => {
+    await page.locator(".study-with-map").scrollIntoViewIfNeeded();
+    const state = () => page.evaluate(() => {
       const dots = [...document.querySelectorAll(".norway-map .map-dot")];
       return {
         running: document.getAnimations().filter((a) => {
@@ -2331,12 +2332,19 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
           return t && t.closest && t.closest(".norway-map");
         }).length,
         after: dots.map((d) => getComputedStyle(d, "::after").content),
-        animation: dots.map((d) => getComputedStyle(d).animationName),
+        transform: dots.map((d) => getComputedStyle(d).transform),
+        transition: dots.map((d) => getComputedStyle(d).transitionDuration),
       };
     });
-    expect(r.running).toBe(0);
-    expect(r.after).toEqual(["none", "none"]);
-    expect(r.animation).toEqual(["none", "none"]);
+    const still = { running: 0, after: ["none", "none"], transform: ["none", "none"], transition: ["0s", "0s"] };
+    expect(await state()).toEqual(still);
+    // the mouse on the bachelor text, then on the master text, then focus in an accordion
+    await page.hover('[data-i18n="study.text"]');
+    expect(await state()).toEqual(still);
+    await page.hover('[data-i18n="background.msc.title"]');
+    expect(await state()).toEqual(still);
+    await page.locator('#bakgrunn summary[data-i18n="study.accordion.title"]').focus();
+    expect(await state()).toEqual(still);
   });
 
   test("the glow lies behind the text, ignores the pointer and holds still for reduced motion", async ({ page }) => {

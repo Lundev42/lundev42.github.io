@@ -1824,6 +1824,7 @@
       transform: translate(-5px, -50%);
     }
 
+    /* the town dots always hold still: no blinking, ripple or growing */
     .map-dot {
       position: relative;
       flex: none;
@@ -1832,7 +1833,6 @@
       border-radius: 50%;
       background: var(--accent);
       box-shadow: 0 0 0 4px var(--accent-bg), 0 0 16px 3px var(--accent-hover);
-      transition: transform var(--duration-state) var(--ease-out-quart);
     }
 
     /* a halo in the page colour, as on printed maps, so the dotted
@@ -1867,12 +1867,6 @@
       font-size: 0.72rem;
       letter-spacing: 0.04em;
       color: var(--text-muted);
-    }
-
-    /* reading about a degree lights up its town */
-    .study-with-map:has(.degree-row:hover, .degree-row:focus-within) .map-sogndal .map-dot,
-    .study-with-map:has(.degree-narrow:hover, .degree-narrow:focus-within) .map-trondheim .map-dot {
-      transform: scale(1.4);
     }
 
     @media (max-width: 960px) {
