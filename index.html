@@ -1756,6 +1756,258 @@
       margin-top: 40px;
     }
 
+    /* ── Faglig bakgrunn: the text on the left, a simple map of Norway on
+       the right (drawn by tools/norway-map.py). The map belongs to this block
+       only: it stays beside the degrees and never reaches Jobberfaring. ── */
+    .study-with-map {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(34%, 380px);
+      column-gap: 56px;
+      align-items: start;
+    }
+
+    .study-with-map .degree-row,
+    .study-with-map .degree-narrow {
+      max-width: none;
+    }
+
+    .norway-map {
+      position: sticky;
+      top: calc(var(--nav-height) + 40px);
+      /* level with the Faglig bakgrunn title (its margin-top) */
+      margin: 28px 0 0;
+      aspect-ratio: 1412 / 1721;
+    }
+
+    .norway-map svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .norway-map path {
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .map-coast {
+      stroke: var(--text-heading);
+      stroke-opacity: 0.8;
+      stroke-width: 1.4;
+    }
+
+    .map-border {
+      stroke: var(--text-muted);
+      stroke-opacity: 0.5;
+      stroke-width: 1.3;
+      stroke-dasharray: 0.1 5;
+    }
+
+    /* contour lines out at sea, fading outwards */
+    .map-echo { stroke: var(--accent); stroke-width: 1; }
+    .map-echo-1 { stroke-opacity: 0.55; }
+    .map-echo-2 { stroke-opacity: 0.36; }
+    .map-echo-3 { stroke-opacity: 0.22; }
+    .map-echo-4 { stroke-opacity: 0.12; }
+
+    .map-place {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      /* the dot's centre sits on the town */
+      transform: translate(-5px, -50%);
+    }
+
+    .map-dot {
+      position: relative;
+      flex: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-bg), 0 0 16px 3px var(--accent-hover);
+      transition: transform var(--duration-state) var(--ease-out-quart);
+    }
+
+    /* Trondheim, where the studies go on now, sends out a slow ripple */
+    .map-trondheim .map-dot::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border: 1.5px solid var(--accent);
+      border-radius: 50%;
+      opacity: 0;
+      animation: map-ripple 3s var(--ease-out-quart) infinite;
+    }
+
+    @keyframes map-ripple {
+      0% { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+
+    /* a halo in the page colour, as on printed maps, so the dotted
+       border never runs through the letters */
+    .map-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      white-space: nowrap;
+      --plate: color-mix(in srgb, var(--bg-primary) 45%, transparent);
+      border-radius: 8px;
+      background: var(--plate);
+      box-shadow: 0 0 14px 6px var(--plate);
+      text-shadow:
+        0 0 2px var(--bg-primary),
+        0 0 4px var(--bg-primary),
+        0 0 6px var(--bg-primary),
+        0 0 10px var(--bg-primary);
+    }
+
+    [data-mode="light"] .map-label {
+      --plate: color-mix(in srgb, var(--bg-primary) 70%, transparent);
+    }
+
+    .map-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-heading);
+    }
+
+    .map-what {
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    /* reading about a degree lights up its town */
+    .study-with-map:has(.degree-row:hover, .degree-row:focus-within) .map-sogndal .map-dot,
+    .study-with-map:has(.degree-narrow:hover, .degree-narrow:focus-within) .map-trondheim .map-dot {
+      transform: scale(1.4);
+    }
+
+    @media (max-width: 960px) {
+      .study-with-map {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .norway-map {
+        position: relative;
+        top: auto;
+        width: min(100%, 260px);
+        margin: 48px auto 0;
+      }
+    }
+
+    /* ── Bakgrunn: soft pools of coloured light, like the northern lights,
+       drifting slowly behind the text (they hold still when the visitor
+       has asked for less motion). Colours follow the colour theme. ── */
+    #bakgrunn {
+      position: relative;
+      isolation: isolate;
+      --aurora-1: rgba(99, 132, 255, 0.23);
+      --aurora-2: rgba(167, 139, 250, 0.17);
+      --aurora-3: rgba(32, 178, 150, 0.15);
+    }
+
+    [data-theme="hadean"] #bakgrunn {
+      --aurora-1: rgba(255, 122, 61, 0.22);
+      --aurora-2: rgba(239, 68, 68, 0.17);
+      --aurora-3: rgba(255, 193, 94, 0.15);
+    }
+
+    [data-theme="cambrian"] #bakgrunn {
+      --aurora-1: rgba(79, 207, 138, 0.21);
+      --aurora-2: rgba(45, 170, 200, 0.18);
+      --aurora-3: rgba(181, 227, 107, 0.12);
+    }
+
+    [data-theme="devonian"] #bakgrunn {
+      --aurora-1: rgba(238, 176, 79, 0.18);
+      --aurora-2: rgba(194, 97, 40, 0.2);
+      --aurora-3: rgba(255, 215, 137, 0.13);
+    }
+
+    [data-theme="quaternary"] #bakgrunn {
+      --aurora-1: rgba(59, 84, 199, 0.16);
+      --aurora-2: rgba(124, 108, 240, 0.14);
+      --aurora-3: rgba(30, 170, 140, 0.15);
+    }
+
+    .aurora {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      /* fade out at the top and bottom, so no light is cut off at an edge */
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+      mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+    }
+
+    .aurora span {
+      position: absolute;
+      border-radius: 50%;
+      will-change: transform;
+      animation: aurora-drift 34s ease-in-out infinite alternate;
+    }
+
+    /* behind the map, upper right. The two pools on the right scale with
+       the screen, so this one stays behind the map instead of creeping in
+       under the text on narrower screens. */
+    .aurora span:nth-child(1) {
+      top: 6%;
+      right: -12.5%;
+      width: max(560px, 66.7%);
+      aspect-ratio: 960 / 680;
+      background: radial-gradient(closest-side, var(--aurora-1), transparent);
+    }
+
+    /* a long tilted band, like an aurora curtain */
+    .aurora span:nth-child(2) {
+      top: 12%;
+      left: 2%;
+      width: 1500px;
+      height: 380px;
+      rotate: -14deg;
+      background: radial-gradient(closest-side, var(--aurora-3), transparent);
+      animation-duration: 41s;
+      animation-delay: -14s;
+    }
+
+    /* left, by the middle of the section */
+    .aurora span:nth-child(3) {
+      top: 38%;
+      left: -260px;
+      width: 820px;
+      height: 620px;
+      background: radial-gradient(closest-side, var(--aurora-2), transparent);
+      animation-duration: 47s;
+      animation-delay: -6s;
+    }
+
+    /* lower right, by the work timeline */
+    .aurora span:nth-child(4) {
+      top: 62%;
+      right: -15.3%;
+      width: max(500px, 59.7%);
+      aspect-ratio: 860 / 640;
+      background: radial-gradient(closest-side, var(--aurora-1), transparent);
+      animation-duration: 38s;
+      animation-delay: -22s;
+    }
+
+    @keyframes aurora-drift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(-6%, 5%, 0) scale(1.1); }
+      100% { transform: translate3d(5%, -4%, 0) scale(0.94); }
+    }
+
     .text-col h4.degree-title {
       font-size: 1.2rem;
       font-weight: 600;
@@ -2226,7 +2478,7 @@
       padding: 7px 14px 7px 16px;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--accent);
+      color: var(--accent-ink);
       background: var(--accent-bg);
       border: 1px solid var(--accent-border);
       border-radius: 999px;
@@ -2255,6 +2507,33 @@
 
     .reveal-slider-tab:hover .arrow-icon {
       transform: translateX(3px);
+    }
+
+    /* In Bakgrunn the pill lies on the aurora glow: a veil of page colour
+       under its tint keeps the text as clear as on a plain page */
+    #bakgrunn .reveal-slider-tab,
+    #bakgrunn .reveal-slider-tab:hover,
+    #bakgrunn .reveal-slider-tab:focus-visible {
+      background: color-mix(in srgb, var(--bg-primary) 70%, transparent);
+      box-shadow: inset 0 0 0 40px var(--accent-bg);
+      transition: box-shadow var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
+    }
+
+    #bakgrunn .reveal-slider-tab:hover,
+    #bakgrunn .reveal-slider-tab:focus-visible {
+      box-shadow: inset 0 0 0 40px var(--accent-hover);
+    }
+
+    /* accent headings over the glow use the accent ink */
+    #bakgrunn h3,
+    #bakgrunn h4.job-title {
+      color: var(--accent-ink);
+    }
+
+    @media (max-width: 768px) {
+      #bakgrunn .timeline-date {
+        color: var(--accent-ink);
+      }
     }
   </style>
 </head>
@@ -3903,12 +4182,14 @@
 
     <!-- Bakgrunn -->
     <section id="bakgrunn">
+      <div class="aurora" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="background.title">Bakgrunn</h2>
 
-          <!-- Study subsection -->
-          <div class="background-subsection">
+          <!-- Study subsection: text on the left, a map of Norway on the right -->
+          <div class="background-subsection study-with-map">
+            <div class="study-text">
             <h3 data-i18n="background.study.title">Faglig bakgrunn</h3>
 
             <!-- BSc – Sogndal -->
@@ -4093,6 +4374,21 @@
                 </div>
               </details>
             </div>
+            </div>
+
+            <!-- Simple map of Norway, drawn by tools/norway-map.py -->
+            <figure class="norway-map" role="img" aria-label="Kart over Norge med Sogndal og Trondheim markert" data-i18n-aria-label="map.label">
+              <svg viewBox="0 0 1412 1721" aria-hidden="true" focusable="false">
+                <path class="map-echo map-echo-1" d="M105 1413L100 1460 104 1470 115 1478 109 1502 119 1538 162 1577 171 1602 202 1619 246 1621 290 1611 375 1533 412 1525 426 1515 443 1527 445 1527M1243 357L1246 356 1254 347 1260 321 1277 307 1283 291 1302 284 1312 270 1299 226 1287 217 1271 216 1297 190 1297 179 1282 153 1237 127 1212 126 1193 116 1179 117 1155 101 1123 101 1099 128 1069 110 1057 111 1040 123 1017 124 1006 136 987 142 978 155 920 190 915 200 917 218 901 237 885 236 874 242 853 232 820 243 801 264 796 299 783 313 762 318 734 351 719 347 709 351 685 381 671 384 643 411 632 436 639 457 613 462 584 486 564 538 573 552 589 557 646 518 654 516 647 533 648 559 627 572 627 592 615 610 598 621 578 661 564 674 559 692 546 703 535 730 537 745 525 749 511 763 509 781 513 791 525 799 522 809 464 835 456 859 464 876 445 892 439 906 413 930 406 948 396 958 387 947 377 944 334 960 326 980 308 987 301 995 301 1015 255 1037 238 1063 223 1066 211 1081 182 1085 170 1099 152 1104 139 1134 128 1145 123 1175 129 1192 124 1210 102 1237 112 1272 101 1289 108 1310 104 1332 115 1360 103 1383 105 1413"/>
+                <path class="map-echo map-echo-2" d="M77 1380L74 1463 85 1488 85 1514 97 1552 138 1590 153 1622 196 1644 252 1647 302 1635 388 1557 425 1547 428 1548M1258 379L1260 378 1277 359 1283 336 1303 312 1326 297 1337 275 1335 250 1317 208 1322 172 1301 135 1247 103 1218 100 1159 75 1114 77 1093 93 1060 84 1033 96 1016 96 971 121 959 135 901 172 889 194 888 210 851 206 805 222 780 248 774 261 770 288 747 296 724 321 693 331 671 357 658 362 624 393 614 409 606 437 559 475 541 518 538 542 548 564 568 579 599 581 599 585 577 606 519 699 509 729 487 754 483 773 487 797 458 808 438 827 431 847 431 869 388 920 368 918 319 939 303 960 284 973 273 999 238 1017 222 1040 196 1056 172 1061 136 1084 106 1131 98 1154 99 1199 82 1219 77 1232 83 1268 75 1296 80 1315 78 1333 86 1357 77 1380"/>
+                <path class="map-echo map-echo-3" d="M46 1376L43 1467 52 1495 54 1523 69 1568 109 1608 119 1631 132 1645 187 1675 258 1678 316 1663 403 1586 408 1585M1289 394L1294 391 1313 352 1351 318 1369 281 1368 278M1363 234L1353 205 1353 164 1324 113 1260 74 1225 67 1164 43 1123 42 1088 55 1056 52 1008 65 952 96 937 110 894 137 878 150 862 175 829 178 787 196 754 230 741 264 708 290 673 306 651 330 626 346 602 370 577 417 533 456 511 506 506 526 512 566 541 605 500 668 480 711 457 742 452 776 425 793 411 811 390 872 375 886 344 892 299 914 260 952 246 976 218 993 201 1013 181 1026 159 1032 115 1060 79 1113 66 1152 66 1187 46 1225 48 1267 43 1298 51 1357 46 1376"/>
+                <path class="map-echo map-echo-4" d="M12 1355L5 1472 23 1557 37 1588 76 1629 88 1652 106 1674 130 1690 177 1712 237 1717 303 1707 334 1697 360 1678 402 1639M1331 400L1346 372 1379 343 1393 322M1391 177L1390 154 1378 126 1352 87 1330 69 1275 39 1234 30 1170 6 1120 4 1083 15 1051 14 999 28 969 40 929 65 874 105 840 138 796 149 765 165 723 208 707 239 687 257 649 276 599 319 560 361 544 395 502 434 488 460 469 522 469 552 478 581 494 609 422 728 416 753 399 765 378 791 361 848 302 869 276 884 232 927 217 949 193 964 177 983 144 997 91 1031 70 1054 48 1092 34 1120 28 1176 8 1217 5 1299 12 1355"/>
+                <path class="map-border" d="M442 1500L451 1506 466 1498 475 1522 487 1520 497 1483 492 1445 504 1433 507 1416 528 1406 542 1384 548 1348 533 1294 539 1287 555 1286 566 1253 530 1209 540 1148 530 1114 532 1079 539 1068 530 1034 541 1016 541 1000 569 960 593 949 628 959 637 941 636 908 620 899 617 890 656 813 663 760 660 730 700 707 699 682 740 622 741 603 728 576 746 556 754 525 777 506 801 516 810 494 807 459 813 451 844 454 883 468 893 453 886 444 894 419 892 396 908 386 921 388 918 370 927 360 942 364 977 418 1010 425 1041 402 1080 422 1087 410 1087 392 1103 382 1107 368 1101 343 1103 292 1118 261 1139 259 1158 239 1167 239 1191 261 1222 270 1233 291 1222 320 1223 332 1234 338 1240 308 1248 302"/>
+                <path class="map-coast" d="M128 1413L122 1457 133 1456 141 1465 131 1502 137 1526 183 1567 185 1586 208 1598 242 1600 280 1592 365 1513 403 1505 410 1499 414 1483 424 1478 434 1480 441 1500 442 1500M1248 302L1259 294 1266 274 1290 266 1281 238 1248 237 1238 228 1259 194 1276 184 1266 168 1256 167 1229 147 1207 148 1187 137 1173 140 1152 122 1141 126 1131 122 1110 150 1088 150 1066 131 1044 148 1028 143 1020 157 1000 159 1016 174 1012 187 993 187 982 177 936 205 944 232 929 237 910 260 889 257 874 270 854 254 833 261 829 273 819 276 817 308 793 334 775 336 753 362 750 398 762 404 759 417 749 419 743 407 721 401 722 369 697 402 682 403 658 427 653 439 665 457 664 467 649 477 623 482 614 495 598 502 586 535 637 497 674 491 692 479 704 483 707 493 678 519 669 537 671 567 663 577 647 583 652 593 648 605 638 611 632 626 615 634 613 651 601 657 598 673 582 687 579 704 563 716 557 733 566 763 554 776 538 767 532 771 531 778 545 780 550 788 540 828 519 832 510 852 494 844 479 851 478 859 498 864 499 877 462 905 458 918 428 946 429 958 411 974 407 990 398 992 380 982 375 966 348 977 353 985 351 994 320 1005 330 1021 322 1036 307 1037 270 1054 251 1082 233 1086 225 1101 191 1105 185 1123 167 1121 157 1147 146 1157 145 1176 158 1193 146 1205 146 1219 124 1242 135 1270 134 1280 123 1293 132 1303 126 1330 137 1347 138 1366 125 1386 128 1413M1106 160L1114 149 1126 158 1117 170 1106 160ZM150 1463L143 1450 158 1443 164 1458 150 1463Z"/>
+              </svg>
+              <span class="map-place map-sogndal" style="--x: 18.2%; --y: 72.1%"><span class="map-dot"></span><span class="map-label"><span class="map-name">Sogndal</span><span class="map-what" data-i18n="map.bsc">Bachelor</span></span></span>
+              <span class="map-place map-trondheim" style="--x: 31.9%; --y: 59.0%"><span class="map-dot"></span><span class="map-label"><span class="map-name">Trondheim</span><span class="map-what" data-i18n="map.msc">Master</span></span></span>
+            </figure>
           </div>
 
           <!-- Job subsection -->
@@ -4213,6 +4509,9 @@
         "background.title": "Bakgrunn",
         "background.study.title": "Faglig bakgrunn",
         "background.job.title": "Jobberfaring",
+        "map.label": "Kart over Norge med Sogndal og Trondheim markert",
+        "map.bsc": "Bachelor",
+        "map.msc": "Master",
         "study.text": "Jeg fullførte bachelorgraden i Geologi og geofare ved Høgskulen på Vestlandet i Sogndal i 2026. Studiet ga meg et solid fundament i geologi, med særlig vekt på geofare. Gjennom hyppig og omfattende feltarbeid opparbeidet jeg meg erfaring med geologisk kartlegging, datainnsamling og tolkning for å forstå komplekse geologiske systemer. Etter tre års studier avsluttet jeg graden med en bacheloroppgave om litologi og geokronologi i Trondheimsdekkekomplekset.",
         "background.bsc.title": "Bachelor i geologi og geofare – Sogndal 2023–2026",
         "background.msc.title": "Master i geologi – Trondheim 2026–2028",
@@ -4285,6 +4584,9 @@
         "background.title": "Background",
         "background.study.title": "Academic background",
         "background.job.title": "Work Experience",
+        "map.label": "Map of Norway with Sogndal and Trondheim marked",
+        "map.bsc": "Bachelor’s",
+        "map.msc": "Master’s",
         "study.text": "I completed my bachelor’s degree in Geology and Geohazards at Western Norway University of Applied Sciences in Sogndal in 2026. The programme provided me with a strong foundation in geology, with a particular emphasis on geohazards. Through frequent and extensive fieldwork I developed experience in geological mapping, data collection and interpretation skills to understand complex geological systems. After three years of study, I concluded my degree with a bachelor’s thesis focusing on rock lithology and geochronology of the Trondheim Nappe Complex.",
         "background.bsc.title": "Bachelor in Geology and Geohazards – Sogndal 2023–2026",
         "background.msc.title": "Master in Geology – Trondheim 2026–2028",

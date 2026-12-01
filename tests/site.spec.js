@@ -2217,3 +2217,218 @@ test.describe("Fixes from the December 2026 bug sweep", () => {
     }
   });
 });
+
+test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
+  const THEMES = ["hadean", "cambrian", "devonian", "cretaceous", "quaternary"];
+
+  test("the map sits right of Faglig bakgrunn and never reaches down to Jobberfaring", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await expect(page.locator("#bakgrunn .study-with-map .norway-map")).toHaveCount(1);
+    const top = await page.evaluate(() => document.getElementById("bakgrunn").getBoundingClientRect().top + scrollY);
+    // walk down the section: the map follows on the side, but stays with the degrees
+    for (const dy of [0, 300, 600, 900, 1200, 1500]) {
+      await page.evaluate((y) => window.scrollTo(0, y), top + dy);
+      const r = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return {
+          map: box(".norway-map"),
+          text: box(".study-text"),
+          title: box('[data-i18n="background.study.title"]'),
+          jobs: box('[data-i18n="background.job.title"]'),
+        };
+      });
+      expect(r.map.left, `scrolled ${dy}`).toBeGreaterThan(r.text.right);
+      expect(r.map.top, `scrolled ${dy}`).toBeGreaterThanOrEqual(r.title.top - 1);
+      expect(r.map.bottom, `scrolled ${dy}`).toBeLessThanOrEqual(r.jobs.top);
+    }
+  });
+
+  test("Sogndal and Trondheim each have a dot and a label, in both languages", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    await expect(page.locator(".norway-map .map-place")).toHaveCount(2);
+    await expect(page.locator(".norway-map .map-dot")).toHaveCount(2);
+    await expect(page.locator(".map-sogndal .map-name")).toHaveText("Sogndal");
+    await expect(page.locator(".map-sogndal .map-what")).toHaveText("Bachelor");
+    await expect(page.locator(".map-trondheim .map-name")).toHaveText("Trondheim");
+    await expect(page.locator(".map-trondheim .map-what")).toHaveText("Master");
+    await expect(page.locator(".norway-map")).toHaveAttribute("aria-label", "Kart over Norge med Sogndal og Trondheim markert");
+    await page.click(".lang-toggle");
+    await expect(page.locator(".map-sogndal .map-what")).toHaveText("Bachelor’s");
+    await expect(page.locator(".map-trondheim .map-what")).toHaveText("Master’s");
+    await expect(page.locator(".norway-map")).toHaveAttribute("aria-label", "Map of Norway with Sogndal and Trondheim marked");
+  });
+
+  test("Trondheim's dot is north-east of Sogndal's, and both lie inside the coastline", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    const r = await page.evaluate(() => {
+      const svg = document.querySelector(".norway-map svg");
+      const nums = (d) => d.replace(/[MLZ]/g, " ").trim().split(/\s+/).map(Number);
+      const pairs = (a) => { const out = []; for (let i = 0; i + 1 < a.length; i += 2) out.push([a[i], a[i + 1]]); return out; };
+      // The coast is drawn as: the south coast (to the Swedish border), the
+      // west and north coasts (from the Russian border), then islands. With
+      // the land border from Sweden up to Russia it makes Norway's outline.
+      const [south, westNorth] = svg.querySelector(".map-coast").getAttribute("d").split("M").filter(Boolean).map(nums);
+      const ring = [...pairs(westNorth), ...pairs(south), ...pairs(nums(svg.querySelector(".map-border").getAttribute("d")))];
+      const inside = (x, y) => {
+        let hit = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i];
+          const [xj, yj] = ring[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+        }
+        return hit;
+      };
+      const toMap = svg.getScreenCTM().inverse();
+      const centre = (s) => {
+        const d = document.querySelector(s).getBoundingClientRect();
+        const p = new DOMPoint(d.left + d.width / 2, d.top + d.height / 2).matrixTransform(toMap);
+        return { x: p.x, y: p.y, inside: inside(p.x, p.y) };
+      };
+      return { sogndal: centre(".map-sogndal .map-dot"), trondheim: centre(".map-trondheim .map-dot"), sea: inside(40, 900) };
+    });
+    expect(r.sea).toBe(false);
+    expect(r.trondheim.x).toBeGreaterThan(r.sogndal.x);
+    expect(r.trondheim.y).toBeLessThan(r.sogndal.y);
+    expect(r.sogndal.inside).toBe(true);
+    expect(r.trondheim.inside).toBe(true);
+  });
+
+  test("on a phone the map comes below the degrees, inside the screen", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PAGE_URL);
+    const r = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const labels = [...document.querySelectorAll(".map-label")].map((el) => el.getBoundingClientRect().right);
+      return {
+        map: box(".norway-map"),
+        msc: box(".study-text .degree-narrow"),
+        jobs: box('[data-i18n="background.job.title"]'),
+        labels,
+        vw: document.documentElement.clientWidth,
+        sw: document.documentElement.scrollWidth,
+      };
+    });
+    expect(r.map.top).toBeGreaterThanOrEqual(r.msc.bottom);
+    expect(r.map.bottom).toBeLessThanOrEqual(r.jobs.top);
+    expect(r.map.left).toBeGreaterThanOrEqual(0);
+    expect(r.map.right).toBeLessThanOrEqual(r.vw);
+    for (const right of r.labels) expect(right).toBeLessThanOrEqual(r.vw);
+    expect(r.sw).toBe(r.vw);
+  });
+
+  test("the glow lies behind the text, ignores the pointer and holds still for reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(PAGE_URL);
+    const aurora = page.locator("#bakgrunn > .aurora");
+    await expect(aurora).toHaveAttribute("aria-hidden", "true");
+    await expect(aurora).toHaveCSS("pointer-events", "none");
+    await expect(aurora).toHaveCSS("z-index", "-1");
+    await expect(page.locator("#bakgrunn")).toHaveCSS("isolation", "isolate");
+    await expect(aurora.locator("span")).toHaveCount(4);
+    await expect.poll(() => aurora.locator("span").evaluateAll((els) => els.map((el) => getComputedStyle(el).transform))).toEqual(["none", "none", "none", "none"]);
+  });
+
+  test("each colour theme has its own glow colours", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const seen = new Set();
+    for (const theme of THEMES) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      const colours = await page.locator("#bakgrunn").evaluate((el) => ["--aurora-1", "--aurora-2", "--aurora-3"].map((v) => getComputedStyle(el).getPropertyValue(v).trim()).join(" "));
+      seen.add(colours);
+    }
+    expect(seen.size).toBe(THEMES.length);
+  });
+
+  for (const theme of THEMES) {
+    test(`Bakgrunn text stays readable over the glow and the map lines in the ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      await page.goto(PAGE_URL);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const top = await page.evaluate(() => document.getElementById("bakgrunn").getBoundingClientRect().top + scrollY);
+      const height = await page.evaluate(() => document.getElementById("bakgrunn").offsetHeight);
+      let worst = { ratio: Infinity, what: "" };
+      let measured = 0;
+      // hold the drifting light still at three points of its path
+      for (const phase of [0, 20, 40]) {
+        await page.evaluate((ph) => {
+          let st = document.getElementById("hold-glow");
+          if (!st) { st = document.createElement("style"); st.id = "hold-glow"; document.head.appendChild(st); }
+          st.textContent = `.aurora span { animation-duration: 40s !important; animation-delay: -${ph}s !important; animation-play-state: paused !important; }`;
+        }, phase);
+        for (let y = top; y < top + height; y += 800) {
+          await page.evaluate((yy) => window.scrollTo(0, yy), y);
+          await page.waitForTimeout(150);
+          // note each text's colour and where it sits, then hide the text and
+          // check every pixel behind it
+          const info = await page.evaluate(() => {
+            const navBottom = document.querySelector("nav").getBoundingClientRect().bottom + 1;
+            const items = [];
+            document.querySelectorAll("#bakgrunn h2, #bakgrunn h3, #bakgrunn h4, #bakgrunn p, #bakgrunn a, #bakgrunn summary, #bakgrunn .timeline-date, #bakgrunn .map-name, #bakgrunn .map-what").forEach((el) => {
+              if (el.closest("details:not([open]) .accordion-content")) return;
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const boxes = Array.from(range.getClientRects())
+                .filter((r) => r.bottom > navBottom + 2 && r.top < innerHeight && r.width > 0)
+                .map((r) => { const t = Math.max(r.top, navBottom); return [r.left, t, r.width, r.bottom - t]; });
+              if (boxes.length) items.push({ what: el.textContent.trim().slice(0, 30), color: getComputedStyle(el).color, boxes });
+            });
+            document.querySelectorAll("#bakgrunn *").forEach((el) => {
+              el.style.setProperty("transition", "none", "important");
+              el.style.setProperty("color", "transparent", "important");
+            });
+            return items;
+          });
+          const shot = (await page.screenshot()).toString("base64");
+          const result = await page.evaluate(async ({ shot, info }) => {
+            const pic = new Image();
+            pic.src = "data:image/png;base64," + shot;
+            await pic.decode();
+            const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+            ctx.canvas.width = pic.width;
+            ctx.canvas.height = pic.height;
+            const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            const lum = (r, g, b) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+            let worst = { ratio: Infinity, what: "" };
+            let seen = 0;
+            for (const it of info) {
+              ctx.fillStyle = it.color;
+              ctx.fillRect(0, 0, 1, 1);
+              const t = ctx.getImageData(0, 0, 1, 1).data;
+              const text = lum(t[0], t[1], t[2]);
+              ctx.drawImage(pic, 0, 0);
+              for (const [left, top, width, height] of it.boxes) {
+                const x = Math.max(0, Math.floor(left));
+                const y = Math.max(0, Math.floor(top));
+                const w = Math.min(pic.width - x, Math.ceil(width));
+                const h = Math.min(pic.height - y, Math.ceil(height));
+                if (w < 1 || h < 1) continue;
+                const d = ctx.getImageData(x, y, w, h).data;
+                for (let i = 0; i < d.length; i += 4) {
+                  const bg = lum(d[i], d[i + 1], d[i + 2]);
+                  const ratio = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
+                  if (ratio < worst.ratio) worst = { ratio, what: it.what };
+                  seen++;
+                }
+              }
+            }
+            return { worst, seen };
+          }, { shot, info });
+          await page.evaluate(() => document.querySelectorAll("#bakgrunn *").forEach((el) => {
+            el.style.removeProperty("color");
+            el.style.removeProperty("transition");
+          }));
+          measured += result.seen;
+          if (result.worst.ratio < worst.ratio) worst = { ratio: result.worst.ratio, what: `${result.worst.what} (glow at ${phase}s)` };
+        }
+      }
+      expect(measured).toBeGreaterThan(100000);
+      expect(worst.ratio, worst.what).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
