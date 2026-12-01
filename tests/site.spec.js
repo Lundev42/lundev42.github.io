@@ -2320,6 +2320,25 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
     expect(r.sw).toBe(r.vw);
   });
 
+  test("the town dots hold still: no blinking or ripple", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    await page.locator(".norway-map").scrollIntoViewIfNeeded();
+    const r = await page.evaluate(() => {
+      const dots = [...document.querySelectorAll(".norway-map .map-dot")];
+      return {
+        running: document.getAnimations().filter((a) => {
+          const t = a.effect && a.effect.target;
+          return t && t.closest && t.closest(".norway-map");
+        }).length,
+        after: dots.map((d) => getComputedStyle(d, "::after").content),
+        animation: dots.map((d) => getComputedStyle(d).animationName),
+      };
+    });
+    expect(r.running).toBe(0);
+    expect(r.after).toEqual(["none", "none"]);
+    expect(r.animation).toEqual(["none", "none"]);
+  });
+
   test("the glow lies behind the text, ignores the pointer and holds still for reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(PAGE_URL);

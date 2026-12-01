@@ -1835,22 +1835,6 @@
       transition: transform var(--duration-state) var(--ease-out-quart);
     }
 
-    /* Trondheim, where the studies go on now, sends out a slow ripple */
-    .map-trondheim .map-dot::after {
-      content: "";
-      position: absolute;
-      inset: -5px;
-      border: 1.5px solid var(--accent);
-      border-radius: 50%;
-      opacity: 0;
-      animation: map-ripple 3s var(--ease-out-quart) infinite;
-    }
-
-    @keyframes map-ripple {
-      0% { transform: scale(0.5); opacity: 0.9; }
-      100% { transform: scale(2.4); opacity: 0; }
-    }
-
     /* a halo in the page colour, as on printed maps, so the dotted
        border never runs through the letters */
     .map-label {
