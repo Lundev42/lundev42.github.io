@@ -720,28 +720,43 @@
     // the menu link, straight away. Then, until the page has settled (a few
     // seconds after it has loaded, or after a page opened in the background
     // is shown), the picture's bottom edge is kept on the window's bottom
-    // edge if anything still moves it: a late font, a window that changes
-    // height, the browser's own jump to #om-meg. It stops for good as soon
-    // as the reader scrolls, by wheel, touch, keys or the scroll bar.
+    // edge whatever still moves it: a late font, a scroll bar that shows up
+    // and makes the page a little narrower, a window that changes height,
+    // the browser's own jump to #om-meg. Meanwhile the browser's own
+    // "hold the page still" nudges (scroll anchoring) are off, so only this
+    // code moves the page. It stops for good as soon as the reader scrolls:
+    // by wheel, touch, keys or mouse (a press on the scroll bar counts), or
+    // by a long move that nothing on the page explains (the scroll bar
+    // dragged in a browser that does not report the press). A small move
+    // the reader did not make is undone.
     if (location.hash === "#om-meg" && root.classList.contains("arriving")) {
       var watching = true;
       var until = Infinity;
       var last = null;
-      var stop = function () { watching = false; };
-      ["wheel", "touchstart", "keydown", "pointerdown", "mousedown"].forEach(function (t) {
-        window.addEventListener(t, stop, { once: true, passive: true, capture: true });
-      });
-      var align = function () {
+      var inputs = ["wheel", "touchstart", "keydown", "pointerdown", "mousedown"];
+      var align;
+      var stop = function () {
         if (!watching) return;
-        if (performance.now() > until) { watching = false; return; }
+        watching = false;
+        root.style.overflowAnchor = "";
+        inputs.forEach(function (t) { window.removeEventListener(t, stop, true); });
+        window.removeEventListener("resize", align);
+      };
+      inputs.forEach(function (t) {
+        window.addEventListener(t, stop, { passive: true, capture: true });
+      });
+      root.style.overflowAnchor = "none";
+      align = function () {
+        if (!watching) return;
+        if (performance.now() > until) { stop(); return; }
         var r = section.getBoundingClientRect();
         var now = { y: window.scrollY, top: r.top + window.scrollY, h: r.height, view: window.innerHeight };
-        // The page scrolled although the section and the window kept their
-        // place and size, and not to the section's top, where the browser
-        // itself jumps to: that is the reader dragging the scroll bar.
-        if (last && Math.abs(now.y - last.y) >= 1 && Math.abs(now.top - last.top) < 1 &&
+        // A long move although the section and the window kept their place
+        // and size, and not to the section's top, where the browser itself
+        // jumps to: that is the reader, dragging the scroll bar.
+        if (last && Math.abs(now.y - last.y) >= 40 && Math.abs(now.top - last.top) < 1 &&
             Math.abs(now.h - last.h) < 1 && now.view === last.view && Math.abs(r.top) >= 1) {
-          watching = false;
+          stop();
           return;
         }
         var t = target();

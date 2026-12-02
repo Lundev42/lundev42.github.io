@@ -829,6 +829,36 @@ test.describe("Multi-page navigation", () => {
     // the browser's own jump to #om-meg (the section's top at the window's top) is undone too
     await page.evaluate(() => document.getElementById("om-meg").scrollIntoView({ behavior: "instant" }));
     await expect.poll(() => omBottom(page)).toBe(904);
+    // and so is a small move that the reader did not make (no wheel, key, touch or mouse)
+    await page.evaluate(() => window.scrollBy({ top: 4, behavior: "instant" }));
+    await expect.poll(() => omBottom(page)).toBe(904);
+  });
+
+  test("from a subpage Om meg stays on the window's bottom edge when the picture changes height", async ({ page }) => {
+    // A scroll bar that shows up just after the jump makes the page about
+    // 15 px narrower, so the picture gets about 4 px shorter. Chrome's scroll
+    // anchoring held the picture's top edge still and slid the whole page
+    // 4 px down with it, leaving a strip of Bakgrunn under the picture. This
+    // makes the picture 4 px shorter without touching any size property,
+    // which Chrome would take as a reason not to anchor.
+    const shorter = () => page.evaluate(() => {
+      const scene = document.querySelector("#om-meg .about-scene");
+      const r = scene.getBoundingClientRect();
+      scene.style.aspectRatio = r.width + " / " + (r.height - 4);
+    });
+    const anchoring = () => page.evaluate(() => getComputedStyle(document.documentElement).overflowAnchor);
+    await arriveAtOmMeg(page, 900);
+    await expect.poll(() => omBottom(page)).toBe(900);
+    await shorter();
+    await page.waitForTimeout(300);
+    expect(await omBottom(page)).toBe(900);
+    // while the page settles, the browser does not nudge the page at all
+    expect(await anchoring()).toBe("none");
+    // once it has settled, scroll anchoring is back, but holds the section, not the picture
+    await expect.poll(anchoring, { timeout: 8000 }).toBe("auto");
+    await shorter();
+    await page.waitForTimeout(300);
+    expect(await omBottom(page)).toBe(900);
   });
 
   test("from a subpage Om meg never pulls back a reader who has started scrolling", async ({ page }) => {
@@ -841,7 +871,18 @@ test.describe("Multi-page navigation", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 300);
     await page.waitForTimeout(700);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 300);
-    // by the scroll bar, which sends no wheel, key or touch events
+    // by the scroll bar: Chrome reports the press like any mouse press, so even a short move stays
+    await arriveAtOmMeg(page, 900);
+    await expect.poll(() => omBottom(page)).toBe(900);
+    y0 = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(1435, 200);
+    await page.mouse.down();
+    await page.evaluate(() => window.scrollBy({ top: 20, behavior: "instant" }));
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    expect(Math.round(await page.evaluate(() => window.scrollY))).toBe(Math.round(y0 + 20));
+    // by the scroll bar in a browser that does not report the press: a long
+    // move that nothing on the page explains
     await arriveAtOmMeg(page, 900);
     await expect.poll(() => omBottom(page)).toBe(900);
     y0 = await page.evaluate(() => window.scrollY);

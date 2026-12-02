@@ -387,10 +387,23 @@
       background: var(--bg-secondary);
     }
 
+    /* Chrome holds the page still on one element while anything above it
+       changes ("scroll anchoring"), and here it would pick the picture's
+       top edge. When the page gets a little narrower (a scroll bar that
+       shows up just after the jump from Geologi), the picture gets a few
+       pixels shorter, its top edge moves down, and Chrome slid the whole
+       page down with it: a strip of Bakgrunn under the picture. With the
+       section's contents left out, Chrome holds the section itself, whose
+       height does not depend on the scroll bar (its padding is in vw). */
+    #om-meg > * { overflow-anchor: none; }
+
     #om-meg .about-scene {
       position: absolute;
       z-index: -1;
-      bottom: 0;
+      /* one pixel past the section's bottom edge (the section clips it):
+         the drawing stops a hair above its own bottom edge, which left a
+         faint light line along the window's bottom under the picture */
+      bottom: -1px;
       left: 0;
       width: 100%;
       height: auto;
@@ -411,7 +424,7 @@
     #om-meg .about-peaks {
       position: absolute;
       z-index: 0;
-      bottom: 0;
+      bottom: -1px; /* in step with the picture */
       left: 0;
       width: 100%;
       height: auto;
