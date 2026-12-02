@@ -794,6 +794,62 @@ test.describe("Multi-page navigation", () => {
     });
   }
 
+  // Coming from Geologi or the thesis page, Om meg must end exactly like the
+  // menu link on the front page: the picture's bottom edge on the window's
+  // bottom edge, with no strip of Bakgrunn under it, even if the page or the
+  // window still changes a little after the jump.
+  const omBottom = (page) => page.evaluate(() => Math.round(document.getElementById("om-meg").getBoundingClientRect().bottom));
+  const arriveAtOmMeg = async (page, height) => {
+    await page.setViewportSize({ width: 1440, height });
+    await page.goto("/geologi.html");
+    await page.click('nav a[href="index.html#om-meg"]');
+    await expect(page).toHaveURL(/index\.html#om-meg$/);
+    await page.waitForLoadState("load");
+  };
+
+  test("from a subpage Om meg leaves no strip under the picture on a window a little taller than the section", async ({ page }) => {
+    await arriveAtOmMeg(page, 1000);
+    await expect.poll(() => omBottom(page)).toBe(1000);
+    await page.waitForTimeout(600);
+    expect(await omBottom(page)).toBe(1000);
+  });
+
+  test("from a subpage Om meg keeps the picture on the window's bottom edge while the page settles", async ({ page }) => {
+    await arriveAtOmMeg(page, 900);
+    await expect.poll(() => omBottom(page)).toBe(900);
+    // the window grows a few pixels just after the page has loaded
+    await page.setViewportSize({ width: 1440, height: 904 });
+    await expect.poll(() => omBottom(page)).toBe(904);
+    // the page above shrinks a little, in a browser that does not hold the view still
+    await page.evaluate(() => {
+      document.documentElement.style.overflowAnchor = "none";
+      document.getElementById("hjem").style.minHeight = "calc(100vh - 9px)";
+    });
+    await expect.poll(() => omBottom(page)).toBe(904);
+    // the browser's own jump to #om-meg (the section's top at the window's top) is undone too
+    await page.evaluate(() => document.getElementById("om-meg").scrollIntoView({ behavior: "instant" }));
+    await expect.poll(() => omBottom(page)).toBe(904);
+  });
+
+  test("from a subpage Om meg never pulls back a reader who has started scrolling", async ({ page }) => {
+    // by mouse wheel
+    await arriveAtOmMeg(page, 900);
+    await expect.poll(() => omBottom(page)).toBe(900);
+    let y0 = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(700, 450);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 300);
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 300);
+    // by the scroll bar, which sends no wheel, key or touch events
+    await arriveAtOmMeg(page, 900);
+    await expect.poll(() => omBottom(page)).toBe(900);
+    y0 = await page.evaluate(() => window.scrollY);
+    await page.evaluate(() => window.scrollBy({ top: 300, behavior: "instant" }));
+    await page.waitForTimeout(700);
+    expect(Math.round(await page.evaluate(() => window.scrollY))).toBe(Math.round(y0 + 300));
+  });
+
   test("the subpages have no label above their heading, and Geologi ends with Norway's history", async ({ page }) => {
     await page.goto(BACHELOR_URL);
     await expect(page.locator("#bachelor .section-label")).toHaveCount(0);
@@ -1821,12 +1877,31 @@ test.describe("Mountain names over the About picture", () => {
     });
   }
 
-  test("Om meg in the menu brings the section's top edge to the top of the window", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 1000 });
+  // On a window taller than the section and the menu bar together the
+  // section's top goes to the window's top; the picture is then in view anyway.
+  test("Om meg in the menu brings the section's top edge to the top of a very tall window", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto(PAGE_URL);
     await page.click('nav a[href="#om-meg"]');
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("om-meg").getBoundingClientRect().top)), { timeout: 4000 }).toBe(0);
     // the heading stays clear of the menu bar, and the caption in the corner is on screen
+    const r = await page.evaluate(() => ({
+      h2: document.querySelector("#om-meg h2").getBoundingClientRect().top,
+      nav: document.querySelector("nav").getBoundingClientRect().bottom,
+      caption: document.querySelector("#om-meg .scene-caption").getBoundingClientRect().bottom,
+    }));
+    expect(r.h2).toBeGreaterThan(r.nav + 20);
+    expect(r.caption).toBeLessThanOrEqual(1100);
+  });
+
+  // A window only a little taller than the section (981 px at 1440 wide):
+  // the section's top slides under the menu bar instead of a strip of
+  // Bakgrunn showing under the picture.
+  test("Om meg in the menu leaves no strip under the picture on a window a little taller than the section", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(PAGE_URL);
+    await page.click('nav a[href="#om-meg"]');
+    await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("om-meg").getBoundingClientRect().bottom)), { timeout: 4000 }).toBe(1000);
     const r = await page.evaluate(() => ({
       h2: document.querySelector("#om-meg h2").getBoundingClientRect().top,
       nav: document.querySelector("nav").getBoundingClientRect().bottom,
@@ -2458,4 +2533,138 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
       expect(worst.ratio, worst.what).toBeGreaterThanOrEqual(4.5);
     });
   }
+});
+
+test.describe("Sea surface across Jobberfaring", () => {
+  // the calm water line lies this far down in the drawing (tools/ocean-line.py)
+  const SURFACE = 44;
+
+  test("Jobberfaring starts as far below the courses as Faglig bakgrunn is below the Bakgrunn heading", async ({ page }) => {
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(PAGE_URL);
+      const gaps = await page.evaluate(() => {
+        const sec = document.getElementById("bakgrunn");
+        const bar = sec.querySelector("h2").getBoundingClientRect();
+        const study = sec.querySelector('h3[data-i18n="background.study.title"]').getBoundingClientRect();
+        const job = sec.querySelector('h3[data-i18n="background.job.title"]');
+        const above = job.closest(".background-subsection").previousElementSibling.getBoundingClientRect();
+        return { study: study.top - bar.bottom, job: job.getBoundingClientRect().top - above.bottom };
+      });
+      expect(Math.abs(gaps.job - gaps.study), `${width}px: ${JSON.stringify(gaps)}`).toBeLessThanOrEqual(1);
+      expect(gaps.job, `${width}px`).toBeGreaterThanOrEqual(56);
+    }
+  });
+
+  test("the sea surface crosses the whole page through the first job, behind everything, and holds still", async ({ page }) => {
+    for (const width of [1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(PAGE_URL);
+      const ocean = page.locator("#bakgrunn .timeline-entry:first-child .ocean");
+      await expect(ocean).toHaveCount(1);
+      await expect(ocean).toHaveAttribute("aria-hidden", "true");
+      await expect(ocean).toHaveCSS("pointer-events", "none");
+      await expect(ocean).toHaveCSS("z-index", "-1");
+      const r = await page.evaluate(() => {
+        const el = document.querySelector("#bakgrunn .ocean");
+        const o = el.getBoundingClientRect();
+        const p = document.querySelector("#bakgrunn .timeline-entry:first-child .timeline-content p").getBoundingClientRect();
+        return {
+          left: o.left, right: o.right, top: o.top, pTop: p.top, pBottom: p.bottom,
+          page: document.documentElement.clientWidth, wide: document.documentElement.scrollWidth,
+          moving: el.getAnimations({ subtree: true }).length,
+        };
+      });
+      expect(r.left, `${width}px`).toBeLessThan(0);
+      expect(r.right, `${width}px`).toBeGreaterThan(r.page);
+      expect(r.wide, `${width}px: no sideways scrolling`).toBe(r.page);
+      // the water line runs through the middle part of the first job's text
+      const surface = r.top + SURFACE;
+      expect(surface, `${width}px`).toBeGreaterThan(r.pTop + (r.pBottom - r.pTop) * 0.25);
+      expect(surface, `${width}px`).toBeLessThan(r.pTop + (r.pBottom - r.pTop) * 0.85);
+      expect(r.moving).toBe(0);
+    }
+  });
+
+  for (const theme of ["cretaceous", "quaternary"]) {
+    test(`the sea surface fades out before the text and comes back after it (${theme} theme)`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      await page.goto(PAGE_URL);
+      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+      await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(1300);
+      const geo = await page.evaluate(() => {
+        // hide the text, so only what is behind it is left
+        document.querySelectorAll("#bakgrunn *").forEach((el) => {
+          el.style.setProperty("transition", "none", "important");
+          el.style.setProperty("color", "transparent", "important");
+        });
+        const o = document.querySelector("#bakgrunn .ocean").getBoundingClientRect();
+        const col = document.querySelector("#bakgrunn .timeline-entry:first-child .timeline-entry-with-slider").getBoundingClientRect();
+        return { top: o.top, left: col.left, right: col.right };
+      });
+      const clip = { x: 0, y: Math.round(geo.top + SURFACE - 18), width: 1440, height: 36 };
+      const withSea = (await page.screenshot({ clip })).toString("base64");
+      await page.evaluate(() => { document.querySelector("#bakgrunn .ocean").style.visibility = "hidden"; });
+      const without = (await page.screenshot({ clip })).toString("base64");
+      // how much the sea changes each column of pixels along the water line
+      const diff = await page.evaluate(async ([a, b]) => {
+        const load = async (src) => { const im = new Image(); im.src = "data:image/png;base64," + src; await im.decode(); return im; };
+        const [ia, ib] = await Promise.all([load(a), load(b)]);
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        ctx.canvas.width = ia.width; ctx.canvas.height = ia.height;
+        ctx.drawImage(ia, 0, 0); const da = ctx.getImageData(0, 0, ia.width, ia.height).data;
+        ctx.drawImage(ib, 0, 0); const db = ctx.getImageData(0, 0, ib.width, ib.height).data;
+        const cols = new Array(ia.width).fill(0);
+        for (let i = 0; i < da.length; i += 4) {
+          const x = (i / 4) % ia.width;
+          const d = Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]);
+          if (d > cols[x]) cols[x] = d;
+        }
+        return cols;
+      }, [withSea, without]);
+      const band = (x0, x1) => Math.max(...diff.slice(Math.max(0, Math.round(x0)), Math.round(x1)));
+      // the line is drawn left of the timeline and right of the text ...
+      expect(band(0, geo.left - 60)).toBeGreaterThan(90);
+      expect(band(geo.right + 60, 1440)).toBeGreaterThan(90);
+      // ... and has faded out completely where the text is
+      expect(band(geo.left, geo.right)).toBeLessThanOrEqual(3);
+    });
+  }
+
+  test("the sea surface is a deeper blue in the light theme", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const stroke = () => page.locator("#bakgrunn .ocean use.ocean-line").evaluate((el) => getComputedStyle(el).stroke);
+    await page.evaluate(() => { document.documentElement.setAttribute("data-theme", "cretaceous"); document.documentElement.setAttribute("data-mode", "dark"); });
+    const dark = await stroke();
+    await page.evaluate(() => { document.documentElement.setAttribute("data-theme", "quaternary"); document.documentElement.setAttribute("data-mode", "light"); });
+    const light = await stroke();
+    expect(dark).toBe("rgb(76, 195, 238)");
+    expect(light).toBe("rgb(31, 111, 184)");
+  });
+
+  test("on a phone the sea surface is left out, as the text fills the width", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PAGE_URL);
+    await expect(page.locator("#bakgrunn .ocean")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+
+  test("the Norway map still follows the reader beside Faglig bakgrunn", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" }); // no fade-in shifting the page
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    // scroll until the Faglig bakgrunn block's top is 50 px from the window's
+    // top: on its own the map would sit at 78 px, sticky keeps it at 96 px
+    const y = await page.evaluate(() => document.querySelector(".study-with-map").getBoundingClientRect().top + scrollY - 50);
+    await page.evaluate((yy) => window.scrollTo({ top: yy, behavior: "instant" }), y);
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => ({
+      map: document.querySelector(".norway-map").getBoundingClientRect().top,
+      nav: getComputedStyle(document.documentElement).getPropertyValue("--nav-height"),
+    }));
+    expect(Math.round(r.map)).toBe(parseFloat(r.nav) + 40);
+  });
 });

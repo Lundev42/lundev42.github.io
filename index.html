@@ -1986,6 +1986,101 @@
       100% { transform: translate3d(5%, -4%, 0) scale(0.94); }
     }
 
+    /* ── Jobberfaring starts with a clear break: as far below the courses
+       as Faglig bakgrunn is below the Bakgrunn heading (60 px). ── */
+    .background-subsection.work-experience {
+      margin-top: 60px;
+    }
+
+    /* ── Jobberfaring: the sea surface, seen from the side like a 2-D
+       illustration (drawn by tools/ocean-line.py). It crosses the whole
+       page through the middle of the first job and fades out over the
+       text column, so it never runs through the words. It holds still. ──
+       The line reaches 100vw out on both sides of the text column; Bakgrunn
+       cuts it off at the page's edges (clip, unlike hidden, keeps the
+       Norway map sticky). */
+    #bakgrunn {
+      overflow-x: clip;
+    }
+
+    .ocean {
+      --ocean: #4cc3ee;
+      --ocean-gap: 14px;   /* clear space between the text and the line */
+      --ocean-fade: 20px;  /* the short fade where the line meets that space */
+      position: absolute;
+      z-index: -1;
+      top: calc(50% - 44px);
+      left: -100vw;
+      right: -100vw;
+      height: 180px;
+      pointer-events: none;
+    }
+
+    [data-mode="light"] .ocean {
+      --ocean: #1f6fb8;
+    }
+
+    .ocean-svg {
+      position: absolute;
+      inset: 0;
+      display: block;
+    }
+
+    /* the text column runs from 100vw to 100% - 100vw in this box */
+    .ocean-line-layer {
+      -webkit-mask-image: linear-gradient(90deg,
+        #000 calc(100vw - var(--ocean-gap) - var(--ocean-fade)),
+        transparent calc(100vw - var(--ocean-gap)),
+        transparent calc(100% - 100vw + var(--ocean-gap)),
+        #000 calc(100% - 100vw + var(--ocean-gap) + var(--ocean-fade)));
+      mask-image: linear-gradient(90deg,
+        #000 calc(100vw - var(--ocean-gap) - var(--ocean-fade)),
+        transparent calc(100vw - var(--ocean-gap)),
+        transparent calc(100% - 100vw + var(--ocean-gap)),
+        #000 calc(100% - 100vw + var(--ocean-gap) + var(--ocean-fade)));
+    }
+
+    /* the faint water under the line fades out behind the text too, more
+       softly than the line */
+    .ocean-water-layer {
+      -webkit-mask-image: linear-gradient(90deg,
+        #000 calc(100vw - var(--ocean-gap) - 60px),
+        transparent 100vw,
+        transparent calc(100% - 100vw),
+        #000 calc(100% - 100vw + var(--ocean-gap) + 60px));
+      mask-image: linear-gradient(90deg,
+        #000 calc(100vw - var(--ocean-gap) - 60px),
+        transparent 100vw,
+        transparent calc(100% - 100vw),
+        #000 calc(100% - 100vw + var(--ocean-gap) + 60px));
+    }
+
+    .ocean-line,
+    .ocean-glow,
+    .ocean-glints {
+      fill: none;
+      stroke: var(--ocean);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .ocean-line { stroke-width: 2; }
+    .ocean-glow { stroke-width: 5; stroke-opacity: 0.5; }
+    .ocean-glints { stroke-width: 1.4; stroke-opacity: 0.42; }
+    .ocean-water { fill: url(#ocean-depth); }
+    .ocean-depth-0 { stop-color: var(--ocean); stop-opacity: 0.13; }
+    .ocean-depth-1 { stop-color: var(--ocean); stop-opacity: 0.07; }
+    .ocean-depth-2 { stop-color: var(--ocean); stop-opacity: 0; }
+
+    /* phones: the text fills the width, so there is no room beside it */
+    @media (max-width: 768px) {
+      .ocean { display: none; }
+    }
+
+    @supports not (overflow-x: clip) {
+      .ocean { display: none; }
+    }
+
     .text-col h4.degree-title {
       font-size: 1.2rem;
       font-weight: 600;
@@ -4370,13 +4465,39 @@
           </div>
 
           <!-- Job subsection -->
-          <div class="background-subsection degree-narrow">
+          <div class="background-subsection degree-narrow work-experience">
             <h3 data-i18n="background.job.title">Jobberfaring</h3>
               <div class="timeline">
                 <div class="timeline-entry">
                   <span class="timeline-date">2025</span>
                   <div class="timeline-marker"></div>
                   <div class="timeline-entry-with-slider">
+                    <!-- The sea surface, seen from the side (drawn by
+                         tools/ocean-line.py). It runs across the page and
+                         fades out over the text. -->
+                    <div class="ocean" aria-hidden="true">
+<svg class="ocean-svg ocean-water-layer" width="100%" height="180" focusable="false">
+<defs>
+<path id="ocean-surface" d="M-40,40.61c3.3-.22 13.3-1.1 20-1.33 6.7-.23 13.3,.06 20-.02 6.7-.08 13.3-.47 20-.48 6.7-.01 13.3,.45 20,.41 6.7-.05 13.3-.38 20-.68 6.7-.3 13.3-1.29 20-1.14 6.7,.15 13.3,1.27 20,2.01 6.7,.74 13.3,1.82 20,2.42 6.7,.6 13.3,1.15 20,1.2 6.7,.05 13.3-.77 20-.9 6.7-.13 13.3,.52 20,.14 6.7-.38 13.3-1.73 20-2.42 6.7-.69 13.3-1.25 20-1.72 6.7-.47 13.3-.81 20-1.07 6.7-.26 13.3-.27 20-.51 6.7-.24 13.3-.74 20-.95 6.7-.21 13.3-.54 20-.31 6.7,.22 13.3,.98 20,1.65 6.7,.67 13.3,1.53 20,2.37 6.7,.84 13.3,1.83 20,2.67 6.7,.85 13.3,1.61 20,2.41 6.7,.8 13.3,2.1 20,2.37 6.7,.27 13.3-.69 20-.74 6.7-.04 13.3-.02 20,.48 6.7,.5 13.3,1.66 20,2.53 6.7,.87 13.3,2.21 20,2.69 6.7,.48 13.3,.13 20,.21 6.7,.07 13.3,.35 20,.22 6.7-.13 13.3-.61 20-1.02 6.7-.41 13.3-.99 20-1.44 6.7-.45 13.3-.82 20-1.25 6.7-.44 13.3-.92 20-1.37 6.7-.45 13.3-.72 20-1.35 6.7-.63 13.3-2.06 20-2.43 6.7-.36 13.3,.02 20,.26 6.7,.23 13.3,.75 20,1.14 6.7,.39 13.3,1.2 20,1.19 6.7,0 13.3-1.06 20-1.22 6.7-.16 13.3,.48 20,.26 6.7-.22 13.3-.99 20-1.57 6.7-.58 13.3-1.66 20-1.91 6.7-.24 13.3,.1 20,.45 6.7,.35 13.3,1.08 20,1.63 6.7,.55 13.3,1.36 20,1.66 6.7,.3 13.3-.1 20,.15 6.7,.26 13.3,1.1 20,1.39 6.7,.3 13.3,.05 20,.39 6.7,.34 13.3,1.26 20,1.66 6.7,.4 13.3,.38 20,.74 6.7,.36 13.3,1.32 20,1.41 6.7,.09 13.3-.55 20-.88 6.7-.33 13.3-1.19 20-1.08 6.7,.11 13.3,1.12 20,1.74 6.7,.62 13.3,1.62 20,1.99 6.7,.37 13.3,.37 20,.21 6.7-.16 13.3-.83 20-1.17 6.7-.34 13.3-.2 20-.87 6.7-.67 13.3-2.2 20-3.13 6.7-.93 13.3-1.62 20-2.46 6.7-.85 13.3-1.8 20-2.63 6.7-.82 13.3-1.41 20-2.32 6.7-.91 13.3-2.34 20-3.14 6.7-.8 13.3-1.39 20-1.64 6.7-.25 13.3-.05 20,.17 6.7,.22 13.3,.88 20,1.14 6.7,.26 13.3,.21 20,.43 6.7,.22 13.3,.68 20,.88 6.7,.2 13.3,.62 20,.32 6.7-.3 13.3-1.77 20-2.13 6.7-.37 13.3-.35 20-.07 6.7,.28 13.3,1.12 20,1.74 6.7,.62 13.3,1.72 20,1.99 6.7,.26 13.3-.38 20-.41 6.7-.03 13.3,.39 20,.22 6.7-.17 13.3-.95 20-1.23 6.7-.28 13.3-.31 20-.47 6.7-.15 13.3-.39 20-.44 6.7-.05 13.3,.15 20,.17 6.7,.02 13.3,.09 20-.06 6.7-.14 13.3-1.05 20-.79 6.7,.25 13.3,1.44 20,2.31 6.7,.86 13.3,2.03 20,2.88 6.7,.85 13.3,1.92 20,2.23 6.7,.31 13.3-.47 20-.37 6.7,.1 13.3,1.08 20,.99 6.7-.08 13.3-1.04 20-1.5 6.7-.46 13.3-1.07 20-1.24 6.7-.17 13.3,.04 20,.24 6.7,.2 13.3,.68 20,.95 6.7,.27 13.3,.54 20,.66 6.7,.12 13.3-.22 20,.06 6.7,.28 13.3,1.12 20,1.64 6.7,.52 13.3,.82 20,1.47 6.7,.64 13.3,1.73 20,2.39 6.7,.66 13.3,.98 20,1.57 6.7,.59 13.3,1.82 20,1.98 6.7,.16 13.3-.75 20-1.01 6.7-.25 13.3-.77 20-.52 6.7,.25 13.3,1.29 20,2.02 6.7,.72 13.3,1.9 20,2.33 6.7,.43 13.3,.24 20,.24 6.7,0 13.3-.1 20-.27 6.7-.16 13.3-.24 20-.71 6.7-.47 13.3-1.5 20-2.14 6.7-.63 13.3-1.03 20-1.65 6.7-.62 13.3-1.41 20-2.09 6.7-.68 13.3-1.12 20-1.96 6.7-.85 13.3-2.42 20-3.11 6.7-.69 13.3-.9 20-1.03 6.7-.13 13.3,.06 20,.23 6.7,.17 13.3,.84 20,.8 6.7-.04 13.3-.86 20-1.03 6.7-.18 13.3,.19 20-.03 6.7-.22 13.3-.62 20-1.3 6.7-.68 13.3-2.26 20-2.77 6.7-.51 13.3-.45 20-.31 6.7,.14 13.3,.74 20,1.15 6.7,.41 13.3,1.23 20,1.31 6.7,.08 13.3-.72 20-.84 6.7-.12 13.3,.31 20,.1 6.7-.2 13.3-1.1 20-1.33 6.7-.23 13.3,.06 20-.02 6.7-.08 13.3-.47 20-.48 6.7-.01 16.7,.34 20,.41"/>
+<linearGradient id="ocean-depth" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="180">
+<stop class="ocean-depth-0" offset="0"/><stop class="ocean-depth-1" offset="0.16"/><stop class="ocean-depth-2" offset="1"/>
+</linearGradient>
+<filter id="ocean-blur" x="-1%" y="-100%" width="102%" height="300%"><feGaussianBlur stdDeviation="3.5"/></filter>
+<pattern id="ocean-water-tile" patternUnits="userSpaceOnUse" width="2400" height="180">
+<path class="ocean-water" d="M-40,40.61c3.3-.22 13.3-1.1 20-1.33 6.7-.23 13.3,.06 20-.02 6.7-.08 13.3-.47 20-.48 6.7-.01 13.3,.45 20,.41 6.7-.05 13.3-.38 20-.68 6.7-.3 13.3-1.29 20-1.14 6.7,.15 13.3,1.27 20,2.01 6.7,.74 13.3,1.82 20,2.42 6.7,.6 13.3,1.15 20,1.2 6.7,.05 13.3-.77 20-.9 6.7-.13 13.3,.52 20,.14 6.7-.38 13.3-1.73 20-2.42 6.7-.69 13.3-1.25 20-1.72 6.7-.47 13.3-.81 20-1.07 6.7-.26 13.3-.27 20-.51 6.7-.24 13.3-.74 20-.95 6.7-.21 13.3-.54 20-.31 6.7,.22 13.3,.98 20,1.65 6.7,.67 13.3,1.53 20,2.37 6.7,.84 13.3,1.83 20,2.67 6.7,.85 13.3,1.61 20,2.41 6.7,.8 13.3,2.1 20,2.37 6.7,.27 13.3-.69 20-.74 6.7-.04 13.3-.02 20,.48 6.7,.5 13.3,1.66 20,2.53 6.7,.87 13.3,2.21 20,2.69 6.7,.48 13.3,.13 20,.21 6.7,.07 13.3,.35 20,.22 6.7-.13 13.3-.61 20-1.02 6.7-.41 13.3-.99 20-1.44 6.7-.45 13.3-.82 20-1.25 6.7-.44 13.3-.92 20-1.37 6.7-.45 13.3-.72 20-1.35 6.7-.63 13.3-2.06 20-2.43 6.7-.36 13.3,.02 20,.26 6.7,.23 13.3,.75 20,1.14 6.7,.39 13.3,1.2 20,1.19 6.7,0 13.3-1.06 20-1.22 6.7-.16 13.3,.48 20,.26 6.7-.22 13.3-.99 20-1.57 6.7-.58 13.3-1.66 20-1.91 6.7-.24 13.3,.1 20,.45 6.7,.35 13.3,1.08 20,1.63 6.7,.55 13.3,1.36 20,1.66 6.7,.3 13.3-.1 20,.15 6.7,.26 13.3,1.1 20,1.39 6.7,.3 13.3,.05 20,.39 6.7,.34 13.3,1.26 20,1.66 6.7,.4 13.3,.38 20,.74 6.7,.36 13.3,1.32 20,1.41 6.7,.09 13.3-.55 20-.88 6.7-.33 13.3-1.19 20-1.08 6.7,.11 13.3,1.12 20,1.74 6.7,.62 13.3,1.62 20,1.99 6.7,.37 13.3,.37 20,.21 6.7-.16 13.3-.83 20-1.17 6.7-.34 13.3-.2 20-.87 6.7-.67 13.3-2.2 20-3.13 6.7-.93 13.3-1.62 20-2.46 6.7-.85 13.3-1.8 20-2.63 6.7-.82 13.3-1.41 20-2.32 6.7-.91 13.3-2.34 20-3.14 6.7-.8 13.3-1.39 20-1.64 6.7-.25 13.3-.05 20,.17 6.7,.22 13.3,.88 20,1.14 6.7,.26 13.3,.21 20,.43 6.7,.22 13.3,.68 20,.88 6.7,.2 13.3,.62 20,.32 6.7-.3 13.3-1.77 20-2.13 6.7-.37 13.3-.35 20-.07 6.7,.28 13.3,1.12 20,1.74 6.7,.62 13.3,1.72 20,1.99 6.7,.26 13.3-.38 20-.41 6.7-.03 13.3,.39 20,.22 6.7-.17 13.3-.95 20-1.23 6.7-.28 13.3-.31 20-.47 6.7-.15 13.3-.39 20-.44 6.7-.05 13.3,.15 20,.17 6.7,.02 13.3,.09 20-.06 6.7-.14 13.3-1.05 20-.79 6.7,.25 13.3,1.44 20,2.31 6.7,.86 13.3,2.03 20,2.88 6.7,.85 13.3,1.92 20,2.23 6.7,.31 13.3-.47 20-.37 6.7,.1 13.3,1.08 20,.99 6.7-.08 13.3-1.04 20-1.5 6.7-.46 13.3-1.07 20-1.24 6.7-.17 13.3,.04 20,.24 6.7,.2 13.3,.68 20,.95 6.7,.27 13.3,.54 20,.66 6.7,.12 13.3-.22 20,.06 6.7,.28 13.3,1.12 20,1.64 6.7,.52 13.3,.82 20,1.47 6.7,.64 13.3,1.73 20,2.39 6.7,.66 13.3,.98 20,1.57 6.7,.59 13.3,1.82 20,1.98 6.7,.16 13.3-.75 20-1.01 6.7-.25 13.3-.77 20-.52 6.7,.25 13.3,1.29 20,2.02 6.7,.72 13.3,1.9 20,2.33 6.7,.43 13.3,.24 20,.24 6.7,0 13.3-.1 20-.27 6.7-.16 13.3-.24 20-.71 6.7-.47 13.3-1.5 20-2.14 6.7-.63 13.3-1.03 20-1.65 6.7-.62 13.3-1.41 20-2.09 6.7-.68 13.3-1.12 20-1.96 6.7-.85 13.3-2.42 20-3.11 6.7-.69 13.3-.9 20-1.03 6.7-.13 13.3,.06 20,.23 6.7,.17 13.3,.84 20,.8 6.7-.04 13.3-.86 20-1.03 6.7-.18 13.3,.19 20-.03 6.7-.22 13.3-.62 20-1.3 6.7-.68 13.3-2.26 20-2.77 6.7-.51 13.3-.45 20-.31 6.7,.14 13.3,.74 20,1.15 6.7,.41 13.3,1.23 20,1.31 6.7,.08 13.3-.72 20-.84 6.7-.12 13.3,.31 20,.1 6.7-.2 13.3-1.1 20-1.33 6.7-.23 13.3,.06 20-.02 6.7-.08 13.3-.47 20-.48 6.7-.01 16.7,.34 20,.41V180H-40Z"/>
+</pattern>
+<pattern id="ocean-line-tile" patternUnits="userSpaceOnUse" width="2400" height="180">
+<path class="ocean-glints" d="M71.1,44.38 80.8,44.3 90.4,45.02 100,46.29 109.6,47.42M77.1,49.76 83.9,50.01 90.8,50.61 97.7,51.51 104.6,52.41M399,54.31 403.6,54.42 408.2,54.36 412.8,54.1 417.4,53.77M415.5,59.71 421.6,59.35 427.8,59.28 433.9,59.47 440,59.9M752.7,50.29 760.9,49.3 769.2,48.21 777.4,47.63 785.6,47.39M774.2,54.72 777.3,54.56 780.3,54.44 783.4,54.36 786.4,54.31M773.5,59.18 776.2,59.02 778.9,58.9 781.6,58.81 784.3,58.75M1021.2,58.78 1029.5,59.5 1037.8,60.42 1046.1,61.13 1054.4,61.16M1046.7,65.29 1054.3,65.3 1061.8,64.86 1069.4,64.17 1076.9,63.81M1281.5,43.45 1285.7,43.44 1289.9,43.52 1294.1,43.77 1298.3,44.17M1279.8,50.12 1284.1,50.09 1288.3,50.12 1292.6,50.31 1296.8,50.67M1544.7,43.66 1551.8,43.19 1558.8,43.06 1565.9,43.51 1572.9,44.32M1552.4,48.68 1558.3,48.58 1564.1,48.88 1569.9,49.47 1575.7,50.26M1807.3,52.39 1816.2,52.99 1825.1,54.26 1834.1,55.37 1843,56.09M1831.4,61.51 1834.5,61.83 1837.7,62.1 1840.8,62.34 1844,62.58M2124.3,50.56 2134.7,50.08 2145.1,50.16 2155.5,50.32 2165.9,50.41M2136.7,56.53 2141.4,56.55 2146.2,56.65 2150.9,56.75 2155.6,56.78"/>
+<use href="#ocean-surface" class="ocean-glow" filter="url(#ocean-blur)"/>
+<use href="#ocean-surface" class="ocean-line"/>
+</pattern>
+</defs>
+<rect width="100%" height="180" fill="url(#ocean-water-tile)"/>
+</svg>
+<svg class="ocean-svg ocean-line-layer" width="100%" height="180" focusable="false">
+<rect width="100%" height="180" fill="url(#ocean-line-tile)"/>
+</svg>
+                    </div>
                     <div class="timeline-content">
                       <h4 class="job-title" data-i18n="about.job2.title">ConocoPhillips</h4>
                       <p data-i18n-html="about.job2.text">Som en del av Well Delivery-teamet arbeidet jeg med å utvikle et omfattende bibliotek av re-styrte brønner på Ekofiskfeltet. Arbeidet ble utført i programvaren <a href="https://www.rogii.com/products/starsteer" target="_blank" rel="noopener noreferrer">StarSteer</a> ved å integrere biostratigrafi, bildeloggtolkninger og geofysiske logger (CPI). Formålet var å forbedre treffsikkerheten for fremtidige brønner og støtte implementeringen av sanntidsoperasjoner i 2025. Prosjektet innebar avansert korrelasjon og analyse av tetthet og resistivitetslogger, samt bruk av utdata til å identifisere avvik i strukturelle geomodeller (Petrel) for målrettet modellforbedring på Ekofisk og Eldfisk-feltene.</p>

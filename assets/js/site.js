@@ -680,8 +680,11 @@
 
   /* ── "Om meg" lands with the picture's bottom edge at the window's
      bottom, so the whole Dolomites picture and its caption are in view.
-     On a window taller than the section the section's top goes to the
-     window's top instead (the picture is then fully in view anyway). ── */
+     Only on a window taller than the section and the menu bar together
+     does the section's top go to the window's top instead (the picture is
+     then fully in view anyway); a little taller than that, the top of the
+     section simply slides under the menu bar, so no strip of Bakgrunn
+     shows under the picture. ── */
   (function () {
     var root = document.documentElement;
     var section = document.getElementById("om-meg");
@@ -699,7 +702,9 @@
     if (!section) return;
     function target() {
       var r = section.getBoundingClientRect();
-      return Math.round(window.scrollY + Math.max(r.top, r.bottom - window.innerHeight));
+      var view = window.innerHeight;
+      var bar = parseFloat(getComputedStyle(root).getPropertyValue("--nav-height")) || 0;
+      return Math.round(window.scrollY + (r.height + bar < view ? r.top : r.bottom - view));
     }
     forEach(document.querySelectorAll('a[href="#om-meg"]'), function (link) {
       link.addEventListener("click", function (e) {
@@ -712,16 +717,59 @@
     });
 
     // Coming from another page to index.html#om-meg lands the same way as
-    // the menu link, straight away (and once more when the page has loaded,
-    // unless the reader has started scrolling by then).
+    // the menu link, straight away. Then, until the page has settled (a few
+    // seconds after it has loaded, or after a page opened in the background
+    // is shown), the picture's bottom edge is kept on the window's bottom
+    // edge if anything still moves it: a late font, a window that changes
+    // height, the browser's own jump to #om-meg. It stops for good as soon
+    // as the reader scrolls, by wheel, touch, keys or the scroll bar.
     if (location.hash === "#om-meg" && root.classList.contains("arriving")) {
-      var moved = false;
-      var stop = function () { moved = true; };
-      ["wheel", "touchstart", "keydown"].forEach(function (t) { window.addEventListener(t, stop, { once: true, passive: true }); });
-      window.scrollTo({ top: target(), behavior: "auto" });
-      window.addEventListener("load", function () {
-        if (!moved) window.scrollTo({ top: target(), behavior: "auto" });
+      var watching = true;
+      var until = Infinity;
+      var last = null;
+      var stop = function () { watching = false; };
+      ["wheel", "touchstart", "keydown", "pointerdown", "mousedown"].forEach(function (t) {
+        window.addEventListener(t, stop, { once: true, passive: true, capture: true });
       });
+      var align = function () {
+        if (!watching) return;
+        if (performance.now() > until) { watching = false; return; }
+        var r = section.getBoundingClientRect();
+        var now = { y: window.scrollY, top: r.top + window.scrollY, h: r.height, view: window.innerHeight };
+        // The page scrolled although the section and the window kept their
+        // place and size, and not to the section's top, where the browser
+        // itself jumps to: that is the reader dragging the scroll bar.
+        if (last && Math.abs(now.y - last.y) >= 1 && Math.abs(now.top - last.top) < 1 &&
+            Math.abs(now.h - last.h) < 1 && now.view === last.view && Math.abs(r.top) >= 1) {
+          watching = false;
+          return;
+        }
+        var t = target();
+        if (Math.abs(t - now.y) >= 1) {
+          var was = root.style.scrollBehavior;
+          root.style.scrollBehavior = "auto";
+          window.scrollTo(0, t);
+          root.style.scrollBehavior = was;
+          now.y = window.scrollY;
+        }
+        last = now;
+      };
+      var loop = function () {
+        align();
+        if (watching) requestAnimationFrame(loop);
+      };
+      var settle = function () {
+        if (document.prerendering) return; // still in the background: wait to be shown
+        until = performance.now() + 3000;
+        align();
+      };
+      align();
+      requestAnimationFrame(loop);
+      window.addEventListener("resize", align);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(align);
+      if (document.readyState === "complete") settle();
+      else window.addEventListener("load", settle);
+      if (document.prerendering) document.addEventListener("prerenderingchange", settle, { once: true });
     }
   })();
 
