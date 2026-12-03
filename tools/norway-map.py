@@ -67,7 +67,10 @@ def main(src):
     land = norway.buffer(CLOSE_KM, join_style="round").buffer(-CLOSE_KM, join_style="round")
     land = MultiPolygon([p for p in polygons(land) if p.area > MIN_ISLAND_KM2]).simplify(SIMPLIFY_KM, preserve_topology=True)
 
-    outline = unary_union([LineString(r.coords) for p in polygons(land) for r in [p.exterior, *p.interiors]])
+    # Outer edges only: closing the fjords seals some of them at the mouth,
+    # and the water left inside (Boknafjorden, Laksefjorden) would be drawn
+    # as a tiny loop next to the coast.
+    outline = unary_union([LineString(p.exterior.coords) for p in polygons(land)])
     near_border = neighbours.buffer(CLOSE_KM + SIMPLIFY_KM + 2.5)
     coast = lines_of(outline.difference(near_border))
     border = lines_of(outline.intersection(near_border))

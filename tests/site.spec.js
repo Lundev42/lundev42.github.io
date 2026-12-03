@@ -2361,6 +2361,14 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
     }
   });
 
+  test("the coast is drawn without stray loops (fjords sealed off by the smoothing)", async ({ page }) => {
+    // Closing the fjords had left the inner Boknafjord and Laksefjord as two
+    // tiny diamonds beside the coast; only the coast itself is drawn now.
+    await page.goto(PAGE_URL);
+    const d = await page.locator(".norway-map .map-coast").getAttribute("d");
+    expect(d.split("M").filter(Boolean).filter((part) => part.trim().endsWith("Z"))).toEqual([]);
+  });
+
   test("Sogndal and Trondheim each have a dot and a label, in both languages", async ({ page }) => {
     await page.goto(PAGE_URL);
     await expect(page.locator(".norway-map .map-place")).toHaveCount(2);
