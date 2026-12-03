@@ -2676,10 +2676,11 @@ test.describe("Sea surface across Jobberfaring", () => {
       }, [withSea, without]);
       const band = (x0, x1) => Math.max(...diff.slice(Math.max(0, Math.round(x0)), Math.round(x1)));
       // the line is drawn left of the timeline and right of the text ...
-      expect(band(0, geo.left - 60)).toBeGreaterThan(90);
+      expect(band(0, geo.left - 80)).toBeGreaterThan(90);
       expect(band(geo.right + 60, 1440)).toBeGreaterThan(90);
-      // ... and has faded out completely where the text is
-      expect(band(geo.left, geo.right)).toBeLessThanOrEqual(3);
+      // ... and has faded out completely where the text is, and on the left
+      // already before the timeline's gold line (38 px left of the text)
+      expect(band(geo.left - 46, geo.right)).toBeLessThanOrEqual(3);
     });
   }
 
@@ -2761,31 +2762,53 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
-  test("the layers reach down to Get in touch, where the granite basement begins", async ({ page }) => {
-    for (const width of [1024, 1440]) {
+  test("the layers reach down to Get in touch, where the bumpy granite basement begins and runs on behind it", async ({ page }) => {
+    for (const width of [1024, 1440, 1920]) {
       await openScene(page, { width });
       const r = await page.evaluate(() => {
         const k = document.getElementById("kontakt");
-        const kTop = k.getBoundingClientRect().top;
-        const base = document.querySelector(".geo-rock .geo-line.is-base").getBoundingClientRect();
-        const label = document.querySelector(".geo-basement-label");
+        const kb = k.getBoundingClientRect();
+        // the basement's top, sampled across the page
+        const line = document.querySelector(".geo-rock .geo-line.is-base");
+        const svg = document.querySelector(".geo-rock").getBoundingClientRect();
+        const ys = [];
+        for (let l = 0, n = line.getTotalLength(); l <= n; l += 4) ys.push(line.getPointAtLength(l).y + svg.top);
+        const g = document.querySelector("#kontakt .geo-basement");
+        const gb = g.getBoundingClientRect();
+        const label = g.querySelector("text.geo-label");
         const lb = label.getBoundingClientRect();
         return {
-          kTop, base: (base.top + base.bottom) / 2, sceneBottom: document.querySelector(".geo-scene").getBoundingClientRect().bottom,
-          granite: getComputedStyle(k, "::before").backgroundImage, labelTop: lb.top, labelHeight: lb.height,
+          kTop: kb.top, kHeight: kb.height, lowest: Math.max(...ys), highest: Math.min(...ys),
+          sceneBottom: document.querySelector(".geo-scene").getBoundingClientRect().bottom,
+          granite: { shown: getComputedStyle(g).display, top: gb.top, left: gb.left, width: gb.width, height: gb.height, z: getComputedStyle(g).zIndex,
+            grains: g.querySelectorAll('[class^="geo-bsm-"], [class^="geo-xl-"]').length },
+          page: document.documentElement.clientWidth, labelTop: lb.top, labelRight: lb.right, labelHeight: lb.height,
         };
       });
-      expect(Math.abs(r.base - r.kTop), `${width}px: ${JSON.stringify(r)}`).toBeLessThanOrEqual(2);
+      const where = `${width}px: ${JSON.stringify(r)}`;
+      // the basement's top is uneven, but never lower than Ta kontakt's edge
+      expect(Math.abs(r.lowest - r.kTop), where).toBeLessThanOrEqual(2);
+      expect(r.lowest - r.highest, where).toBeGreaterThan(12);
+      expect(r.lowest - r.highest, where).toBeLessThan(0.03 * width + 4);
       expect(r.sceneBottom).toBeLessThanOrEqual(r.kTop + 4);
-      expect(r.granite).toContain("data:image/svg+xml");
+      // behind Ta kontakt the granite goes on in its own drawing, behind the words
+      expect(r.granite.shown, where).toBe("block");
+      expect(r.granite.z).toBe("-1");
+      expect(Math.abs(r.granite.top - r.kTop), where).toBeLessThanOrEqual(1);
+      expect(r.granite.left).toBe(0);
+      expect(Math.abs(r.granite.width - r.page), where).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.granite.height - r.kHeight), where).toBeLessThanOrEqual(1);
+      expect(r.granite.grains, where).toBeGreaterThanOrEqual(6);
+      // its name stands at the top right of Ta kontakt
       expect(r.labelHeight).toBeGreaterThan(0);
       expect(r.labelTop).toBeGreaterThan(r.kTop);
       expect(r.labelTop).toBeLessThan(r.kTop + 40);
+      expect(r.labelRight).toBeGreaterThan(r.page - 40);
     }
   });
 
-  test("every layer is named from top to bottom, and no name touches the text", async ({ page }) => {
-    const order = ["NORDLAND GP", "HORDALAND GP", "Balder Fm", "Sele Fm", "Lista Fm", "Våle Fm", "Ekofisk Fm", "Tor Fm", "Hod Fm",
+  test("every layer is named from top to bottom, on the right-hand side, and no name touches the text", async ({ page }) => {
+    const order = ["NORDLAND GP", "HORDALAND GP", "Balder Fm", "Sele Fm", "Lista Fm", "Våle Fm", "Ekofisk Fm", "Tight zone", "Tor Fm", "Hod Fm",
       "CROMER KNOLL GP", "TYNE GP", "Smith Bank Fm", "Salt", "Limestone", "ROTLIEGEND GP"];
     for (const width of [1920, 1440, 1024, 820]) {
       await openScene(page, { width, lang: "en" });
@@ -2800,9 +2823,12 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         labels.forEach((L) => text.forEach((T) => {
           if (L.l < T.right + 4 && L.r > T.left - 4 && L.t < T.bottom + 2 && L.b > T.top - 2) hits.push(L.text);
         }));
-        return { labels, hits, page: document.documentElement.clientWidth };
+        const textRight = Math.max(...text.map((T) => T.right));
+        return { labels, hits, textRight, page: document.documentElement.clientWidth };
       });
       expect(r.hits, `${width}px`).toEqual([]);
+      // the legend is always right of the text
+      for (const L of r.labels) expect(L.l, `${L.text} at ${width}px`).toBeGreaterThan(r.textRight + 8);
       const ys = order.map((name) => (r.labels.find((L) => L.text === name) || {}).y);
       expect(ys.every((y) => y !== undefined), `${width}px: ${r.labels.map((L) => L.text).join(", ")}`).toBe(true);
       for (let i = 1; i < ys.length; i++) expect(ys[i], `${order[i]} under ${order[i - 1]} at ${width}px`).toBeGreaterThan(ys[i - 1]);
@@ -2825,9 +2851,16 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await openScene(page, { width: 1440 });
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect(page.locator(".geo-scene")).toHaveClass(/is-done/);
-    const offsets = await page.evaluate(() => Array.from(document.querySelectorAll(".geo-casing")).map((c) => parseFloat(c.style.strokeDashoffset)));
-    expect(offsets).toHaveLength(4);
-    for (const o of offsets) expect(o).toBeLessThanOrEqual(2.1);
+    const w = await page.evaluate(() => ({
+      holes: Array.from(document.querySelectorAll(".geo-hole")).map((h) => parseFloat(h.style.strokeDashoffset)),
+      pipes: Array.from(document.querySelectorAll(".geo-pipe")).map((p) => p.classList.contains("is-set") && parseFloat(getComputedStyle(p.querySelector(".geo-pipe-wall")).strokeDashoffset) === 0),
+      bit: getComputedStyle(document.querySelector(".geo-bit")).opacity,
+    }));
+    expect(w.holes).toHaveLength(3);
+    for (const o of w.holes) expect(o).toBeLessThanOrEqual(2.1);
+    // the casing strings and the liner are all in
+    expect(w.pipes).toEqual([true, true, true, true]);
+    expect(w.bit).toBe("1");
     const snap = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-fish, .geo-fish-turn, .geo-crab, .geo-bit")).map((e) => e.getAttribute("transform")).join("|"));
     const before = await snap();
     await page.waitForTimeout(800);
@@ -2839,16 +2872,94 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.goto(PAGE_URL);
     await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     const scene = page.locator(".geo-scene");
-    await page.waitForFunction(() => document.querySelectorAll(".geo-casing").length === 4);
+    await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     await page.waitForTimeout(600);
-    // at the top of the page nothing has been drilled yet
+    const state = () => page.evaluate(() => ({
+      set: Array.from(document.querySelectorAll(".geo-pipe")).map((p) => p.classList.contains("is-set")),
+      hole: parseFloat(document.querySelector(".geo-hole.h3").style.strokeDashoffset),
+      teeth: document.querySelector(".geo-bit-teeth").getAttribute("d"),
+    }));
+    // at the top of the page nothing has been drilled yet: only the conductor is in
     await expect(scene).not.toHaveClass(/is-drilling|is-done/);
-    expect(await page.evaluate(() => parseFloat(document.querySelector(".geo-casing.c3").style.strokeDashoffset))).toBeGreaterThan(10);
+    const before = await state();
+    expect(before.set).toEqual([true, false, false, false]);
+    expect(before.hole).toBeGreaterThan(10);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect(scene).toHaveClass(/is-drilling/, { timeout: 3000 });
+    await expect(page.locator(".geo-bit")).toHaveCSS("opacity", "1", { timeout: 2000 });
+    // the bit's cones turn as it cuts
+    await expect.poll(async () => (await state()).teeth !== before.teeth, { timeout: 3000 }).toBe(true);
+    // the surface casing goes in on the way down
+    await expect.poll(async () => (await state()).set[1], { timeout: 8000 }).toBe(true);
     await expect(scene).toHaveClass(/is-oil/, { timeout: 15000 });
-    await expect(scene).toHaveClass(/is-done/, { timeout: 5000 });
+    await expect(scene).toHaveClass(/is-done/, { timeout: 8000 });
+    const after = await state();
+    expect(after.set).toEqual([true, true, true, true]);
+    expect(after.hole).toBeLessThanOrEqual(2.1);
     await expect(page.locator(".geo-scene .geo-oil-labels")).toHaveCSS("opacity", "1", { timeout: 3000 });
+  });
+
+  test("the oil is brown, under a small cap of gas, thins out towards the tight zone and is richest in the Tor Fm", async ({ page }) => {
+    await openScene(page, { width: 1440 });
+    const r = await page.evaluate(() => {
+      const get = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { op: parseFloat(getComputedStyle(el).fillOpacity), fill: getComputedStyle(el).fill, top: b.top, bottom: b.bottom }; };
+      return { gas: get(".geo-gas"), e1: get(".geo-oil-fill.is-1"), e2: get(".geo-oil-fill.is-2"), e3: get(".geo-oil-fill.is-3"), tz: get(".geo-oil-fill.is-tz"), tor: get(".geo-oil-fill.is-tor") };
+    });
+    for (const k of Object.keys(r)) expect(r[k], k).not.toBeNull();
+    // brown: red over green over blue, and not grey
+    const [cr, cg, cb] = r.e1.fill.match(/\d+/g).map(Number);
+    expect(cr).toBeGreaterThan(cg);
+    expect(cg).toBeGreaterThan(cb);
+    expect(cr - cb).toBeGreaterThan(50);
+    // the gas sits on top, and only a little of it
+    expect(r.gas.top).toBeLessThan(r.e1.top + 1);
+    expect(r.gas.bottom - r.gas.top).toBeLessThan(14);
+    // less oil down through the Ekofisk Fm, little in the tight zone, most in the Tor Fm
+    expect(r.e1.op).toBeGreaterThan(r.e2.op);
+    expect(r.e2.op).toBeGreaterThan(r.e3.op);
+    expect(r.e3.op).toBeGreaterThan(r.tz.op);
+    expect(r.tor.op).toBeGreaterThan(r.e1.op);
+    expect(r.tz.top).toBeGreaterThan(r.e1.top);
+    expect(r.tor.top).toBeGreaterThan(r.tz.top);
+  });
+
+  test("the faults only offset the layers: no arrows or other marks of how they moved", async ({ page }) => {
+    await openScene(page, { width: 1440 });
+    const r = await page.evaluate(() => ({
+      faults: (document.querySelector(".geo-front .geo-fault").getAttribute("d").match(/M/g) || []).length,
+      fractures: (document.querySelector(".geo-front .geo-frac").getAttribute("d").match(/M/g) || []).length,
+      markers: document.querySelectorAll(".geo-scene marker, .geo-scene [marker-start], .geo-scene [marker-mid], .geo-scene [marker-end]").length,
+      breakParts: Array.from(document.querySelectorAll(".geo-breaks *")).map((e) => e.getAttribute("class")),
+    }));
+    expect(r.faults).toBeGreaterThanOrEqual(2);
+    expect(r.faults).toBeLessThanOrEqual(4);
+    expect(r.fractures).toBeGreaterThan(10);
+    expect(r.markers).toBe(0);
+    expect(r.breakParts).toEqual(["geo-fault", "geo-frac"]);
+  });
+
+  test("the drawing holds still when the page is zoomed: across the page it is a share of its width", async ({ page }) => {
+    // 1834 px is a laptop's window at 100 %, 1667 px the same window at 110 %
+    const read = async (width) => {
+      await openScene(page, { width });
+      return page.evaluate(() => {
+        const W = document.documentElement.clientWidth;
+        const svg = document.querySelector(".geo-rock").getBoundingClientRect();
+        const line = document.querySelector(".geo-rock .geo-line.is-ekofisk");
+        let crest = null;
+        const pts = [];
+        for (let l = 0, n = line.getTotalLength(); l <= n; l += 2) { const p = line.getPointAtLength(l); pts.push(p); if (!crest || p.y < crest.y) crest = p; }
+        const yAt = (x) => pts.reduce((a, p) => (Math.abs(p.x - x) < Math.abs(a.x - x) ? p : a)).y;
+        const rig = document.querySelector(".geo-front .geo-rig").getBoundingClientRect();
+        return { W, crest: (crest.x + svg.left) / W, lift: (yAt(0.5 * W) - crest.y) / W, rig: ((rig.left + rig.right) / 2) / W, rigW: rig.width / W };
+      });
+    };
+    const a = await read(1834);
+    const b = await read(1667);
+    expect(Math.abs(a.crest - b.crest), JSON.stringify([a, b])).toBeLessThan(0.006);
+    expect(Math.abs(a.rig - b.rig), JSON.stringify([a, b])).toBeLessThan(0.004);
+    expect(Math.abs(a.rigW - b.rigW) / a.rigW, JSON.stringify([a, b])).toBeLessThan(0.04);
+    expect(Math.abs(a.lift - b.lift) / a.lift, JSON.stringify([a, b])).toBeLessThan(0.06);
   });
 
   test("fish swim in the water and crabs walk on the seabed", async ({ page }) => {
@@ -2891,14 +3002,13 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
 
   test("the names follow the language", async ({ page }) => {
     await openScene(page, { width: 1440, lang: "nb" });
-    const names = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene text.geo-label")).map((t) => t.textContent)
-      .concat(document.querySelector(".geo-basement-label").textContent.trim()));
+    const names = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene text.geo-label, #kontakt .geo-basement text")).map((t) => t.textContent));
     const nb = await names();
-    for (const n of ["Havbunn", "Kalkstein", "Olje", "Olje–vann-kontakt", "Grunnfjell: granitt", "ROGALAND GP"]) expect(nb).toContain(n);
+    for (const n of ["Havbunn", "Kalkstein", "Tett sone", "Gass", "Olje", "Olje–vann-kontakt", "GRUNNFJELL: GRANITT", "ROGALAND GP"]) expect(nb).toContain(n);
     await page.click(".lang-toggle");
     await expect.poll(names).toContain("Seabed");
     const en = await names();
-    for (const n of ["Limestone", "Oil", "Oil–water contact", "Basement: granite"]) expect(en).toContain(n);
+    for (const n of ["Limestone", "Tight zone", "Gas", "Oil", "Oil–water contact", "BASEMENT: GRANITE"]) expect(en).toContain(n);
     await expect(page.locator(".geo-scene")).toHaveAttribute("aria-label", /North Sea/);
   });
 
@@ -2914,14 +3024,12 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PAGE_URL);
     await expect(page.locator(".geo-scene")).toBeHidden();
-    await expect(page.locator(".geo-basement-label")).toBeHidden();
+    await expect(page.locator("#kontakt .geo-basement")).toBeHidden();
     const r = await page.evaluate(() => ({
       pad: getComputedStyle(document.getElementById("bakgrunn")).paddingBottom,
-      granite: getComputedStyle(document.getElementById("kontakt"), "::before").backgroundImage,
       wide: document.documentElement.scrollWidth,
     }));
     expect(r.pad).not.toBe("420px");
-    expect(r.granite).not.toContain("data:");
     expect(r.wide).toBe(390);
   });
 });

@@ -2019,10 +2019,15 @@
     .ocean {
       --ocean: #4cc3ee;
       --ocean-gap: 14px;   /* clear space between the text and the line */
+      /* on the left the line stops 14 px short of the timeline's line, which
+         runs 38 px left of the text */
+      --ocean-gap-l: 52px;
       --ocean-fade: 20px;  /* the short fade where the line meets that space */
       position: absolute;
       z-index: -1;
-      top: calc(50% - 44px);
+      /* a little over halfway down the first job, so the water above the
+         seabed (at its Les mer) is not too deep */
+      top: calc(56% - 44px);
       left: -100vw;
       right: -100vw;
       height: 180px;
@@ -2042,13 +2047,13 @@
     /* the text column runs from 100vw to 100% - 100vw in this box */
     .ocean-line-layer {
       -webkit-mask-image: linear-gradient(90deg,
-        #000 calc(100vw - var(--ocean-gap) - var(--ocean-fade)),
-        transparent calc(100vw - var(--ocean-gap)),
+        #000 calc(100vw - var(--ocean-gap-l) - var(--ocean-fade)),
+        transparent calc(100vw - var(--ocean-gap-l)),
         transparent calc(100% - 100vw + var(--ocean-gap)),
         #000 calc(100% - 100vw + var(--ocean-gap) + var(--ocean-fade)));
       mask-image: linear-gradient(90deg,
-        #000 calc(100vw - var(--ocean-gap) - var(--ocean-fade)),
-        transparent calc(100vw - var(--ocean-gap)),
+        #000 calc(100vw - var(--ocean-gap-l) - var(--ocean-fade)),
+        transparent calc(100vw - var(--ocean-gap-l)),
         transparent calc(100% - 100vw + var(--ocean-gap)),
         #000 calc(100% - 100vw + var(--ocean-gap) + var(--ocean-fade)));
     }
@@ -2057,13 +2062,13 @@
        softly than the line */
     .ocean-water-layer {
       -webkit-mask-image: linear-gradient(90deg,
-        #000 calc(100vw - var(--ocean-gap) - 60px),
-        transparent 100vw,
+        #000 calc(100vw - var(--ocean-gap-l) - 60px),
+        transparent calc(100vw - var(--ocean-gap-l)),
         transparent calc(100% - 100vw),
         #000 calc(100% - 100vw + var(--ocean-gap) + 60px));
       mask-image: linear-gradient(90deg,
-        #000 calc(100vw - var(--ocean-gap) - 60px),
-        transparent 100vw,
+        #000 calc(100vw - var(--ocean-gap-l) - 60px),
+        transparent calc(100vw - var(--ocean-gap-l)),
         transparent calc(100% - 100vw),
         #000 calc(100% - 100vw + var(--ocean-gap) + 60px));
     }
@@ -2097,10 +2102,12 @@
     /* ── Jobberfaring: the rocks under the sea, a drawn cross-section of the
        North Sea (assets/js/subsurface.js draws it and places it from the
        page's layout). The seabed runs through the first "Les mer", the
-       layers go down to the granite basement, which begins where Ta kontakt
-       begins, and a platform right of the text drills into a dome of chalk
-       over a pillow of salt. Rock colours are muted behind the text and the
-       lines stop short of it, like the sea surface. ── */
+       layers go down to a bumpy granite basement that runs on down behind
+       Ta kontakt, and a platform right of the text drills into a dome of
+       chalk over a low pillow of salt. Across the page everything is placed
+       as a share of the page's width, so the drawing holds still when the
+       page is zoomed. Rock colours are muted behind the text and the lines
+       stop short of it, like the sea surface. ── */
     .background-subsection.work-experience {
       position: relative;
     }
@@ -2111,18 +2118,32 @@
       --geo-a: 0.15;
       --geo-a-res: 0.3;
       --geo-a-salt: 0.4;
+      --geo-a-tight: 0.42;
       --geo-hi: rgba(255, 255, 255, 0.045);
       --geo-lo: rgba(0, 0, 0, 0.12);
+      --geo-tone-l: rgba(255, 255, 255, 0.05);
+      --geo-tone-d: rgba(0, 0, 0, 0.13);
       --geo-line: rgba(232, 224, 210, 0.36);
       --geo-line-strong: rgba(232, 224, 210, 0.54);
+      --geo-bed: rgba(232, 224, 210, 0.2);
+      --geo-fault: rgba(238, 232, 222, 0.55);
       --geo-pat-a: 0.3;
       --geo-label: rgba(238, 232, 222, 0.82);
-      --geo-fossil: rgba(240, 230, 210, 0.42);
-      --geo-bone: rgba(245, 236, 214, 0.68);
+      --geo-fossil: rgba(240, 230, 210, 0.5);
+      --geo-slab: rgba(240, 230, 210, 0.06);
+      --geo-bone: rgba(240, 228, 200, 0.62);
       --geo-sand: #d9be7c;
+      --geo-carb: #c9d6ea;
+      --geo-flint: rgba(10, 12, 18, 0.5);
       --geo-water: #4cc3ee;
       --geo-steel: #c3cad4;
       --geo-steel-wet: #7fb6d3;
+      --geo-bore: #12161d;
+      --geo-hole: rgba(150, 120, 86, 0.55);
+      --geo-cone: #6a88aa;
+      --geo-cone-front: #86a2c0;
+      --geo-teeth: #eef2f6;
+      --geo-bit-edge: rgba(8, 10, 16, 0.6);
       --geo-module: rgba(195, 202, 212, 0.16);
       --geo-lq: rgba(230, 236, 242, 0.26);
       --geo-crane: #f0c24b;
@@ -2130,9 +2151,21 @@
       --geo-fish: #b9d2e4;
       --geo-cod: #b9ad84;
       --geo-crab: #f0784a;
-      --geo-oil: #ffc766;
+      --geo-oil: #a0703f;
+      --geo-oil-dot: #dba468;
+      --geo-gas: #f6e8cc;
       --geo-ekofisk-ink: #ff8f83;
       --geo-tor-ink: #8db8ff;
+      /* granite: pink feldspar, grey quartz, dark mica, and the + that is
+         the map symbol for granite */
+      --geo-bsm-a: rgba(232, 156, 156, 0.07);
+      --geo-bsm-b: rgba(232, 232, 242, 0.06);
+      --geo-bsm-c: rgba(0, 0, 0, 0.1);
+      --geo-bsm-d: rgba(232, 150, 150, 0.13);
+      --geo-xl-fsp: rgba(240, 172, 172, 0.26);
+      --geo-xl-qtz: rgba(236, 236, 246, 0.18);
+      --geo-xl-mica: rgba(6, 6, 10, 0.6);
+      --geo-xl-plus: rgba(238, 196, 196, 0.3);
       /* the rocks, roughly in the colours of the geological time scale;
          the Ekofisk Fm red, the Tor Fm blue and the salt white */
       --c-nordland: #ffe36e;
@@ -2142,6 +2175,7 @@
       --c-lista: #9fc0a2;
       --c-vale: #d8cdb6;
       --c-ekofisk: #ff4f3f;
+      --c-tight: #b3a585;
       --c-tor: #3f8cff;
       --c-hod: #a6d84a;
       --c-cromer: #78c25a;
@@ -2157,18 +2191,32 @@
       --geo-a: 0.3;
       --geo-a-res: 0.4;
       --geo-a-salt: 0.88;
+      --geo-a-tight: 0.5;
       --geo-hi: rgba(255, 255, 255, 0.18);
       --geo-lo: rgba(20, 30, 50, 0.06);
+      --geo-tone-l: rgba(255, 255, 255, 0.24);
+      --geo-tone-d: rgba(20, 30, 50, 0.07);
       --geo-line: rgba(30, 36, 48, 0.34);
       --geo-line-strong: rgba(30, 36, 48, 0.52);
+      --geo-bed: rgba(30, 36, 48, 0.2);
+      --geo-fault: rgba(30, 36, 48, 0.55);
       --geo-pat-a: 0.42;
       --geo-label: rgba(22, 28, 40, 0.86);
-      --geo-fossil: rgba(60, 48, 30, 0.48);
-      --geo-bone: rgba(70, 56, 34, 0.74);
+      --geo-fossil: rgba(60, 48, 30, 0.56);
+      --geo-slab: rgba(255, 252, 240, 0.4);
+      --geo-bone: rgba(92, 72, 44, 0.66);
       --geo-sand: #9c7a3c;
+      --geo-carb: #7f95b5;
+      --geo-flint: rgba(30, 34, 44, 0.42);
       --geo-water: #1f6fb8;
       --geo-steel: #4e5869;
       --geo-steel-wet: #3d6f93;
+      --geo-bore: #eceff3;
+      --geo-hole: rgba(110, 82, 50, 0.45);
+      --geo-cone: #3d5d84;
+      --geo-cone-front: #55759b;
+      --geo-teeth: #e8edf3;
+      --geo-bit-edge: rgba(16, 20, 28, 0.55);
       --geo-module: rgba(78, 88, 105, 0.14);
       --geo-lq: rgba(255, 255, 255, 0.78);
       --geo-crane: #d19a00;
@@ -2176,9 +2224,20 @@
       --geo-fish: #4d6f8a;
       --geo-cod: #7a6d45;
       --geo-crab: #c4532a;
-      --geo-oil: #3a2a10;
+      --geo-oil: #7a4c1e;
+      --geo-oil-dot: #4e2f10;
+      --geo-gas: #fffaf0;
       --geo-ekofisk-ink: #b3261e;
       --geo-tor-ink: #1f4fa8;
+      --geo-bsm-a: rgba(214, 128, 140, 0.13);
+      --geo-bsm-b: rgba(255, 255, 255, 0.36);
+      --geo-bsm-c: rgba(40, 30, 40, 0.05);
+      --geo-bsm-d: rgba(214, 128, 140, 0.22);
+      --geo-xl-fsp: rgba(200, 110, 124, 0.3);
+      --geo-xl-qtz: rgba(255, 255, 255, 0.6);
+      --geo-xl-mica: rgba(36, 36, 46, 0.42);
+      --geo-xl-plus: rgba(146, 74, 84, 0.32);
+      --c-tight: #6e6555;
     }
 
     .geo-scene {
@@ -2198,7 +2257,8 @@
       overflow: hidden;
     }
 
-    .geo-scene text { font-family: inherit; }
+    .geo-scene text,
+    .geo-basement text { font-family: inherit; }
 
     .geo-probe {
       position: absolute;
@@ -2213,6 +2273,7 @@
     .geo-u-lista, .geo-p-lista { --pc: var(--c-lista); }
     .geo-u-vale, .geo-p-vale { --pc: var(--c-vale); }
     .geo-u-ekofisk, .geo-p-ekofisk { --pc: var(--c-ekofisk); }
+    .geo-u-tight, .geo-p-tight { --pc: var(--c-tight); }
     .geo-u-tor, .geo-p-tor { --pc: var(--c-tor); }
     .geo-u-hod, .geo-p-hod { --pc: var(--c-hod); }
     .geo-u-cromer, .geo-p-cromer { --pc: var(--c-cromer); }
@@ -2222,16 +2283,26 @@
     .geo-u-zkalk, .geo-p-zkalk { --pc: var(--c-zkalk); }
     .geo-u-rotliegend, .geo-p-rotliegend { --pc: var(--c-rotliegend); }
 
+    /* fills: each unit, a lighter top and darker foot, paler and darker
+       beds, sand lenses and limestone lenses */
     .geo-u { fill: var(--pc); fill-opacity: var(--geo-a); }
     .geo-u-ekofisk, .geo-u-tor { fill-opacity: var(--geo-a-res); }
     .geo-u-salt { fill-opacity: var(--geo-a-salt); }
+    .geo-u-tight { fill-opacity: var(--geo-a-tight); }
     .geo-hi { fill: var(--geo-hi); }
     .geo-lo { fill: var(--geo-lo); }
+    .geo-tone.is-light { fill: var(--geo-tone-l); }
+    .geo-tone.is-dark { fill: var(--geo-tone-d); }
     .geo-soft { fill: url(#geo-soft); }
     .geo-soft-0 { stop-color: var(--geo-sand); stop-opacity: 0.34; }
     .geo-soft-1 { stop-color: var(--geo-sand); stop-opacity: 0; }
-    .geo-lens { fill: var(--c-nordland); fill-opacity: var(--geo-a); }
-    .geo-stringer { fill: var(--c-zkalk); fill-opacity: 0.22; stroke: var(--geo-line); stroke-opacity: 0.6; stroke-width: 0.5; }
+    .geo-lens { fill: var(--geo-sand); fill-opacity: 0.2; stroke: var(--geo-sand); stroke-opacity: 0.3; stroke-width: 0.7; }
+    .geo-carb { fill: var(--geo-carb); fill-opacity: 0.2; stroke: var(--geo-carb); stroke-opacity: 0.34; stroke-width: 0.7; }
+
+    /* marks: beds, sparse patterns, flint, fossils */
+    .geo-bed { fill: none; stroke: var(--geo-bed); stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-carb-line { fill: none; stroke: var(--geo-carb); stroke-opacity: 0.45; stroke-width: 0.8; stroke-linecap: round; }
+    .geo-flint ellipse { fill: var(--geo-flint); }
 
     .geo-p {
       fill: none;
@@ -2242,9 +2313,7 @@
     }
     [data-mode="light"] .geo-p { stroke: color-mix(in srgb, var(--pc) 45%, #26303d); }
     .geo-p.is-dot { stroke-width: 1.5; }
-    .geo-p.is-soft { stroke-opacity: calc(var(--geo-pat-a) * 0.6); }
-    .geo-p-salt { stroke-opacity: 0.28; }
-    [data-mode="light"] .geo-p-salt { stroke: #8f9cae; stroke-opacity: 0.5; }
+    .geo-p-tight { stroke-opacity: 0.5; }
 
     .geo-line {
       fill: none;
@@ -2254,6 +2323,7 @@
     }
     .geo-line.is-group { stroke: var(--geo-line-strong); stroke-width: 1.25; }
     .geo-line.is-ekofisk { stroke: var(--c-ekofisk); stroke-opacity: 0.85; stroke-width: 1.6; }
+    .geo-line.is-tight { stroke: var(--c-tight); stroke-opacity: 0.8; stroke-width: 1; }
     .geo-line.is-tor { stroke: var(--c-tor); stroke-opacity: 0.85; stroke-width: 1.4; }
     .geo-line.is-salt { stroke: var(--c-salt); stroke-opacity: 0.7; stroke-width: 1.4; }
     [data-mode="light"] .geo-line.is-salt { stroke: #8392a6; }
@@ -2267,23 +2337,53 @@
       stroke-linejoin: round;
     }
 
+    /* fossils, drawn like the icons in a fossil guide: a line drawing on a
+       small piece of its rock */
+    .geo-slabs path { fill: var(--geo-slab); }
+    .geo-slabs .is-slab { fill-opacity: 0.7; }
     .geo-fossils path,
     .geo-strom path {
       fill: none;
       stroke: var(--geo-fossil);
-      stroke-width: 0.8;
+      stroke-width: 0.85;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-
-    .geo-bones path {
+    .geo-fin path {
+      fill: var(--geo-bone);
+      fill-opacity: 0.08;
+      stroke: var(--geo-bone);
+      stroke-opacity: 0.42;
+      stroke-width: 0.7;
+      stroke-dasharray: 1.6 1.8;
+      vector-effect: non-scaling-stroke;
+    }
+    .geo-bones path { fill: var(--geo-bone); }
+    .geo-bone-lines path {
       fill: none;
       stroke: var(--geo-bone);
-      stroke-width: 1;
+      stroke-width: 0.85;
       stroke-linecap: round;
       stroke-linejoin: round;
       vector-effect: non-scaling-stroke;
     }
+
+    /* faults (a fine line tapering out at both ends, no arrows) and the
+       small fractures over the crest */
+    .geo-fault { fill: var(--geo-fault); }
+    .geo-frac { fill: none; stroke: var(--geo-line); stroke-width: 0.65; stroke-linecap: round; }
+
+    /* the granite basement: Ta kontakt's colour under the facets, so it runs
+       on without a seam behind Ta kontakt */
+    .geo-bsm-base { fill: var(--bg-secondary); }
+    .geo-bsm-a { fill: var(--geo-bsm-a); }
+    .geo-bsm-b { fill: var(--geo-bsm-b); }
+    .geo-bsm-c { fill: var(--geo-bsm-c); }
+    .geo-bsm-d { fill: var(--geo-bsm-d); }
+    .geo-xl-fsp { fill: var(--geo-xl-fsp); }
+    .geo-xl-qtz { fill: var(--geo-xl-qtz); }
+    .geo-xl-mica { fill: none; stroke: var(--geo-xl-mica); stroke-width: 1.3; stroke-linecap: round; }
+    .geo-xl-plus { fill: none; stroke: var(--geo-xl-plus); stroke-width: 1.1; stroke-linecap: round; }
 
     .geo-label {
       font-size: 11px;
@@ -2296,8 +2396,18 @@
     .geo-label.is-tor { fill: var(--geo-tor-ink); }
     .geo-label.is-seabed { font-style: italic; fill: var(--geo-sand); }
     .geo-label.is-oil,
+    .geo-label.is-gas,
     .geo-label.is-owc { font-style: italic; }
     .geo-bracket { fill: none; stroke: var(--geo-label); stroke-opacity: 0.6; stroke-width: 1; }
+    /* the granite's name, on the speckled granite, keeps a rim of plain
+       background round its letters */
+    .geo-label.is-basement {
+      paint-order: stroke;
+      stroke: var(--bg-secondary);
+      stroke-opacity: 0.9;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
 
     /* the platform */
     .geo-jacket path { fill: none; stroke: var(--geo-steel); stroke-width: 1.3; stroke-linecap: round; }
@@ -2317,21 +2427,43 @@
     .geo-flame { fill: #ff9a2e; }
     .geo-flame-core { fill: #ffe7a3; }
 
-    /* the well: casing strings, narrower with depth, and their shoes */
-    .geo-casing { fill: none; stroke: var(--geo-steel); stroke-opacity: 0.92; }
-    .geo-shoe { fill: var(--geo-steel); opacity: 0; transition: opacity 0.3s ease; }
-    .geo-shoe.is-on { opacity: 1; }
+    /* the well: the open hole behind the bit, casing strings that get a
+       little narrower with depth (each run in from the top once the bit has
+       reached its shoe), a liner at the bottom, and the tricone bit */
+    .geo-hole { fill: none; stroke: var(--geo-hole); }
+    .geo-pipe-wall,
+    .geo-pipe-bore { fill: none; stroke-dashoffset: var(--len); }
+    .geo-pipe-wall { stroke: var(--geo-steel); }
+    .geo-pipe-bore { stroke: var(--geo-bore); }
+    .geo-pipe.is-set .geo-pipe-wall,
+    .geo-pipe.is-set .geo-pipe-bore { stroke-dashoffset: 0; }
+    .geo-scene.is-drilling .geo-pipe-wall,
+    .geo-scene.is-drilling .geo-pipe-bore { transition: stroke-dashoffset 0.8s ease-in-out; }
+    .geo-shoe { fill: var(--geo-steel); opacity: 0; }
+    .geo-pipe.is-set .geo-shoe { opacity: 1; }
+    .geo-scene.is-drilling .geo-shoe { transition: opacity 0.3s ease 0.7s; }
     .geo-bit { opacity: 0; transition: opacity 0.4s ease; }
-    .geo-scene.is-drilling .geo-bit { opacity: 1; }
-    .geo-bit-body { fill: var(--geo-steel); }
-    .geo-bit-teeth { fill: none; stroke: var(--geo-steel); stroke-width: 0.8; stroke-linecap: round; }
-    .geo-bit-glow { fill: var(--geo-oil); opacity: 0.22; }
+    .geo-scene.is-drilling .geo-bit,
+    .geo-scene.is-done .geo-bit { opacity: 1; }
+    .geo-bit-steel { fill: var(--geo-steel); stroke: var(--geo-bit-edge); stroke-width: 0.4; stroke-linejoin: round; }
+    .geo-bit-cone { fill: var(--geo-cone); stroke: var(--geo-bit-edge); stroke-width: 0.4; }
+    .geo-bit-cone.is-front { fill: var(--geo-cone-front); }
+    .geo-bit-teeth { fill: var(--geo-teeth); }
+    .geo-bit-nozzle { fill: none; stroke: var(--geo-bit-edge); stroke-width: 0.8; stroke-linecap: round; }
 
-    /* the oil, shown once the bit reaches the chalk */
+    /* the oil and gas, shown once the bit reaches the chalk: a small cap of
+       gas, oil in the Ekofisk Fm that thins out towards the tight zone, and
+       rich oil in the porous Tor Fm */
     .geo-oil { opacity: 0; transition: opacity 1.6s ease; }
     .geo-scene.is-oil .geo-oil { opacity: 1; }
-    .geo-oil-fill { fill: var(--geo-oil); fill-opacity: 0.2; }
-    .geo-oil-dot { fill: none; stroke: var(--geo-oil); stroke-opacity: 0.7; stroke-width: 1.3; stroke-linecap: round; }
+    .geo-oil-fill { fill: var(--geo-oil); }
+    .geo-oil-fill.is-1 { fill-opacity: 0.62; }
+    .geo-oil-fill.is-2 { fill-opacity: 0.46; }
+    .geo-oil-fill.is-3 { fill-opacity: 0.3; }
+    .geo-oil-fill.is-tz { fill-opacity: 0.12; }
+    .geo-oil-fill.is-tor { fill-opacity: 0.68; }
+    .geo-oil-dot { fill: none; stroke: var(--geo-oil-dot); stroke-opacity: 0.7; stroke-width: 1.2; stroke-linecap: round; }
+    .geo-gas { fill: var(--geo-gas); fill-opacity: 0.7; }
     .geo-owc { fill: none; stroke: var(--geo-water); stroke-width: 1.3; stroke-dasharray: 5 3; opacity: 0; transition: opacity 0.8s ease 0.2s; }
     .geo-oil-labels,
     .geo-flare { opacity: 0; transition: opacity 0.9s ease 0.4s; }
@@ -2354,25 +2486,26 @@
     .geo-crab-eyes { fill: none; stroke: var(--geo-crab); stroke-width: 0.95; stroke-linecap: round; stroke-linejoin: round; }
     .geo-crab-eye { fill: none; stroke: #10131a; stroke-width: 1.4; stroke-linecap: round; }
 
-    /* the basement's name, at the top of Ta kontakt */
-    .geo-basement-label {
+    @media (prefers-reduced-motion: reduce) {
+      .geo-oil, .geo-owc, .geo-oil-labels, .geo-flare, .geo-bit, .geo-shoe,
+      .geo-scene.is-drilling .geo-pipe-wall,
+      .geo-scene.is-drilling .geo-pipe-bore { transition: none; }
+    }
+
+    /* the granite under Ta kontakt, its own drawing behind its words */
+    .geo-basement {
       display: none;
       position: absolute;
-      top: 14px;
-      left: 22px;
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--geo-label);
+      left: 0;
+      top: 0;
+      z-index: -1;
+      overflow: hidden;
       pointer-events: none;
     }
-    .geo-basement-label.is-right { left: auto; right: 18px; }
 
     /* Desktop only, where the drawing has room beside the text: Bakgrunn
        gets room at its foot for the deep rocks, so the basement begins
-       exactly where Ta kontakt begins, and Ta kontakt is drawn as granite
-       (the + is the map symbol for granite) */
+       where Ta kontakt begins, and the granite runs on behind Ta kontakt */
     @supports (overflow-x: clip) {
       @media (min-width: 769px) {
         .js #bakgrunn { padding-bottom: 420px; }
@@ -2382,20 +2515,7 @@
           isolation: isolate;
         }
 
-        .js #kontakt::before {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: -1;
-          pointer-events: none;
-          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='200'%3E%3Cg fill='none' stroke='rgba%28238,196,196,0.24%29' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M113.1,114.2 L113.4,110.0 L118.7,108.8 L123.7,111.7 L119.8,116.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M237.3,96.0 L236.0,91.7 L240.4,88.6 L245.4,91.8 L244.0,95.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M43.7,103.2 L45.7,99.5 L50.7,99.7 L52.0,103.6 L47.7,105.5Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M168.8,160.6 L163.0,163.9 L157.8,159.6 L159.5,153.8 L168.3,155.1Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M25.6,65.0 L20.2,63.0 L18.5,59.8 L23.2,56.5 L28.5,58.6 L30.6,61.6Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M31.3,162.1 L26.1,165.5 L19.8,165.1 L17.3,161.8 L20.9,157.6 L27.6,158.6Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M185.3,10.6 L180.1,11.4 L175.3,10.3 L176.6,6.1 L180.6,4.7 L184.6,7.0Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M185.3,210.6 L180.1,211.4 L175.3,210.3 L176.6,206.1 L180.6,204.7 L184.6,207.0Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M-4.9,-3.4 L-9.7,-5.8 L-7.6,-10.2 L-0.6,-10.7 L-0.4,-5.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M-4.9,196.6 L-9.7,194.2 L-7.6,189.8 L-0.6,189.3 L-0.4,194.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M255.1,-3.4 L250.3,-5.8 L252.4,-10.2 L259.4,-10.7 L259.6,-5.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M255.1,196.6 L250.3,194.2 L252.4,189.8 L259.4,189.3 L259.6,194.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M164.6,125.6 L164.7,121.6 L168.6,118.7 L173.3,119.9 L176.3,123.0 L173.6,126.5 L168.4,128.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M35.8,6.5 L33.4,2.7 L37.5,-0.3 L42.4,-1.5 L45.7,1.6 L46.1,4.8 L41.8,7.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M35.8,206.5 L33.4,202.7 L37.5,199.7 L42.4,198.5 L45.7,201.6 L46.1,204.8 L41.8,207.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M131.6,16.3 L128.8,10.5 L135.2,6.3 L143.6,7.3 L144.7,13.3 L140.1,17.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M131.6,216.3 L128.8,210.5 L135.2,206.3 L143.6,207.3 L144.7,213.3 L140.1,217.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M47.2,51.3 L44.7,48.9 L45.6,45.7 L49.8,43.5 L54.7,46.1 L55.0,49.6 L51.7,52.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M76.5,18.0L84.8,17.1M80.2,13.4L81.1,21.7'/%3E%3Cpath d='M167.7,96.9L175.5,97.6M172.0,93.3L171.3,101.2'/%3E%3Cpath d='M229.5,73.8L236.6,73.3M232.8,70.1L233.3,77.1'/%3E%3Cpath d='M33.3,122.2L41.2,122.5M37.4,118.4L37.1,126.3'/%3E%3Cpath d='M130.8,150.9L138.7,150.6M134.6,146.8L135.0,154.7'/%3E%3Cpath d='M85.7,185.6L92.5,186.5M89.5,182.7L88.6,189.5'/%3E%3Cpath d='M126.1,47.8L133.0,48.8M130.1,44.8L129.1,51.8'/%3E%3Cpath d='M101.2,49.1L109.3,51.1M106.2,46.1L104.2,54.2'/%3E%3Cpath d='M192.9,40.7L199.5,39.4M195.6,36.8L196.9,43.3'/%3E%3Cpath d='M235.6,41.7L243.2,42.2M239.7,38.1L239.1,45.8'/%3E%3Cpath d='M229.3,8.9L236.4,7.4M232.1,4.6L233.6,11.7'/%3E%3Cpath d='M13.3,-4.5L20.1,-3.4M17.2,-7.3L16.1,-0.5'/%3E%3Cpath d='M13.3,195.5L20.1,196.6M17.2,192.7L16.1,199.5'/%3E%3Cpath d='M210.2,22.2L217.2,22.9M214.1,19.1L213.3,26.1'/%3E%3Cpath d='M118.4,185.1L126.7,185.2M122.6,181.0L122.5,189.3'/%3E%3Cpath d='M212.8,77.0L219.2,76.1M215.6,73.3L216.5,79.7'/%3E%3Cpath d='M131.1,134.3L139.3,134.5M135.3,130.3L135.1,138.6'/%3E%3Cpath d='M181.9,168.4L190.6,168.4M186.2,164.0L186.2,172.7'/%3E%3Cpath d='M158.1,64.8L166.8,63.3M161.7,59.7L163.2,68.4'/%3E%3Ccircle cx='220.7' cy='140.0' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='58.2' cy='82.1' r='1.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='117.1' cy='39.4' r='1.6' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='130.7' cy='163.9' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='89.2' cy='65.3' r='1.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='255.4' cy='19.8' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='225.2' cy='159.7' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='240.3' cy='24.7' r='2.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='68.1' cy='143.7' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='4.1' cy='100.9' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='178.5' cy='183.2' r='1.4' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='122.3' cy='-0.0' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='122.3' cy='200.0' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='228.8' cy='115.8' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='216.1' cy='112.3' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='141.6' cy='54.6' r='2.0' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='129.4' cy='82.2' r='1.6' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 260px 200px;
-        }
-
-        [data-mode="light"].js #kontakt::before {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='200'%3E%3Cg fill='none' stroke='rgba%28146,74,84,0.3%29' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M113.1,114.2 L113.4,110.0 L118.7,108.8 L123.7,111.7 L119.8,116.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M237.3,96.0 L236.0,91.7 L240.4,88.6 L245.4,91.8 L244.0,95.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M43.7,103.2 L45.7,99.5 L50.7,99.7 L52.0,103.6 L47.7,105.5Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M168.8,160.6 L163.0,163.9 L157.8,159.6 L159.5,153.8 L168.3,155.1Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M25.6,65.0 L20.2,63.0 L18.5,59.8 L23.2,56.5 L28.5,58.6 L30.6,61.6Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M31.3,162.1 L26.1,165.5 L19.8,165.1 L17.3,161.8 L20.9,157.6 L27.6,158.6Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M185.3,10.6 L180.1,11.4 L175.3,10.3 L176.6,6.1 L180.6,4.7 L184.6,7.0Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M185.3,210.6 L180.1,211.4 L175.3,210.3 L176.6,206.1 L180.6,204.7 L184.6,207.0Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M-4.9,-3.4 L-9.7,-5.8 L-7.6,-10.2 L-0.6,-10.7 L-0.4,-5.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M-4.9,196.6 L-9.7,194.2 L-7.6,189.8 L-0.6,189.3 L-0.4,194.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M255.1,-3.4 L250.3,-5.8 L252.4,-10.2 L259.4,-10.7 L259.6,-5.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M255.1,196.6 L250.3,194.2 L252.4,189.8 L259.4,189.3 L259.6,194.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M164.6,125.6 L164.7,121.6 L168.6,118.7 L173.3,119.9 L176.3,123.0 L173.6,126.5 L168.4,128.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M35.8,6.5 L33.4,2.7 L37.5,-0.3 L42.4,-1.5 L45.7,1.6 L46.1,4.8 L41.8,7.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M35.8,206.5 L33.4,202.7 L37.5,199.7 L42.4,198.5 L45.7,201.6 L46.1,204.8 L41.8,207.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M131.6,16.3 L128.8,10.5 L135.2,6.3 L143.6,7.3 L144.7,13.3 L140.1,17.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M131.6,216.3 L128.8,210.5 L135.2,206.3 L143.6,207.3 L144.7,213.3 L140.1,217.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M47.2,51.3 L44.7,48.9 L45.6,45.7 L49.8,43.5 L54.7,46.1 L55.0,49.6 L51.7,52.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M76.5,18.0L84.8,17.1M80.2,13.4L81.1,21.7'/%3E%3Cpath d='M167.7,96.9L175.5,97.6M172.0,93.3L171.3,101.2'/%3E%3Cpath d='M229.5,73.8L236.6,73.3M232.8,70.1L233.3,77.1'/%3E%3Cpath d='M33.3,122.2L41.2,122.5M37.4,118.4L37.1,126.3'/%3E%3Cpath d='M130.8,150.9L138.7,150.6M134.6,146.8L135.0,154.7'/%3E%3Cpath d='M85.7,185.6L92.5,186.5M89.5,182.7L88.6,189.5'/%3E%3Cpath d='M126.1,47.8L133.0,48.8M130.1,44.8L129.1,51.8'/%3E%3Cpath d='M101.2,49.1L109.3,51.1M106.2,46.1L104.2,54.2'/%3E%3Cpath d='M192.9,40.7L199.5,39.4M195.6,36.8L196.9,43.3'/%3E%3Cpath d='M235.6,41.7L243.2,42.2M239.7,38.1L239.1,45.8'/%3E%3Cpath d='M229.3,8.9L236.4,7.4M232.1,4.6L233.6,11.7'/%3E%3Cpath d='M13.3,-4.5L20.1,-3.4M17.2,-7.3L16.1,-0.5'/%3E%3Cpath d='M13.3,195.5L20.1,196.6M17.2,192.7L16.1,199.5'/%3E%3Cpath d='M210.2,22.2L217.2,22.9M214.1,19.1L213.3,26.1'/%3E%3Cpath d='M118.4,185.1L126.7,185.2M122.6,181.0L122.5,189.3'/%3E%3Cpath d='M212.8,77.0L219.2,76.1M215.6,73.3L216.5,79.7'/%3E%3Cpath d='M131.1,134.3L139.3,134.5M135.3,130.3L135.1,138.6'/%3E%3Cpath d='M181.9,168.4L190.6,168.4M186.2,164.0L186.2,172.7'/%3E%3Cpath d='M158.1,64.8L166.8,63.3M161.7,59.7L163.2,68.4'/%3E%3Ccircle cx='220.7' cy='140.0' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='58.2' cy='82.1' r='1.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='117.1' cy='39.4' r='1.6' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='130.7' cy='163.9' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='89.2' cy='65.3' r='1.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='255.4' cy='19.8' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='225.2' cy='159.7' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='240.3' cy='24.7' r='2.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='68.1' cy='143.7' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='4.1' cy='100.9' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='178.5' cy='183.2' r='1.4' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='122.3' cy='-0.0' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='122.3' cy='200.0' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='228.8' cy='115.8' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='216.1' cy='112.3' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='141.6' cy='54.6' r='2.0' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='129.4' cy='82.2' r='1.6' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Crect x='107.9' y='5.4' width='2.3' height='0.9' transform='rotate%2820 109.1 5.9%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='220.6' y='124.3' width='1.8' height='0.9' transform='rotate%2850 221.5 124.7%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='185.3' y='139.7' width='2.5' height='1.1' transform='rotate%2824 186.6 140.3%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='158.8' y='107.2' width='2.6' height='0.8' transform='rotate%2817 160.1 107.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='140.1' y='116.8' width='2.1' height='1.1' transform='rotate%2863 141.2 117.3%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='34.5' y='182.5' width='1.9' height='1.0' transform='rotate%28114 35.5 183.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='100.0' y='86.5' width='1.7' height='0.9' transform='rotate%2873 100.9 87.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='23.9' y='113.5' width='2.1' height='1.0' transform='rotate%28165 25.0 114.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='91.7' y='163.8' width='2.4' height='0.9' transform='rotate%28142 93.0 164.2%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='92.9' y='140.5' width='2.1' height='0.9' transform='rotate%28151 93.9 140.9%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='-1.8' y='165.9' width='2.8' height='1.3' transform='rotate%28169 -0.4 166.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='258.2' y='165.9' width='2.8' height='1.3' transform='rotate%28169 259.6 166.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='207.5' y='96.0' width='2.4' height='0.9' transform='rotate%28105 208.7 96.4%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='5.3' y='151.8' width='2.1' height='1.3' transform='rotate%2850 6.3 152.4%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='158.6' y='180.4' width='1.8' height='1.2' transform='rotate%2828 159.5 181.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3C/g%3E%3C/svg%3E");
-        }
-
-        .js .geo-basement-label { display: block; }
+        .geo-on #kontakt .geo-basement:not([hidden]) { display: block; }
       }
     }
 
@@ -4871,7 +4991,7 @@
                    the granite basement where Ta kontakt begins, a dome of
                    chalk over a pillow of salt with oil in it, and a platform
                    drilling into it. -->
-              <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel med olje, og en plattform borer en brønn ned i den." data-i18n-aria-label="geo.aria" hidden>
+              <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av granitt. Til høyre løfter en lav saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen." data-i18n-aria-label="geo.aria" hidden>
                 <svg class="geo-rock" aria-hidden="true" focusable="false"></svg>
                 <svg class="geo-front" aria-hidden="true" focusable="false"></svg>
               </div>
@@ -4883,7 +5003,9 @@
 
     <!-- Contact -->
     <section id="kontakt">
-      <span class="geo-basement-label" aria-hidden="true" data-i18n="geo.basement">Grunnfjell: granitt</span>
+      <!-- The granite basement under the North Sea drawing in Jobberfaring runs on
+           down behind this section (drawn by assets/js/subsurface.js). -->
+      <svg class="geo-basement" aria-hidden="true" focusable="false" hidden></svg>
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="contact.title">Ta kontakt</h2>
@@ -4916,13 +5038,15 @@
     {
       "nb": {
         "nav.home": "Hjem",
-        "geo.aria": "Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel med olje, og en plattform borer en brønn ned i den.",
+        "geo.aria": "Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av granitt. Til høyre løfter en lav saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen.",
         "geo.seabed": "Havbunn",
         "geo.salt": "Salt",
         "geo.zkalk": "Kalkstein",
         "geo.basement": "Grunnfjell: granitt",
         "geo.oil": "Olje",
         "geo.owc": "Olje–vann-kontakt",
+        "geo.gas": "Gass",
+        "geo.tight": "Tett sone",
         "nav.about": "Om meg",
         "nav.background": "Bakgrunn",
         "nav.bachelor": "Bacheloroppgave",
@@ -4998,13 +5122,15 @@
       },
       "en": {
         "nav.home": "Home",
-        "geo.aria": "Drawing of the rocks under the North Sea: the seabed and the layers below it, down to the basement. On the right a pillow of salt lifts the chalk of the Ekofisk and Tor formations into a dome holding oil, and a platform drills a well down into it.",
+        "geo.aria": "Drawing of the rocks under the North Sea: the seabed and the layers below it, down to the granite basement. On the right a low pillow of salt lifts the chalk of the Ekofisk and Tor formations into a dome, cut by a few faults. Under a small pocket of gas there is oil in the Ekofisk Formation, a tight zone below it, and richer oil in the Tor Formation. A platform drills a well down into the dome.",
         "geo.seabed": "Seabed",
         "geo.salt": "Salt",
         "geo.zkalk": "Limestone",
         "geo.basement": "Basement: granite",
         "geo.oil": "Oil",
         "geo.owc": "Oil–water contact",
+        "geo.gas": "Gas",
+        "geo.tight": "Tight zone",
         "nav.about": "About me",
         "nav.background": "Background",
         "nav.bachelor": "Bachelor Thesis",
