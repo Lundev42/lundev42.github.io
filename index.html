@@ -2094,6 +2094,319 @@
       .ocean { display: none; }
     }
 
+    /* ── Jobberfaring: the rocks under the sea, a drawn cross-section of the
+       North Sea (assets/js/subsurface.js draws it and places it from the
+       page's layout). The seabed runs through the first "Les mer", the
+       layers go down to the granite basement, which begins where Ta kontakt
+       begins, and a platform right of the text drills into a dome of chalk
+       over a pillow of salt. Rock colours are muted behind the text and the
+       lines stop short of it, like the sea surface. ── */
+    .background-subsection.work-experience {
+      position: relative;
+    }
+
+    #bakgrunn,
+    #kontakt {
+      /* how strongly the rock colours show over the page */
+      --geo-a: 0.15;
+      --geo-a-res: 0.3;
+      --geo-a-salt: 0.4;
+      --geo-hi: rgba(255, 255, 255, 0.045);
+      --geo-lo: rgba(0, 0, 0, 0.12);
+      --geo-line: rgba(232, 224, 210, 0.36);
+      --geo-line-strong: rgba(232, 224, 210, 0.54);
+      --geo-pat-a: 0.3;
+      --geo-label: rgba(238, 232, 222, 0.82);
+      --geo-fossil: rgba(240, 230, 210, 0.42);
+      --geo-bone: rgba(245, 236, 214, 0.68);
+      --geo-sand: #d9be7c;
+      --geo-water: #4cc3ee;
+      --geo-steel: #c3cad4;
+      --geo-steel-wet: #7fb6d3;
+      --geo-module: rgba(195, 202, 212, 0.16);
+      --geo-lq: rgba(230, 236, 242, 0.26);
+      --geo-crane: #f0c24b;
+      --geo-boat: #ff8a2a;
+      --geo-fish: #b9d2e4;
+      --geo-cod: #b9ad84;
+      --geo-crab: #f0784a;
+      --geo-oil: #ffc766;
+      --geo-ekofisk-ink: #ff8f83;
+      --geo-tor-ink: #8db8ff;
+      /* the rocks, roughly in the colours of the geological time scale;
+         the Ekofisk Fm red, the Tor Fm blue and the salt white */
+      --c-nordland: #ffe36e;
+      --c-hordaland: #fdb46c;
+      --c-balder: #b9c79e;
+      --c-sele: #a7a7b0;
+      --c-lista: #9fc0a2;
+      --c-vale: #d8cdb6;
+      --c-ekofisk: #ff4f3f;
+      --c-tor: #3f8cff;
+      --c-hod: #a6d84a;
+      --c-cromer: #78c25a;
+      --c-tyne: #34b2c9;
+      --c-smith: #b04fc0;
+      --c-salt: #ffffff;
+      --c-zkalk: #9fb8d8;
+      --c-rotliegend: #e2774f;
+    }
+
+    [data-mode="light"] #bakgrunn,
+    [data-mode="light"] #kontakt {
+      --geo-a: 0.3;
+      --geo-a-res: 0.4;
+      --geo-a-salt: 0.88;
+      --geo-hi: rgba(255, 255, 255, 0.18);
+      --geo-lo: rgba(20, 30, 50, 0.06);
+      --geo-line: rgba(30, 36, 48, 0.34);
+      --geo-line-strong: rgba(30, 36, 48, 0.52);
+      --geo-pat-a: 0.42;
+      --geo-label: rgba(22, 28, 40, 0.86);
+      --geo-fossil: rgba(60, 48, 30, 0.48);
+      --geo-bone: rgba(70, 56, 34, 0.74);
+      --geo-sand: #9c7a3c;
+      --geo-water: #1f6fb8;
+      --geo-steel: #4e5869;
+      --geo-steel-wet: #3d6f93;
+      --geo-module: rgba(78, 88, 105, 0.14);
+      --geo-lq: rgba(255, 255, 255, 0.78);
+      --geo-crane: #d19a00;
+      --geo-boat: #f07818;
+      --geo-fish: #4d6f8a;
+      --geo-cod: #7a6d45;
+      --geo-crab: #c4532a;
+      --geo-oil: #3a2a10;
+      --geo-ekofisk-ink: #b3261e;
+      --geo-tor-ink: #1f4fa8;
+    }
+
+    .geo-scene {
+      position: absolute;
+      z-index: -1;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .geo-scene svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      overflow: hidden;
+    }
+
+    .geo-scene text { font-family: inherit; }
+
+    .geo-probe {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+    }
+
+    .geo-u-nordland, .geo-p-nordland { --pc: var(--c-nordland); }
+    .geo-u-hordaland, .geo-p-hordaland { --pc: var(--c-hordaland); }
+    .geo-u-balder, .geo-p-balder { --pc: var(--c-balder); }
+    .geo-u-sele, .geo-p-sele { --pc: var(--c-sele); }
+    .geo-u-lista, .geo-p-lista { --pc: var(--c-lista); }
+    .geo-u-vale, .geo-p-vale { --pc: var(--c-vale); }
+    .geo-u-ekofisk, .geo-p-ekofisk { --pc: var(--c-ekofisk); }
+    .geo-u-tor, .geo-p-tor { --pc: var(--c-tor); }
+    .geo-u-hod, .geo-p-hod { --pc: var(--c-hod); }
+    .geo-u-cromer, .geo-p-cromer { --pc: var(--c-cromer); }
+    .geo-u-tyne, .geo-p-tyne { --pc: var(--c-tyne); }
+    .geo-u-smith, .geo-p-smith { --pc: var(--c-smith); }
+    .geo-u-salt, .geo-p-salt { --pc: var(--c-salt); }
+    .geo-u-zkalk, .geo-p-zkalk { --pc: var(--c-zkalk); }
+    .geo-u-rotliegend, .geo-p-rotliegend { --pc: var(--c-rotliegend); }
+
+    .geo-u { fill: var(--pc); fill-opacity: var(--geo-a); }
+    .geo-u-ekofisk, .geo-u-tor { fill-opacity: var(--geo-a-res); }
+    .geo-u-salt { fill-opacity: var(--geo-a-salt); }
+    .geo-hi { fill: var(--geo-hi); }
+    .geo-lo { fill: var(--geo-lo); }
+    .geo-soft { fill: url(#geo-soft); }
+    .geo-soft-0 { stop-color: var(--geo-sand); stop-opacity: 0.34; }
+    .geo-soft-1 { stop-color: var(--geo-sand); stop-opacity: 0; }
+    .geo-lens { fill: var(--c-nordland); fill-opacity: var(--geo-a); }
+    .geo-stringer { fill: var(--c-zkalk); fill-opacity: 0.22; stroke: var(--geo-line); stroke-opacity: 0.6; stroke-width: 0.5; }
+
+    .geo-p {
+      fill: none;
+      stroke: var(--pc);
+      stroke-opacity: var(--geo-pat-a);
+      stroke-width: 0.9;
+      stroke-linecap: round;
+    }
+    [data-mode="light"] .geo-p { stroke: color-mix(in srgb, var(--pc) 45%, #26303d); }
+    .geo-p.is-dot { stroke-width: 1.5; }
+    .geo-p.is-soft { stroke-opacity: calc(var(--geo-pat-a) * 0.6); }
+    .geo-p-salt { stroke-opacity: 0.28; }
+    [data-mode="light"] .geo-p-salt { stroke: #8f9cae; stroke-opacity: 0.5; }
+
+    .geo-line {
+      fill: none;
+      stroke: var(--geo-line);
+      stroke-width: 1;
+      stroke-linejoin: round;
+    }
+    .geo-line.is-group { stroke: var(--geo-line-strong); stroke-width: 1.25; }
+    .geo-line.is-ekofisk { stroke: var(--c-ekofisk); stroke-opacity: 0.85; stroke-width: 1.6; }
+    .geo-line.is-tor { stroke: var(--c-tor); stroke-opacity: 0.85; stroke-width: 1.4; }
+    .geo-line.is-salt { stroke: var(--c-salt); stroke-opacity: 0.7; stroke-width: 1.4; }
+    [data-mode="light"] .geo-line.is-salt { stroke: #8392a6; }
+    .geo-line.is-base { stroke: var(--geo-line-strong); stroke-width: 1.6; }
+
+    .geo-seabed {
+      fill: none;
+      stroke: var(--geo-sand);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .geo-fossils path,
+    .geo-strom path {
+      fill: none;
+      stroke: var(--geo-fossil);
+      stroke-width: 0.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .geo-bones path {
+      fill: none;
+      stroke: var(--geo-bone);
+      stroke-width: 1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .geo-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      fill: var(--geo-label);
+    }
+    .geo-label.is-group { font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; }
+    .geo-label.is-ekofisk { fill: var(--geo-ekofisk-ink); }
+    .geo-label.is-tor { fill: var(--geo-tor-ink); }
+    .geo-label.is-seabed { font-style: italic; fill: var(--geo-sand); }
+    .geo-label.is-oil,
+    .geo-label.is-owc { font-style: italic; }
+    .geo-bracket { fill: none; stroke: var(--geo-label); stroke-opacity: 0.6; stroke-width: 1; }
+
+    /* the platform */
+    .geo-jacket path { fill: none; stroke: var(--geo-steel); stroke-width: 1.3; stroke-linecap: round; }
+    .geo-jacket .is-cond { stroke-width: 0.9; }
+    .geo-jacket.is-wet path { stroke: var(--geo-steel-wet); stroke-opacity: 0.72; }
+    .geo-steel { fill: none; stroke: var(--geo-steel); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-steel.is-thin { stroke-width: 0.7; }
+    .geo-steel.is-derrick { stroke-width: 0.9; }
+    .geo-deck { fill: var(--geo-steel); fill-opacity: 0.55; stroke: var(--geo-steel); stroke-width: 0.8; }
+    .geo-mod { fill: var(--geo-module); stroke: var(--geo-steel); stroke-width: 0.9; }
+    .geo-lq { fill: var(--geo-lq); stroke: var(--geo-steel); stroke-width: 0.9; }
+    .geo-windows { fill: none; stroke: #ffd98a; stroke-opacity: 0.75; }
+    [data-mode="light"] .geo-windows { stroke: #4e5869; stroke-opacity: 0.6; }
+    .geo-crane { fill: none; stroke: var(--geo-crane); stroke-width: 1; stroke-linecap: round; }
+    .geo-crane-cab { fill: var(--geo-crane); }
+    .geo-boat { fill: var(--geo-boat); }
+    .geo-flame { fill: #ff9a2e; }
+    .geo-flame-core { fill: #ffe7a3; }
+
+    /* the well: casing strings, narrower with depth, and their shoes */
+    .geo-casing { fill: none; stroke: var(--geo-steel); stroke-opacity: 0.92; }
+    .geo-shoe { fill: var(--geo-steel); opacity: 0; transition: opacity 0.3s ease; }
+    .geo-shoe.is-on { opacity: 1; }
+    .geo-bit { opacity: 0; transition: opacity 0.4s ease; }
+    .geo-scene.is-drilling .geo-bit { opacity: 1; }
+    .geo-bit-body { fill: var(--geo-steel); }
+    .geo-bit-teeth { fill: none; stroke: var(--geo-steel); stroke-width: 0.8; stroke-linecap: round; }
+    .geo-bit-glow { fill: var(--geo-oil); opacity: 0.22; }
+
+    /* the oil, shown once the bit reaches the chalk */
+    .geo-oil { opacity: 0; transition: opacity 1.6s ease; }
+    .geo-scene.is-oil .geo-oil { opacity: 1; }
+    .geo-oil-fill { fill: var(--geo-oil); fill-opacity: 0.2; }
+    .geo-oil-dot { fill: none; stroke: var(--geo-oil); stroke-opacity: 0.7; stroke-width: 1.3; stroke-linecap: round; }
+    .geo-owc { fill: none; stroke: var(--geo-water); stroke-width: 1.3; stroke-dasharray: 5 3; opacity: 0; transition: opacity 0.8s ease 0.2s; }
+    .geo-oil-labels,
+    .geo-flare { opacity: 0; transition: opacity 0.9s ease 0.4s; }
+    .geo-scene.is-done .geo-owc,
+    .geo-scene.is-done .geo-oil-labels,
+    .geo-scene.is-done .geo-flare { opacity: 1; }
+
+    /* fish and crabs */
+    .geo-fish-body,
+    .geo-fish-tail { fill: var(--geo-fish); fill-opacity: 0.85; }
+    .geo-fish-backside { fill: #0b1220; fill-opacity: 0.28; }
+    .geo-fish-eye { fill: #0b0e14; }
+    .geo-fish.is-cod .geo-fish-body,
+    .geo-fish.is-cod .geo-fish-tail { fill: var(--geo-cod); }
+    .geo-fish-fin { fill: none; stroke: var(--geo-cod); stroke-width: 0.7; stroke-linecap: round; }
+    .geo-fish.is-back { opacity: 0.55; }
+    .geo-crab-body { fill: var(--geo-crab); }
+    .geo-crab-leg,
+    .geo-crab-claw,
+    .geo-crab-eyes { fill: none; stroke: var(--geo-crab); stroke-width: 0.95; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-crab-eye { fill: none; stroke: #10131a; stroke-width: 1.4; stroke-linecap: round; }
+
+    /* the basement's name, at the top of Ta kontakt */
+    .geo-basement-label {
+      display: none;
+      position: absolute;
+      top: 14px;
+      left: 22px;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--geo-label);
+      pointer-events: none;
+    }
+    .geo-basement-label.is-right { left: auto; right: 18px; }
+
+    /* Desktop only, where the drawing has room beside the text: Bakgrunn
+       gets room at its foot for the deep rocks, so the basement begins
+       exactly where Ta kontakt begins, and Ta kontakt is drawn as granite
+       (the + is the map symbol for granite) */
+    @supports (overflow-x: clip) {
+      @media (min-width: 769px) {
+        .js #bakgrunn { padding-bottom: 420px; }
+
+        .js #kontakt {
+          position: relative;
+          isolation: isolate;
+        }
+
+        .js #kontakt::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          pointer-events: none;
+          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='200'%3E%3Cg fill='none' stroke='rgba%28238,196,196,0.24%29' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M113.1,114.2 L113.4,110.0 L118.7,108.8 L123.7,111.7 L119.8,116.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M237.3,96.0 L236.0,91.7 L240.4,88.6 L245.4,91.8 L244.0,95.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M43.7,103.2 L45.7,99.5 L50.7,99.7 L52.0,103.6 L47.7,105.5Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M168.8,160.6 L163.0,163.9 L157.8,159.6 L159.5,153.8 L168.3,155.1Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M25.6,65.0 L20.2,63.0 L18.5,59.8 L23.2,56.5 L28.5,58.6 L30.6,61.6Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M31.3,162.1 L26.1,165.5 L19.8,165.1 L17.3,161.8 L20.9,157.6 L27.6,158.6Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M185.3,10.6 L180.1,11.4 L175.3,10.3 L176.6,6.1 L180.6,4.7 L184.6,7.0Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M185.3,210.6 L180.1,211.4 L175.3,210.3 L176.6,206.1 L180.6,204.7 L184.6,207.0Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M-4.9,-3.4 L-9.7,-5.8 L-7.6,-10.2 L-0.6,-10.7 L-0.4,-5.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M-4.9,196.6 L-9.7,194.2 L-7.6,189.8 L-0.6,189.3 L-0.4,194.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M255.1,-3.4 L250.3,-5.8 L252.4,-10.2 L259.4,-10.7 L259.6,-5.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M255.1,196.6 L250.3,194.2 L252.4,189.8 L259.4,189.3 L259.6,194.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M164.6,125.6 L164.7,121.6 L168.6,118.7 L173.3,119.9 L176.3,123.0 L173.6,126.5 L168.4,128.7Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M35.8,6.5 L33.4,2.7 L37.5,-0.3 L42.4,-1.5 L45.7,1.6 L46.1,4.8 L41.8,7.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M35.8,206.5 L33.4,202.7 L37.5,199.7 L42.4,198.5 L45.7,201.6 L46.1,204.8 L41.8,207.3Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M131.6,16.3 L128.8,10.5 L135.2,6.3 L143.6,7.3 L144.7,13.3 L140.1,17.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M131.6,216.3 L128.8,210.5 L135.2,206.3 L143.6,207.3 L144.7,213.3 L140.1,217.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M47.2,51.3 L44.7,48.9 L45.6,45.7 L49.8,43.5 L54.7,46.1 L55.0,49.6 L51.7,52.2Z' stroke='none' fill='rgba%28226,150,156,0.075%29'/%3E%3Cpath d='M76.5,18.0L84.8,17.1M80.2,13.4L81.1,21.7'/%3E%3Cpath d='M167.7,96.9L175.5,97.6M172.0,93.3L171.3,101.2'/%3E%3Cpath d='M229.5,73.8L236.6,73.3M232.8,70.1L233.3,77.1'/%3E%3Cpath d='M33.3,122.2L41.2,122.5M37.4,118.4L37.1,126.3'/%3E%3Cpath d='M130.8,150.9L138.7,150.6M134.6,146.8L135.0,154.7'/%3E%3Cpath d='M85.7,185.6L92.5,186.5M89.5,182.7L88.6,189.5'/%3E%3Cpath d='M126.1,47.8L133.0,48.8M130.1,44.8L129.1,51.8'/%3E%3Cpath d='M101.2,49.1L109.3,51.1M106.2,46.1L104.2,54.2'/%3E%3Cpath d='M192.9,40.7L199.5,39.4M195.6,36.8L196.9,43.3'/%3E%3Cpath d='M235.6,41.7L243.2,42.2M239.7,38.1L239.1,45.8'/%3E%3Cpath d='M229.3,8.9L236.4,7.4M232.1,4.6L233.6,11.7'/%3E%3Cpath d='M13.3,-4.5L20.1,-3.4M17.2,-7.3L16.1,-0.5'/%3E%3Cpath d='M13.3,195.5L20.1,196.6M17.2,192.7L16.1,199.5'/%3E%3Cpath d='M210.2,22.2L217.2,22.9M214.1,19.1L213.3,26.1'/%3E%3Cpath d='M118.4,185.1L126.7,185.2M122.6,181.0L122.5,189.3'/%3E%3Cpath d='M212.8,77.0L219.2,76.1M215.6,73.3L216.5,79.7'/%3E%3Cpath d='M131.1,134.3L139.3,134.5M135.3,130.3L135.1,138.6'/%3E%3Cpath d='M181.9,168.4L190.6,168.4M186.2,164.0L186.2,172.7'/%3E%3Cpath d='M158.1,64.8L166.8,63.3M161.7,59.7L163.2,68.4'/%3E%3Ccircle cx='220.7' cy='140.0' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='58.2' cy='82.1' r='1.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='117.1' cy='39.4' r='1.6' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='130.7' cy='163.9' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='89.2' cy='65.3' r='1.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='255.4' cy='19.8' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='225.2' cy='159.7' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='240.3' cy='24.7' r='2.2' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='68.1' cy='143.7' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='4.1' cy='100.9' r='1.3' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='178.5' cy='183.2' r='1.4' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='122.3' cy='-0.0' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='122.3' cy='200.0' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='228.8' cy='115.8' r='1.7' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='216.1' cy='112.3' r='2.1' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='141.6' cy='54.6' r='2.0' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3Ccircle cx='129.4' cy='82.2' r='1.6' stroke='none' fill='rgba%28232,232,242,0.12%29'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 260px 200px;
+        }
+
+        [data-mode="light"].js #kontakt::before {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='200'%3E%3Cg fill='none' stroke='rgba%28146,74,84,0.3%29' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M113.1,114.2 L113.4,110.0 L118.7,108.8 L123.7,111.7 L119.8,116.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M237.3,96.0 L236.0,91.7 L240.4,88.6 L245.4,91.8 L244.0,95.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M43.7,103.2 L45.7,99.5 L50.7,99.7 L52.0,103.6 L47.7,105.5Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M168.8,160.6 L163.0,163.9 L157.8,159.6 L159.5,153.8 L168.3,155.1Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M25.6,65.0 L20.2,63.0 L18.5,59.8 L23.2,56.5 L28.5,58.6 L30.6,61.6Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M31.3,162.1 L26.1,165.5 L19.8,165.1 L17.3,161.8 L20.9,157.6 L27.6,158.6Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M185.3,10.6 L180.1,11.4 L175.3,10.3 L176.6,6.1 L180.6,4.7 L184.6,7.0Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M185.3,210.6 L180.1,211.4 L175.3,210.3 L176.6,206.1 L180.6,204.7 L184.6,207.0Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M-4.9,-3.4 L-9.7,-5.8 L-7.6,-10.2 L-0.6,-10.7 L-0.4,-5.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M-4.9,196.6 L-9.7,194.2 L-7.6,189.8 L-0.6,189.3 L-0.4,194.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M255.1,-3.4 L250.3,-5.8 L252.4,-10.2 L259.4,-10.7 L259.6,-5.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M255.1,196.6 L250.3,194.2 L252.4,189.8 L259.4,189.3 L259.6,194.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M164.6,125.6 L164.7,121.6 L168.6,118.7 L173.3,119.9 L176.3,123.0 L173.6,126.5 L168.4,128.7Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M35.8,6.5 L33.4,2.7 L37.5,-0.3 L42.4,-1.5 L45.7,1.6 L46.1,4.8 L41.8,7.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M35.8,206.5 L33.4,202.7 L37.5,199.7 L42.4,198.5 L45.7,201.6 L46.1,204.8 L41.8,207.3Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M131.6,16.3 L128.8,10.5 L135.2,6.3 L143.6,7.3 L144.7,13.3 L140.1,17.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M131.6,216.3 L128.8,210.5 L135.2,206.3 L143.6,207.3 L144.7,213.3 L140.1,217.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M47.2,51.3 L44.7,48.9 L45.6,45.7 L49.8,43.5 L54.7,46.1 L55.0,49.6 L51.7,52.2Z' stroke='none' fill='rgba%28214,128,140,0.15%29'/%3E%3Cpath d='M76.5,18.0L84.8,17.1M80.2,13.4L81.1,21.7'/%3E%3Cpath d='M167.7,96.9L175.5,97.6M172.0,93.3L171.3,101.2'/%3E%3Cpath d='M229.5,73.8L236.6,73.3M232.8,70.1L233.3,77.1'/%3E%3Cpath d='M33.3,122.2L41.2,122.5M37.4,118.4L37.1,126.3'/%3E%3Cpath d='M130.8,150.9L138.7,150.6M134.6,146.8L135.0,154.7'/%3E%3Cpath d='M85.7,185.6L92.5,186.5M89.5,182.7L88.6,189.5'/%3E%3Cpath d='M126.1,47.8L133.0,48.8M130.1,44.8L129.1,51.8'/%3E%3Cpath d='M101.2,49.1L109.3,51.1M106.2,46.1L104.2,54.2'/%3E%3Cpath d='M192.9,40.7L199.5,39.4M195.6,36.8L196.9,43.3'/%3E%3Cpath d='M235.6,41.7L243.2,42.2M239.7,38.1L239.1,45.8'/%3E%3Cpath d='M229.3,8.9L236.4,7.4M232.1,4.6L233.6,11.7'/%3E%3Cpath d='M13.3,-4.5L20.1,-3.4M17.2,-7.3L16.1,-0.5'/%3E%3Cpath d='M13.3,195.5L20.1,196.6M17.2,192.7L16.1,199.5'/%3E%3Cpath d='M210.2,22.2L217.2,22.9M214.1,19.1L213.3,26.1'/%3E%3Cpath d='M118.4,185.1L126.7,185.2M122.6,181.0L122.5,189.3'/%3E%3Cpath d='M212.8,77.0L219.2,76.1M215.6,73.3L216.5,79.7'/%3E%3Cpath d='M131.1,134.3L139.3,134.5M135.3,130.3L135.1,138.6'/%3E%3Cpath d='M181.9,168.4L190.6,168.4M186.2,164.0L186.2,172.7'/%3E%3Cpath d='M158.1,64.8L166.8,63.3M161.7,59.7L163.2,68.4'/%3E%3Ccircle cx='220.7' cy='140.0' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='58.2' cy='82.1' r='1.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='117.1' cy='39.4' r='1.6' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='130.7' cy='163.9' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='89.2' cy='65.3' r='1.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='255.4' cy='19.8' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='225.2' cy='159.7' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='240.3' cy='24.7' r='2.2' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='68.1' cy='143.7' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='4.1' cy='100.9' r='1.3' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='178.5' cy='183.2' r='1.4' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='122.3' cy='-0.0' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='122.3' cy='200.0' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='228.8' cy='115.8' r='1.7' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='216.1' cy='112.3' r='2.1' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='141.6' cy='54.6' r='2.0' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Ccircle cx='129.4' cy='82.2' r='1.6' stroke='none' fill='rgba%28255,255,255,0.55%29'/%3E%3Crect x='107.9' y='5.4' width='2.3' height='0.9' transform='rotate%2820 109.1 5.9%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='220.6' y='124.3' width='1.8' height='0.9' transform='rotate%2850 221.5 124.7%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='185.3' y='139.7' width='2.5' height='1.1' transform='rotate%2824 186.6 140.3%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='158.8' y='107.2' width='2.6' height='0.8' transform='rotate%2817 160.1 107.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='140.1' y='116.8' width='2.1' height='1.1' transform='rotate%2863 141.2 117.3%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='34.5' y='182.5' width='1.9' height='1.0' transform='rotate%28114 35.5 183.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='100.0' y='86.5' width='1.7' height='0.9' transform='rotate%2873 100.9 87.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='23.9' y='113.5' width='2.1' height='1.0' transform='rotate%28165 25.0 114.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='91.7' y='163.8' width='2.4' height='0.9' transform='rotate%28142 93.0 164.2%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='92.9' y='140.5' width='2.1' height='0.9' transform='rotate%28151 93.9 140.9%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='-1.8' y='165.9' width='2.8' height='1.3' transform='rotate%28169 -0.4 166.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='258.2' y='165.9' width='2.8' height='1.3' transform='rotate%28169 259.6 166.6%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='207.5' y='96.0' width='2.4' height='0.9' transform='rotate%28105 208.7 96.4%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='5.3' y='151.8' width='2.1' height='1.3' transform='rotate%2850 6.3 152.4%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3Crect x='158.6' y='180.4' width='1.8' height='1.2' transform='rotate%2828 159.5 181.0%29' stroke='none' fill='rgba%2836,36,46,0.3%29'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        .js .geo-basement-label { display: block; }
+      }
+    }
+
+    @media (max-width: 768px) {
+      .geo-scene { display: none; }
+    }
+
+    @supports not (overflow-x: clip) {
+      .geo-scene { display: none; }
+    }
+
     .text-col h4.degree-title {
       font-size: 1.2rem;
       font-weight: 600;
@@ -4552,6 +4865,16 @@
                   </div>
                 </div>
               </div>
+
+              <!-- The rocks under the sea (drawn by assets/js/subsurface.js):
+                   the seabed through the first "Les mer", the layers down to
+                   the granite basement where Ta kontakt begins, a dome of
+                   chalk over a pillow of salt with oil in it, and a platform
+                   drilling into it. -->
+              <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel med olje, og en plattform borer en brønn ned i den." data-i18n-aria-label="geo.aria" hidden>
+                <svg class="geo-rock" aria-hidden="true" focusable="false"></svg>
+                <svg class="geo-front" aria-hidden="true" focusable="false"></svg>
+              </div>
             </div>
 
         </div>
@@ -4560,6 +4883,7 @@
 
     <!-- Contact -->
     <section id="kontakt">
+      <span class="geo-basement-label" aria-hidden="true" data-i18n="geo.basement">Grunnfjell: granitt</span>
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="contact.title">Ta kontakt</h2>
@@ -4592,6 +4916,13 @@
     {
       "nb": {
         "nav.home": "Hjem",
+        "geo.aria": "Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel med olje, og en plattform borer en brønn ned i den.",
+        "geo.seabed": "Havbunn",
+        "geo.salt": "Salt",
+        "geo.zkalk": "Kalkstein",
+        "geo.basement": "Grunnfjell: granitt",
+        "geo.oil": "Olje",
+        "geo.owc": "Olje–vann-kontakt",
         "nav.about": "Om meg",
         "nav.background": "Bakgrunn",
         "nav.bachelor": "Bacheloroppgave",
@@ -4667,6 +4998,13 @@
       },
       "en": {
         "nav.home": "Home",
+        "geo.aria": "Drawing of the rocks under the North Sea: the seabed and the layers below it, down to the basement. On the right a pillow of salt lifts the chalk of the Ekofisk and Tor formations into a dome holding oil, and a platform drills a well down into it.",
+        "geo.seabed": "Seabed",
+        "geo.salt": "Salt",
+        "geo.zkalk": "Limestone",
+        "geo.basement": "Basement: granite",
+        "geo.oil": "Oil",
+        "geo.owc": "Oil–water contact",
         "nav.about": "About me",
         "nav.background": "Background",
         "nav.bachelor": "Bachelor Thesis",
@@ -4743,6 +5081,7 @@
     }
   </script>
   <script src="assets/js/site.js" defer></script>
+  <script src="assets/js/subsurface.js" defer></script>
 
 
 </body>

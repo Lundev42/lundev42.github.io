@@ -2717,3 +2717,211 @@ test.describe("Sea surface across Jobberfaring", () => {
     expect(Math.round(r.map)).toBe(parseFloat(r.nav) + 40);
   });
 });
+
+test.describe("North Sea cross-section under Jobberfaring", () => {
+  // open the page with the drawing built and every job shown
+  async function openScene(page, { width = 1440, theme, lang, calm = true } = {}) {
+    if (calm) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(([t, l]) => {
+      try { if (t) localStorage.setItem("theme", t); if (l) localStorage.setItem("lang", l); } catch (e) {}
+    }, [theme || "", lang || ""]);
+    await page.goto(PAGE_URL);
+    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+    await expect(page.locator(".geo-scene")).toBeVisible();
+    await page.waitForFunction(() => document.querySelector(".geo-rock .geo-labels text") !== null);
+    await page.waitForTimeout(600); // the redraw after the fonts load settles
+  }
+
+  test("the seabed runs through the first Read more button and the platform stands right of the text", async ({ page }) => {
+    for (const width of [1024, 1440, 1920]) {
+      await openScene(page, { width });
+      const r = await page.evaluate(() => {
+        const btn = document.querySelector("#bakgrunn .timeline-entry:first-child .reveal-slider-tab").getBoundingClientRect();
+        const svg = document.querySelector(".geo-rock").getBoundingClientRect();
+        const sea = document.querySelector(".geo-rock .geo-seabed");
+        const x = (btn.left + btn.right) / 2 - svg.left;
+        let best = null;
+        for (let l = 0, n = sea.getTotalLength(); l <= n; l += 2) {
+          const p = sea.getPointAtLength(l);
+          if (!best || Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
+        }
+        const rig = document.querySelector(".geo-front .geo-rig").getBoundingClientRect();
+        let textRight = 0;
+        document.querySelectorAll("#bakgrunn .work-experience .timeline-content").forEach((c) => { textRight = Math.max(textRight, c.getBoundingClientRect().right); });
+        return {
+          seabed: best.y + svg.top, button: (btn.top + btn.bottom) / 2, rigLeft: rig.left, rigRight: rig.right, textRight,
+          page: document.documentElement.clientWidth, wide: document.documentElement.scrollWidth,
+        };
+      });
+      expect(Math.abs(r.seabed - r.button), `${width}px: ${JSON.stringify(r)}`).toBeLessThanOrEqual(4);
+      expect(r.rigLeft, `${width}px`).toBeGreaterThan(r.textRight + 20);
+      expect(r.rigRight, `${width}px`).toBeLessThan(r.page);
+      expect(r.wide, `${width}px: no sideways scrolling`).toBe(r.page);
+    }
+  });
+
+  test("the layers reach down to Get in touch, where the granite basement begins", async ({ page }) => {
+    for (const width of [1024, 1440]) {
+      await openScene(page, { width });
+      const r = await page.evaluate(() => {
+        const k = document.getElementById("kontakt");
+        const kTop = k.getBoundingClientRect().top;
+        const base = document.querySelector(".geo-rock .geo-line.is-base").getBoundingClientRect();
+        const label = document.querySelector(".geo-basement-label");
+        const lb = label.getBoundingClientRect();
+        return {
+          kTop, base: (base.top + base.bottom) / 2, sceneBottom: document.querySelector(".geo-scene").getBoundingClientRect().bottom,
+          granite: getComputedStyle(k, "::before").backgroundImage, labelTop: lb.top, labelHeight: lb.height,
+        };
+      });
+      expect(Math.abs(r.base - r.kTop), `${width}px: ${JSON.stringify(r)}`).toBeLessThanOrEqual(2);
+      expect(r.sceneBottom).toBeLessThanOrEqual(r.kTop + 4);
+      expect(r.granite).toContain("data:image/svg+xml");
+      expect(r.labelHeight).toBeGreaterThan(0);
+      expect(r.labelTop).toBeGreaterThan(r.kTop);
+      expect(r.labelTop).toBeLessThan(r.kTop + 40);
+    }
+  });
+
+  test("every layer is named from top to bottom, and no name touches the text", async ({ page }) => {
+    const order = ["NORDLAND GP", "HORDALAND GP", "Balder Fm", "Sele Fm", "Lista Fm", "Våle Fm", "Ekofisk Fm", "Tor Fm", "Hod Fm",
+      "CROMER KNOLL GP", "TYNE GP", "Smith Bank Fm", "Salt", "Limestone", "ROTLIEGEND GP"];
+    for (const width of [1920, 1440, 1024, 820]) {
+      await openScene(page, { width, lang: "en" });
+      const r = await page.evaluate(() => {
+        const text = [];
+        document.querySelectorAll("#bakgrunn .work-experience .timeline-content, #bakgrunn .work-experience .timeline-date").forEach((el) => text.push(el.getBoundingClientRect()));
+        const labels = Array.from(document.querySelectorAll(".geo-scene text.geo-label")).map((t) => {
+          const b = t.getBoundingClientRect();
+          return { text: t.textContent, l: b.left, r: b.right, t: b.top, b: b.bottom, y: (b.top + b.bottom) / 2 };
+        });
+        const hits = [];
+        labels.forEach((L) => text.forEach((T) => {
+          if (L.l < T.right + 4 && L.r > T.left - 4 && L.t < T.bottom + 2 && L.b > T.top - 2) hits.push(L.text);
+        }));
+        return { labels, hits, page: document.documentElement.clientWidth };
+      });
+      expect(r.hits, `${width}px`).toEqual([]);
+      const ys = order.map((name) => (r.labels.find((L) => L.text === name) || {}).y);
+      expect(ys.every((y) => y !== undefined), `${width}px: ${r.labels.map((L) => L.text).join(", ")}`).toBe(true);
+      for (let i = 1; i < ys.length; i++) expect(ys[i], `${order[i]} under ${order[i - 1]} at ${width}px`).toBeGreaterThan(ys[i - 1]);
+      for (const L of r.labels) {
+        expect(L.l, `${L.text} at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(L.r, `${L.text} at ${width}px`).toBeLessThanOrEqual(r.page);
+      }
+    }
+  });
+
+  test("the Ekofisk Fm is red, the Tor Fm blue and the salt white, in dark and light themes", async ({ page }) => {
+    for (const theme of ["devonian", "quaternary"]) {
+      await openScene(page, { theme });
+      const fills = await page.evaluate(() => ["ekofisk", "tor", "salt"].map((id) => getComputedStyle(document.querySelector(".geo-u-" + id)).fill));
+      expect(fills, theme).toEqual(["rgb(255, 79, 63)", "rgb(63, 140, 255)", "rgb(255, 255, 255)"]);
+    }
+  });
+
+  test("with reduced motion the well is already drilled and nothing moves", async ({ page }) => {
+    await openScene(page, { width: 1440 });
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(page.locator(".geo-scene")).toHaveClass(/is-done/);
+    const offsets = await page.evaluate(() => Array.from(document.querySelectorAll(".geo-casing")).map((c) => parseFloat(c.style.strokeDashoffset)));
+    expect(offsets).toHaveLength(4);
+    for (const o of offsets) expect(o).toBeLessThanOrEqual(2.1);
+    const snap = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-fish, .geo-fish-turn, .geo-crab, .geo-bit")).map((e) => e.getAttribute("transform")).join("|"));
+    const before = await snap();
+    await page.waitForTimeout(800);
+    expect(await snap()).toBe(before);
+  });
+
+  test("the well is drilled once the platform comes into view, and then the oil shows", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+    const scene = page.locator(".geo-scene");
+    await page.waitForFunction(() => document.querySelectorAll(".geo-casing").length === 4);
+    await page.waitForTimeout(600);
+    // at the top of the page nothing has been drilled yet
+    await expect(scene).not.toHaveClass(/is-drilling|is-done/);
+    expect(await page.evaluate(() => parseFloat(document.querySelector(".geo-casing.c3").style.strokeDashoffset))).toBeGreaterThan(10);
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(scene).toHaveClass(/is-drilling/, { timeout: 3000 });
+    await expect(scene).toHaveClass(/is-oil/, { timeout: 15000 });
+    await expect(scene).toHaveClass(/is-done/, { timeout: 5000 });
+    await expect(page.locator(".geo-scene .geo-oil-labels")).toHaveCSS("opacity", "1", { timeout: 3000 });
+  });
+
+  test("fish swim in the water and crabs walk on the seabed", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+    await page.waitForFunction(() => document.querySelectorAll(".geo-fish").length > 0);
+    await page.waitForTimeout(600);
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    const read = () => page.evaluate(() => {
+      const svg = document.querySelector(".geo-front").getBoundingClientRect();
+      const sea = document.querySelector(".geo-rock .geo-seabed");
+      const pts = [];
+      for (let l = 0, n = sea.getTotalLength(); l <= n; l += 3) pts.push(sea.getPointAtLength(l));
+      const seabedAt = (x) => pts.reduce((a, p) => (Math.abs(p.x - x) < Math.abs(a.x - x) ? p : a)).y + svg.top;
+      const surface = document.querySelector("#bakgrunn .ocean").getBoundingClientRect().top + 44;
+      return {
+        fish: Array.from(document.querySelectorAll(".geo-fish")).map((f) => { const b = f.getBoundingClientRect(); const x = (b.left + b.right) / 2; return { x, top: b.top, bottom: b.bottom, floor: seabedAt(x), surface }; }),
+        crabs: Array.from(document.querySelectorAll(".geo-crab")).map((c) => { const b = c.getBoundingClientRect(); const x = (b.left + b.right) / 2; return { x, bottom: b.bottom, floor: seabedAt(x) }; }),
+      };
+    });
+    const a = await read();
+    await page.waitForTimeout(1200);
+    const b = await read();
+    expect(a.fish.length).toBeGreaterThanOrEqual(6);
+    expect(a.crabs.length).toBeGreaterThanOrEqual(1);
+    const moved = a.fish.filter((f, i) => Math.abs(f.x - b.fish[i].x) > 2).length;
+    expect(moved, "fish that swam").toBeGreaterThanOrEqual(a.fish.length - 1);
+    for (const f of b.fish) {
+      expect(f.top, "under the surface").toBeGreaterThan(f.surface);
+      expect(f.bottom, "over the seabed").toBeLessThan(f.floor + 2);
+    }
+    for (const c of b.crabs) expect(Math.abs(c.bottom - c.floor), "crab on the seabed").toBeLessThanOrEqual(4);
+    // a crab pauses now and then, but within a few seconds one has walked
+    await expect.poll(async () => {
+      const c = await read();
+      return c.crabs.some((cr, i) => Math.abs(cr.x - a.crabs[i].x) > 3);
+    }, { timeout: 8000 }).toBe(true);
+  });
+
+  test("the names follow the language", async ({ page }) => {
+    await openScene(page, { width: 1440, lang: "nb" });
+    const names = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene text.geo-label")).map((t) => t.textContent)
+      .concat(document.querySelector(".geo-basement-label").textContent.trim()));
+    const nb = await names();
+    for (const n of ["Havbunn", "Kalkstein", "Olje", "Olje–vann-kontakt", "Grunnfjell: granitt", "ROGALAND GP"]) expect(nb).toContain(n);
+    await page.click(".lang-toggle");
+    await expect.poll(names).toContain("Seabed");
+    const en = await names();
+    for (const n of ["Limestone", "Oil", "Oil–water contact", "Basement: granite"]) expect(en).toContain(n);
+    await expect(page.locator(".geo-scene")).toHaveAttribute("aria-label", /North Sea/);
+  });
+
+  test("the drawing is redrawn to fit when the window changes size", async ({ page }) => {
+    await openScene(page, { width: 1440 });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect.poll(() => page.evaluate(() => parseFloat(document.querySelector(".geo-scene").style.width))).toBe(1100);
+    const r = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, page: document.documentElement.clientWidth }));
+    expect(r.wide).toBe(r.page);
+  });
+
+  test("on a phone the drawing is left out and Bakgrunn ends as before", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PAGE_URL);
+    await expect(page.locator(".geo-scene")).toBeHidden();
+    await expect(page.locator(".geo-basement-label")).toBeHidden();
+    const r = await page.evaluate(() => ({
+      pad: getComputedStyle(document.getElementById("bakgrunn")).paddingBottom,
+      granite: getComputedStyle(document.getElementById("kontakt"), "::before").backgroundImage,
+      wide: document.documentElement.scrollWidth,
+    }));
+    expect(r.pad).not.toBe("420px");
+    expect(r.granite).not.toContain("data:");
+    expect(r.wide).toBe(390);
+  });
+});
