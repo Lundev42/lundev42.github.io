@@ -2108,7 +2108,7 @@
        page's layout). The seabed runs through the first "Les mer", the
        layers go down to tilted blocks of gneiss that run on down behind Ta
        kontakt, and a platform right of the text drills into a dome of chalk
-       over a pillow of salt. Across the page everything is placed as a share
+       over a dome of salt. Across the page everything is placed as a share
        of the page's width, so the drawing holds still when the page is
        zoomed. The rocks are painted in flat, muted colours with no outlines,
        and nothing of them is drawn behind the text: they stop short of it,
@@ -2152,7 +2152,6 @@
       --geo-fos-hi: rgba(255, 248, 230, 0.55);
       --geo-fos-a: 0.78;
       --geo-fos-shadow: rgba(0, 0, 0, 0.5);
-      --geo-bone: rgba(236, 222, 196, 0.55);
       --geo-lfos: rgba(242, 238, 228, 0.6);
       --geo-sand: #d9be7c;
       --geo-carb: #c9d6ea;
@@ -2171,18 +2170,14 @@
       --geo-gas: #f6e8cc;
       --geo-ekofisk-ink: #ff8f83;
       --geo-tor-ink: #8db8ff;
-      /* the salt's facets and flow bands */
-      /* the salt: its light top and dark foot, its pale core, and the flow
-         bands' shadows, pale lines and lighter strips */
-      --geo-salt-top: rgba(255, 255, 255, 0.05);
-      --geo-salt-foot: rgba(0, 0, 0, 0.2);
-      --geo-salt-core: rgba(255, 255, 255, 0.07);
-      --geo-salt-sh: rgba(0, 0, 0, 0.2);
-      --geo-salt-hi: rgba(255, 255, 255, 0.12);
-      --geo-salt-lt: rgba(255, 255, 255, 0.045);
-      --geo-salt-rim: rgba(255, 255, 255, 0.06);
-      --geo-fct-l: rgba(255, 255, 255, 0.1);
-      --geo-fct-d: rgba(0, 0, 0, 0.17);
+      /* the salt: its bands of tone, top to foot, its lit and shaded faces
+         and the line along its top */
+      --geo-salt-b0: rgba(255, 255, 255, 0.12);
+      --geo-salt-b1: rgba(255, 255, 255, 0.06);
+      --geo-salt-b2: rgba(255, 255, 255, 0.015);
+      --geo-salt-b3: rgba(0, 0, 0, 0.05);
+      --geo-salt-b4: rgba(0, 0, 0, 0.11);
+      --geo-salt-rim: rgba(255, 255, 255, 0.34);
       --geo-bfct-l: rgba(255, 226, 204, 0.065);
       --geo-bfct-d: rgba(0, 0, 0, 0.16);
       /* the gneiss: dark brown, with darker and paler bands and thin pink
@@ -2246,7 +2241,6 @@
       --geo-fos-hi: rgba(255, 255, 255, 0.85);
       --geo-fos-a: 0.85;
       --geo-fos-shadow: rgba(46, 32, 12, 0.32);
-      --geo-bone: rgba(92, 72, 44, 0.62);
       --geo-lfos: rgba(30, 36, 50, 0.55);
       --geo-sand: #9c7a3c;
       --geo-carb: #7f95b5;
@@ -2265,15 +2259,12 @@
       --geo-gas: #fffaf0;
       --geo-ekofisk-ink: #b3261e;
       --geo-tor-ink: #1f4fa8;
-      --geo-salt-top: rgba(255, 255, 255, 0.3);
-      --geo-salt-foot: rgba(40, 50, 70, 0.14);
-      --geo-salt-core: rgba(255, 255, 255, 0.32);
-      --geo-salt-sh: rgba(50, 60, 80, 0.11);
-      --geo-salt-hi: rgba(255, 255, 255, 0.55);
-      --geo-salt-lt: rgba(255, 255, 255, 0.2);
-      --geo-salt-rim: rgba(255, 255, 255, 0.35);
-      --geo-fct-l: rgba(255, 255, 255, 0.4);
-      --geo-fct-d: rgba(40, 50, 70, 0.13);
+      --geo-salt-b0: rgba(255, 255, 255, 0.45);
+      --geo-salt-b1: rgba(255, 255, 255, 0.24);
+      --geo-salt-b2: rgba(255, 255, 255, 0.08);
+      --geo-salt-b3: rgba(50, 60, 80, 0.04);
+      --geo-salt-b4: rgba(50, 60, 80, 0.1);
+      --geo-salt-rim: rgba(255, 255, 255, 0.9);
       --geo-bfct-l: rgba(255, 245, 235, 0.22);
       --geo-bfct-d: rgba(40, 24, 12, 0.11);
       --geo-gn: rgba(112, 72, 44, 0.42);
@@ -2353,28 +2344,15 @@
     .geo-lens { fill: var(--geo-sand); fill-opacity: 0.1; }
     .geo-carb { fill: var(--geo-carb); fill-opacity: 0.08; }
 
-    /* the salt: big facets in a few greys, and flow bands */
-    .geo-salt-depth { fill: url(#geo-salt-depth); }
-    .geo-salt-g0 { stop-color: var(--geo-salt-top); }
-    .geo-salt-g1 { stop-color: rgba(0, 0, 0, 0); }
-    .geo-salt-g2 { stop-color: var(--geo-salt-foot); }
-    .geo-salt-core { fill: url(#geo-salt-core); }
-    .geo-salt-c0 { stop-color: rgba(255, 255, 255, 0); }
-    .geo-salt-c1 { stop-color: var(--geo-salt-core); }
-    .geo-salt-sh { fill: var(--geo-salt-sh); }
-    .geo-salt-sh.is-soft { opacity: 0.55; }
-    .geo-salt-sh.is-softer { opacity: 0.22; }
-    .geo-salt-hi { fill: none; stroke: var(--geo-salt-hi); stroke-width: 1.1; stroke-linejoin: round; }
-    .geo-salt-lt { fill: var(--geo-salt-lt); }
-    .geo-salt-rim { fill: var(--geo-salt-rim); }
-    /* low-poly facets in the salt and in the basement's blocks, lit from
+    /* the salt: flat bands of tone, and a crisp pale line along its top */
+    .geo-salt-b.is-0 { fill: var(--geo-salt-b0); }
+    .geo-salt-b.is-1 { fill: var(--geo-salt-b1); }
+    .geo-salt-b.is-2 { fill: var(--geo-salt-b2); }
+    .geo-salt-b.is-3 { fill: var(--geo-salt-b3); }
+    .geo-salt-b.is-4 { fill: var(--geo-salt-b4); }
+    .geo-salt-rim { fill: none; stroke: var(--geo-salt-rim); stroke-width: 1; stroke-linejoin: round; }
+    /* low-poly facets in the basement's blocks, lit from
        the upper left */
-    .geo-facet.is-l1 { fill: var(--geo-fct-l); fill-opacity: 0.33; }
-    .geo-facet.is-l2 { fill: var(--geo-fct-l); fill-opacity: 0.66; }
-    .geo-facet.is-l3 { fill: var(--geo-fct-l); }
-    .geo-facet.is-d1 { fill: var(--geo-fct-d); fill-opacity: 0.33; }
-    .geo-facet.is-d2 { fill: var(--geo-fct-d); fill-opacity: 0.66; }
-    .geo-facet.is-d3 { fill: var(--geo-fct-d); }
     .geo-bfacet.is-l1 { fill: var(--geo-bfct-l); fill-opacity: 0.33; }
     .geo-bfacet.is-l2 { fill: var(--geo-bfct-l); fill-opacity: 0.66; }
     .geo-bfacet.is-l3 { fill: var(--geo-bfct-l); }
@@ -2427,29 +2405,8 @@
     .geo-fos-0 { stop-color: var(--geo-fos-light); }
     .geo-fos-1 { stop-color: var(--geo-fos-mid); }
     .geo-fos-2 { stop-color: var(--geo-fos-deep); }
-    .geo-fin path {
-      fill: var(--geo-fos-mid);
-      fill-opacity: 0.1;
-      stroke: var(--geo-fos-deep);
-      stroke-opacity: 0.5;
-      stroke-width: 0.7;
-      stroke-dasharray: 1.6 1.8;
-      vector-effect: non-scaling-stroke;
-    }
-    .geo-bones { opacity: var(--geo-fos-a); }
-    .geo-bones path { fill: url(#geo-bone-shade); stroke: var(--geo-fos-ink); stroke-width: 0.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-    .geo-bone-lines { opacity: var(--geo-fos-a); }
-    /* white-line fossils on the left (dark ink in the light theme) */
-    .geo-lfos path { fill: none; stroke: var(--geo-lfos); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-    .geo-lfos .geo-lfos-am { stroke-width: 0.9; }
-    .geo-bone-lines path {
-      fill: none;
-      stroke: var(--geo-fos-mid);
-      stroke-width: 0.85;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      vector-effect: non-scaling-stroke;
-    }
+    /* white-line ammonites (dark ink in the light theme) */
+    .geo-lfos path { fill: none; stroke: var(--geo-lfos); stroke-width: 0.9; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 
     /* faults (a fine dark line tapering out at both ends, no arrows) and the
        small fractures over the crest */
@@ -2486,17 +2443,17 @@
     .geo-label.is-owc { font-style: italic; }
     .geo-bracket { fill: none; stroke: var(--geo-label); stroke-opacity: 0.6; stroke-width: 1; }
 
-    /* the platform and the supply boat, a little in 3D and in bright
+    /* the platform and the supply boat, a little in 3D, in muted, worn
        colours: each box a front, a lit top and a shaded side; the legs and
        tanks shaded round. Under the water they are dimmed. */
     .geo-scene {
       --geo-sea: #2f8fca;          /* the sea line's colour (.ocean's --ocean) */
-      --geo-leg: #8e98a5;
-      --geo-leg-band: #e47b2e;
+      --geo-leg: #7f8791;
+      --geo-leg-band: #b8682f;
       --geo-stone: #5f5b55;
       --geo-stone-hi: rgba(255, 255, 255, 0.16);
       --geo-inner-0: #3a2c1d;
-      --geo-inner-1: #b97a35;
+      --geo-inner-1: #9e6c34;
       --geo-kit: rgba(20, 16, 12, 0.55);
       --geo-leg-wet: #3f6470;
     }
@@ -2519,26 +2476,26 @@
       .geo-cyl .t { fill: color-mix(in srgb, var(--bc) 70%, #fff); }
     }
     [data-mode="light"] .geo-box path { stroke: rgba(30, 36, 48, 0.42); stroke-width: 0.5; stroke-linejoin: round; }
-    .geo-box.is-deck { --bc: #a3adb9; }
-    .geo-box.is-deck2 { --bc: #7a8491; }
-    .geo-box.is-proc { --bc: #e3a13c; }
-    .geo-box.is-mod { --bc: #c4cad2; }
-    .geo-box.is-floor { --bc: #8f9aa7; }
-    .geo-box.is-dfloor { --bc: #d8573a; }
-    .geo-box.is-lq { --bc: #edf0f4; }
-    .geo-box.is-heli { --bc: #56705f; }
-    .geo-box.is-crane,
-    .geo-box.is-ship { --bc: #f2c230; }
-    .geo-box.is-ship-roof { --bc: #f4f5f7; }
-    .geo-box.is-funnel { --bc: #3b424c; }
-    .geo-box.is-cargo-a { --bc: #3f7fc4; }
-    .geo-box.is-cargo-b { --bc: #5aa66c; }
-    .geo-box.is-cargo-c { --bc: #e8862f; }
+    /* (the platform weathered and a little dimmed by years at sea; the boat
+       kept in good paint) */
+    .geo-box.is-deck { --bc: #8b9299; }
+    .geo-box.is-deck2 { --bc: #656c74; }
+    .geo-box.is-proc { --bc: #a29a8b; }
+    .geo-box.is-mod { --bc: #979da3; }
+    .geo-box.is-floor { --bc: #78808a; }
+    .geo-box.is-dfloor { --bc: #9f5440; }
+    .geo-box.is-lq { --bc: #c9c6be; }
+    .geo-box.is-heli { --bc: #4b5a4f; }
+    .geo-box.is-crane { --bc: #c9a13c; }
+    .geo-box.is-ship { --bc: #e3b33a; }
+    .geo-box.is-ship-roof { --bc: #dedcd6; }
+    .geo-box.is-funnel { --bc: #4a4f56; }
+    .geo-box.is-soot { --bc: #1e2227; }
     .geo-cyl .f, .geo-cyl .t { fill: var(--bc); }
-    .geo-cyl.is-tank { --bc: #e2e6eb; }
+    .geo-cyl.is-tank { --bc: #b2b6b9; }
     .geo-cyl.is-stack { --bc: #3d434c; }
     .geo-cyl.is-stack .t { fill: #15181d; }
-    .geo-cyl.is-crane { --bc: #f2c230; }
+    .geo-cyl.is-crane { --bc: #c9a13c; }
     .geo-cyl-shade { fill: url(#geo-cyl); }
     .geo-cyl-0 { stop-color: #000; stop-opacity: 0.3; }
     .geo-cyl-1 { stop-color: #fff; stop-opacity: 0.24; }
@@ -2562,13 +2519,23 @@
     .geo-inner-1 { stop-color: var(--geo-inner-1); }
     .geo-inner-kit { fill: var(--geo-kit); }
     .geo-truss { fill: none; stroke: var(--geo-steel); stroke-width: 0.8; stroke-opacity: 0.85; stroke-linecap: round; }
-    .geo-pipes { fill: none; stroke: rgba(70, 40, 6, 0.5); stroke-width: 0.7; }
-    .geo-lq-band { fill: #d8473a; }
-    .geo-windows { fill: #ffd98a; fill-opacity: 0.9; }
+    .geo-pipes { fill: none; stroke: rgba(46, 50, 56, 0.62); }
+    .geo-lq-band { fill: #a54a3c; }
+    .geo-windows { fill: #f4cf86; fill-opacity: 0.85; }
+    .geo-windows.is-dark { fill: #2a3038; fill-opacity: 0.85; }
     [data-mode="light"] .geo-windows { fill: #3e4a5c; fill-opacity: 0.75; }
-    .geo-heli-ring { fill: none; stroke: #f2c230; }
-    .geo-lifeboat { fill: #ff8a2a; }
-    .geo-derrick { fill: none; stroke: #e6ebf0; stroke-width: 0.9; stroke-linecap: round; }
+    .geo-heli-ring { fill: none; stroke: #c9a43c; }
+    .geo-lifeboat { fill: #d4762f; }
+    .geo-derrick { fill: none; stroke: #bcc3ca; stroke-width: 0.9; stroke-linecap: round; }
+    /* wear: panel seams, grime at the modules' feet, rust run down from
+       edges, and weed and barnacles on the legs round the splash zone */
+    .geo-rig { --geo-steel: #a7afb8; --geo-crane: #c9a13c; }
+    [data-mode="light"] .geo-rig { --geo-steel: #56637a; }
+    .geo-clad { fill: none; stroke: rgba(20, 16, 12, 0.22); stroke-width: 0.5; }
+    .geo-grime { fill: rgba(28, 20, 12, 0.24); }
+    .geo-rust { fill: none; stroke: #7a4526; stroke-opacity: 0.5; stroke-linecap: round; }
+    .geo-hand { stroke-opacity: 0.55; }
+    .geo-leg-growth { fill: #2f3b2a; fill-opacity: 0.55; }
     .geo-derrick.is-far { stroke-opacity: 0.4; }
     [data-mode="light"] .geo-derrick { stroke: #56637a; }
     .geo-crane { fill: none; stroke: var(--geo-crane); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -2605,14 +2572,17 @@
 
     /* the supply boat: a red hull with a white stripe, a dark deck aft and
        a yellow superstructure forward. Below the water line it is dimmed */
-    .geo-hull { fill: #d23a2c; }
-    .geo-hull-top { fill: #e45c4c; }
-    .geo-hull-deck { fill: #4c3634; }
-    .geo-hull-wall { fill: #a32a21; }
-    .geo-hull-stripe { fill: #f3efe8; }
-    .geo-hull-boot { fill: #3d1512; }
+    .geo-hull { fill: #bf3a2e; }
+    .geo-hull-top { fill: #cf4e41; }
+    .geo-hull-deck { fill: #4a3936; }
+    .geo-hull-wall { fill: #922c23; }
+    .geo-hull-stripe { fill: #ece7de; }
+    .geo-hull-boot { fill: #3a1815; }
+    .geo-hull-strake { fill: none; stroke: rgba(40, 8, 6, 0.45); stroke-width: 0.8; stroke-linecap: round; }
+    .geo-hull-anchor { fill: #4a1b16; }
     .geo-ship-windows { fill: #1c2633; }
-    .geo-mast { fill: none; stroke: #f4f5f7; stroke-width: 0.8; stroke-linecap: round; }
+    .geo-radar { fill: none; stroke: #2b3139; stroke-linecap: round; }
+    .geo-mast { fill: none; stroke: #a9b0b8; stroke-width: 0.8; stroke-linecap: round; }
     [data-mode="light"] .geo-mast { stroke: #56637a; }
     .geo-ship.is-wet { opacity: 0.42; }
 
@@ -2621,115 +2591,71 @@
     .geo-sea-ln,
     .geo-sea-glow { fill: none; stroke: var(--geo-sea); stroke-linecap: round; stroke-linejoin: round; }
     .geo-sea-ln { stroke-width: 2; stroke-opacity: 0.8; }
-    .geo-sea-glint { fill: none; stroke: var(--geo-sea); stroke-width: 1.4; stroke-opacity: 0.28; stroke-linecap: round; stroke-linejoin: round; }
     .geo-sea-glow { stroke-width: 5; stroke-opacity: 0.16; }
     .geo-drop { fill: #cfe9f8; }
     [data-mode="light"] .geo-drop { fill: #5a9bd0; }
 
-    /* ── the sunset over the sea (fourth rework): a twilight sky, slate blue
-       where it fades into the page and amber at the horizon, a low sun, and
-       layered clouds lit from below; the far sea between the horizon and the
-       water line, with the sun's glitter on it; a crisp light crest along
-       the line; teal water under it that darkens to navy at the seabed, with
-       sunbeams slanting down through it; and the seabed seen from a little
-       above, with subsea kit, pipelines and small life on it ── */
+    /* ── the sky and the sea (fifth rework): one calm sky colour, a little
+       lighter than the page and tinted by it, fading in from the page only
+       at its top; the far sea between the horizon and the water line, its
+       surface seen from a little above, in rows of low waves that deepen
+       towards us, light along their crests; a crisp light crest along the
+       line; teal water under it that darkens to navy at the seabed; and the
+       seabed seen from a little above, with pipelines and small life ── */
     .geo-scene {
-      --sky-0: #222b44; --sky-0a: 0;
-      --sky-1: #26304b; --sky-1a: 0.5;
-      --sky-2: #2d3654; --sky-2a: 0.82;
-      --sky-3: #4a4565; --sky-3a: 0.9;
-      --sky-4: #a6616a; --sky-4a: 0.93;
-      --sky-5: #ec9450; --sky-5a: 0.96;
-      --sun-glow: #ffc277;
-      --sun-glow-2: #f0955a;
-      --hor-glow: #ffae66;
-      --sun-0: #fff4d8;
-      --sun-1: #ffc170;
-      --cloud-0: #2f3552; --cloud-1: #3d3c5c; --cloud-2: #9c5a62; --cloud-3: #f39d5f;
-      --cloudfar-0: #9a6272; --cloudfar-1: #df8a5c; --cloudfar-2: #ffbc72;
-      --surf-0: #e39258; --surf-1: #6e5770; --surf-2: #224d68; --surf-3: #1a4a66;
-      --surf-cap: #ffd9a6;
-      --glitter: #ffe2aa;
+      --sky: #2c3540; --sky-a: 0.94;
+      --surf-far: #34505e;
+      --surf-near: #0e2f43;
+      --surf-row: 0.3;
+      --surf-crest: #a9dcea;
+      --horizon: #6f8a98;
       --crest: #c8f3ff;
       --water-0: #5fd2df; --water-1: #2a8f9f; --water-2: #145f75; --water-3: #0b2442;
       --haze: #091c34;
-      --ray: #fff0d2;
-      --ray-2: #c9efff;
       --sand-back: #2c5660;
       --sand-front: #5d5a43;
       --sand-edge: #e6cf96;
       --sand-rip: #ead6a4;
       --pipe: #46505d;
       --pipe-hi: #b7c3cf;
-      --umbilical: #e2a43a;
-      --frame: #f2c230;
       --weed: #6fae7a;
       --star: #f07a4a;
       --anem: #ee8fae;
     }
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      .geo-scene { --sky: color-mix(in srgb, var(--bg-primary) 38%, #3d4e62); }
+    }
     [data-mode="light"] .geo-scene {
-      --sky-0: #c3cfe6; --sky-0a: 0;
-      --sky-1: #bfcbe6; --sky-1a: 0.42;
-      --sky-2: #b9c7e6; --sky-2a: 0.7;
-      --sky-3: #d2c3dc; --sky-3a: 0.84;
-      --sky-4: #f0bfa3; --sky-4a: 0.92;
-      --sky-5: #f6ad78; --sky-5a: 0.96;
-      --sun-glow: #ffd79a;
-      --sun-glow-2: #ffb47a;
-      --hor-glow: #ffc58c;
-      --sun-0: #fffbea;
-      --sun-1: #ffd48a;
-      --cloud-0: #a3aec9; --cloud-1: #b9b3cc; --cloud-2: #e9b597; --cloud-3: #ffd2a0;
-      --cloudfar-0: #e1b9b4; --cloudfar-1: #f4c59f; --cloudfar-2: #ffdcae;
-      --surf-0: #f2c9a7; --surf-1: #c5c4d3; --surf-2: #7fb0c6; --surf-3: #5c98b5;
-      --surf-cap: #ffffff;
-      --glitter: #fff6dc;
+      --sky: #cdd7e2; --sky-a: 0.95;
+      --surf-far: #a7c3d1;
+      --surf-near: #3f7f9f;
+      --surf-row: 0.24;
+      --surf-crest: #ffffff;
+      --horizon: #eef3f7;
       --crest: #ffffff;
       --water-0: #9ad8e2; --water-1: #5fb3c6; --water-2: #3f8db0; --water-3: #2a5f8f;
       --haze: #2a5f8f;
-      --ray: #ffffff;
-      --ray-2: #f2fbff;
       --sand-back: #7fa3ad;
       --sand-front: #b59f6e;
       --sand-edge: #8a6d36;
       --sand-rip: #f4e6c2;
       --pipe: #56606e;
       --pipe-hi: #eef2f6;
-      --umbilical: #d08a1c;
-      --frame: #d9a400;
       --weed: #3f8a52;
       --star: #d9582a;
       --anem: #d4668a;
     }
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      [data-mode="light"] .geo-scene { --sky: color-mix(in srgb, var(--bg-primary) 42%, #b7c8d9); }
+    }
     .geo-sky { fill: url(#geo-sky-g); }
-    .geo-sky-0 { stop-color: var(--sky-0); stop-opacity: var(--sky-0a); }
-    .geo-sky-1 { stop-color: var(--sky-1); stop-opacity: var(--sky-1a); }
-    .geo-sky-2 { stop-color: var(--sky-2); stop-opacity: var(--sky-2a); }
-    .geo-sky-3 { stop-color: var(--sky-3); stop-opacity: var(--sky-3a); }
-    .geo-sky-4 { stop-color: var(--sky-4); stop-opacity: var(--sky-4a); }
-    .geo-sky-5 { stop-color: var(--sky-5); stop-opacity: var(--sky-5a); }
-    .geo-sunglow-0 { stop-color: var(--sun-glow); stop-opacity: 0.5; }
-    .geo-sunglow-1 { stop-color: var(--sun-glow-2); stop-opacity: 0.2; }
-    .geo-sunglow-2 { stop-color: var(--sun-glow-2); stop-opacity: 0; }
-    .geo-horglow-0 { stop-color: var(--hor-glow); stop-opacity: 0.5; }
-    .geo-horglow-1 { stop-color: var(--hor-glow); stop-opacity: 0.17; }
-    .geo-horglow-2 { stop-color: var(--hor-glow); stop-opacity: 0; }
-    .geo-sun-0 { stop-color: var(--sun-0); }
-    .geo-sun-1 { stop-color: var(--sun-1); }
-    .geo-cloud-0 { stop-color: var(--cloud-0); stop-opacity: 0.88; }
-    .geo-cloud-1 { stop-color: var(--cloud-1); stop-opacity: 0.9; }
-    .geo-cloud-2 { stop-color: var(--cloud-2); stop-opacity: 0.92; }
-    .geo-cloud-3 { stop-color: var(--cloud-3); stop-opacity: 0.95; }
-    .geo-cloudfar-0 { stop-color: var(--cloudfar-0); stop-opacity: 0.5; }
-    .geo-cloudfar-1 { stop-color: var(--cloudfar-1); stop-opacity: 0.66; }
-    .geo-cloudfar-2 { stop-color: var(--cloudfar-2); stop-opacity: 0.8; }
-    .geo-surf-band { fill: url(#geo-surf-g); }
-    .geo-surf-0 { stop-color: var(--surf-0); stop-opacity: 0.72; }
-    .geo-surf-1 { stop-color: var(--surf-1); stop-opacity: 0.6; }
-    .geo-surf-2 { stop-color: var(--surf-2); stop-opacity: 0.72; }
-    .geo-surf-3 { stop-color: var(--surf-3); stop-opacity: 0.82; }
-    .geo-surf-caps { fill: none; stroke: var(--surf-cap); stroke-opacity: 0.45; stroke-width: 1; stroke-linecap: round; }
-    .geo-surf-glitter { fill: none; stroke: var(--glitter); stroke-opacity: 0.85; stroke-linecap: round; }
+    .geo-sky-0 { stop-color: var(--sky); stop-opacity: 0; }
+    .geo-sky-1,
+    .geo-sky-2 { stop-color: var(--sky); stop-opacity: var(--sky-a); }
+    .geo-surf-far { fill: var(--surf-far); }
+    .geo-swell-f { fill: var(--surf-near); fill-opacity: var(--surf-row); }
+    .geo-swell-c { fill: none; stroke: var(--surf-crest); opacity: 0.5; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-horizon { fill: none; stroke: var(--horizon); stroke-opacity: 0.5; stroke-width: 1; }
     .geo-crest use { fill: none; stroke: var(--crest); stroke-width: 1.1; stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; }
     .geo-sea-water { fill: url(#geo-sea-depth); }
     .geo-sea-d0 { stop-color: var(--water-0); stop-opacity: 0.55; }
@@ -2740,15 +2666,6 @@
     .geo-haze-0 { stop-color: var(--haze); stop-opacity: 0; }
     .geo-haze-1 { stop-color: var(--haze); stop-opacity: 0.34; }
     [data-mode="light"] .geo-haze-1 { stop-opacity: 0.2; }
-    .geo-godray { fill: url(#geo-godray-g); }
-    .geo-godray.is-0 { opacity: 0.45; }
-    .geo-godray.is-1 { opacity: 0.6; }
-    .geo-godray-0 { stop-color: var(--ray); stop-opacity: 0; }
-    .geo-godray-1 { stop-color: var(--ray); stop-opacity: 0.16; }
-    .geo-godray-2 { stop-color: var(--ray-2); stop-opacity: 0.07; }
-    .geo-godray-3 { stop-color: var(--ray-2); stop-opacity: 0; }
-    .geo-godrays { mix-blend-mode: screen; }
-    [data-mode="light"] .geo-godrays { mix-blend-mode: normal; opacity: 0.8; }
     .geo-sand-back { fill: var(--sand-back); fill-opacity: 0.5; }
     .geo-sand-front { fill: var(--sand-front); fill-opacity: 0.55; }
     .geo-sand-edge { fill: none; stroke: var(--sand-edge); stroke-opacity: 0.35; stroke-width: 1; stroke-linejoin: round; }
@@ -2756,11 +2673,6 @@
     .geo-weed { fill: none; stroke: var(--weed); stroke-opacity: 0.75; stroke-linecap: round; }
     .geo-pipe-sub { fill: none; stroke: var(--pipe); stroke-linecap: round; stroke-linejoin: round; }
     .geo-pipe-sub-hi { fill: none; stroke: var(--pipe-hi); stroke-opacity: 0.45; stroke-linecap: round; stroke-linejoin: round; }
-    .geo-umbilical { fill: none; stroke: var(--umbilical); stroke-opacity: 0.85; stroke-linecap: round; }
-    .geo-box.is-sub { --bc: #74808d; }
-    .geo-box.is-tree { --bc: #c9d0d8; }
-    .geo-sub-frame { fill: none; stroke: var(--frame); stroke-linecap: round; stroke-linejoin: round; }
-    .geo-sub-valve { fill: #d8513e; }
     .geo-star { fill: var(--star); fill-opacity: 0.85; }
     .geo-anem { fill: var(--anem); fill-opacity: 0.8; stroke: var(--anem); stroke-opacity: 0.8; stroke-linecap: round; }
 
@@ -2777,13 +2689,23 @@
     [data-mode="light"] .geo-lampglow.is-inner { display: none; }
     [data-mode="light"] .geo-lights { mix-blend-mode: normal; opacity: 0.6; }
     .geo-halo { fill: url(#geo-halo); }
-    .geo-halo-0 { stop-color: #ffcf7a; stop-opacity: 0.2; }
-    .geo-halo-1 { stop-color: #ff9f45; stop-opacity: 0.07; }
+    .geo-halo-0 { stop-color: #ffcf7a; stop-opacity: 0.12; }
+    .geo-halo-1 { stop-color: #ff9f45; stop-opacity: 0.045; }
     .geo-halo-2 { stop-color: #ff9f45; stop-opacity: 0; }
-    .geo-ray { fill: url(#geo-ray); }
-    .geo-ray-0 { stop-color: #ffe4b0; stop-opacity: 0.12; }
-    .geo-ray-1 { stop-color: #ffe4b0; stop-opacity: 0; }
-    .geo-beam { fill: url(#geo-beam); }
+    /* (under the water: the light the platform's lamps give the water under
+       it, and a little further down under each lamp) */
+    [data-mode="light"] .geo-underlight { opacity: 0.45; }
+    .geo-pool { fill: url(#geo-pool); }
+    .geo-pool-0 { stop-color: #ffe2a8; stop-opacity: 0.24; }
+    .geo-pool-1 { stop-color: #f1d7a0; stop-opacity: 0.13; }
+    .geo-pool-2 { stop-color: #bfd8c8; stop-opacity: 0.04; }
+    .geo-pool-3 { stop-color: #bfd8c8; stop-opacity: 0; }
+    .geo-ray { fill: url(#geo-ray); fill-opacity: 0.75; }
+    .geo-ray.is-core { fill-opacity: 1; }
+    .geo-ray-0 { stop-color: #ffe4b0; stop-opacity: 0.16; }
+    .geo-ray-1 { stop-color: #e9e2b8; stop-opacity: 0; }
+    .geo-beam { fill: url(#geo-beam); fill-opacity: 0.32; }
+    .geo-beam.is-core { fill-opacity: 0.5; }
     .geo-beam-0 { stop-color: #fff0c8; stop-opacity: 0.4; }
     .geo-beam-1 { stop-color: #ffd890; stop-opacity: 0.06; }
     .geo-spot { fill: url(#geo-spot); }
@@ -2791,8 +2713,8 @@
     .geo-spot-1 { stop-color: #ffcf80; stop-opacity: 0; }
     .geo-lampglow { fill: url(#geo-lampglow); }
     .geo-lampglow.is-red { fill: url(#geo-lampglow-red); }
-    .geo-lampglow.is-inner { opacity: 0.7; }
-    .geo-lampglow.is-deck { opacity: 0.75; }
+    .geo-lampglow.is-inner { opacity: 0.55; }
+    .geo-lampglow.is-deck { opacity: 0.55; }
     .geo-lg-0 { stop-color: #fff6dc; stop-opacity: 0.9; }
     .geo-lg-1 { stop-color: #ffcf7a; stop-opacity: 0.35; }
     .geo-lg-2 { stop-color: #ffb04a; stop-opacity: 0; }
@@ -2800,10 +2722,10 @@
     .geo-lr-1 { stop-color: #ff5a4a; stop-opacity: 0; }
     .geo-bulb { fill: #fff6dc; }
     .geo-bulb.is-red { fill: #ff6a5a; }
-    .geo-fl-0 { stop-color: #ffb050; stop-opacity: 0.32; }
-    .geo-fl-1 { stop-color: #ff8a30; stop-opacity: 0.12; }
+    .geo-fl-0 { stop-color: #ffb050; stop-opacity: 0.26; }
+    .geo-fl-1 { stop-color: #ff8a30; stop-opacity: 0.09; }
     .geo-fl-2 { stop-color: #ff8a30; stop-opacity: 0; }
-    .geo-reflect { fill: none; stroke: #ffaa50; stroke-opacity: 0.3; stroke-linecap: round; }
+    .geo-reflect { fill: none; stroke: #ffb35c; stroke-opacity: 0.42; stroke-linecap: round; }
 
     /* the well: the open hole behind the bit, casing strings that get a
        little narrower with depth (each run in from the top once the bit has
@@ -5391,9 +5313,9 @@
               <!-- The rocks under the sea (drawn by assets/js/subsurface.js):
                    the seabed through the first "Les mer", the layers down to
                    the tilted blocks of gneiss where Ta kontakt begins, a dome
-                   of chalk over a pillow of salt with oil in it, a platform
+                   of chalk over a dome of salt with oil in it, a platform
                    drilling into it, and a supply boat. -->
-              <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av gneis, brutt opp i skråstilte blokker. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen mens du blar nedover, og et forsyningsskip ligger ved siden av." data-i18n-aria-label="geo.aria" hidden>
+              <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av gneis, brutt opp i skråstilte blokker. Til høyre løfter en saltdom kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen mens du blar nedover, og et forsyningsskip ligger ved siden av." data-i18n-aria-label="geo.aria" hidden>
                 <svg class="geo-rock" aria-hidden="true" focusable="false"></svg>
                 <svg class="geo-front" aria-hidden="true" focusable="false"></svg>
               </div>
@@ -5441,7 +5363,7 @@
     {
       "nb": {
         "nav.home": "Hjem",
-        "geo.aria": "Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av gneis, brutt opp i skråstilte blokker. Til høyre løfter en saltpute kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen mens du blar nedover, og et forsyningsskip ligger ved siden av.",
+        "geo.aria": "Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av gneis, brutt opp i skråstilte blokker. Til høyre løfter en saltdom kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen mens du blar nedover, og et forsyningsskip ligger ved siden av.",
         "geo.seabed": "Havbunn",
         "geo.salt": "Salt",
         "geo.zkalk": "Kalkstein",
@@ -5525,7 +5447,7 @@
       },
       "en": {
         "nav.home": "Home",
-        "geo.aria": "Drawing of the rocks under the North Sea: the seabed and the layers below it, down to a basement of gneiss broken into tilted blocks. On the right a pillow of salt lifts the chalk of the Ekofisk and Tor formations into a dome, cut by a few faults. Under a small pocket of gas there is oil in the Ekofisk Formation, a tight zone below it, and richer oil in the Tor Formation. A platform drills a well down into the dome as you scroll, with a supply boat alongside.",
+        "geo.aria": "Drawing of the rocks under the North Sea: the seabed and the layers below it, down to a basement of gneiss broken into tilted blocks. On the right a dome of salt lifts the chalk of the Ekofisk and Tor formations into a dome, cut by a few faults. Under a small pocket of gas there is oil in the Ekofisk Formation, a tight zone below it, and richer oil in the Tor Formation. A platform drills a well down into the dome as you scroll, with a supply boat alongside.",
         "geo.seabed": "Seabed",
         "geo.salt": "Salt",
         "geo.zkalk": "Limestone",

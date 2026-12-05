@@ -111,12 +111,6 @@
     var u = x < xc ? d / wl : d / wr;
     return u >= 1 ? 0 : 0.5 * (1 + Math.cos(Math.PI * Math.pow(u, x < xc ? pl : pr)));
   }
-  // the hollows beside a salt dome, where the salt flowed away from
-  function rim(x, xc, wl, wr) {
-    var u = x < xc ? (xc - x) / wl : (x - xc) / wr;
-    var d = (u - 1.12) / 0.3;
-    return Math.exp(-d * d);
-  }
 
   /* ── the layers, top down. "of" names the group a formation belongs to ── */
   var UNITS = [
@@ -141,13 +135,24 @@
   var NU = UNITS.length; // tops 0 (the seabed) .. NU (the basement)
   var EK = 6, TZ = 7, TOR = 8, HOD = 9, SALT = 13;
   // how far each top is lifted at the crest of the dome (in 1/1600 of the
-  // page's width), and how wide its fold is. The salt rises little more
-  // than the layers on it: it pushes them up rather than through them. The
-  // Hordaland Gp's top lies flat: the dome dies out inside it.
-  var AMP = [0, 0, 69, 69.4, 69.8, 70.3, 72, 72.6, 73, 77, 82, 88, 96, 108, 0, 0, 0];
-  var WID = [0, 1, 1.03, 1.03, 1.02, 1.02, 1, 1, 1, 0.97, 0.94, 0.91, 0.88, 0.85, 0, 0, 0];
-  // a small second swell of salt far to the west, and how it fades upwards
-  var SW2 = [0, 0, 0.3, 0.3, 0.4, 0.5, 0.7, 0.8, 1, 2.2, 4.5, 9, 18, 40, 0, 0, 0];
+  // page's width), and how wide its fold is. The Hordaland Gp's top lies
+  // flat: the dome dies out inside it. (The Smith Bank Fm's and the salt's
+  // tops are drawn from the salt's own shape: see saltT.)
+  var AMP = [0, 0, 69, 69.4, 69.8, 70.3, 72, 72.6, 73, 77, 82, 88, 0, 0, 0, 0, 0];
+  var WID = [0, 1, 1.03, 1.03, 1.02, 1.02, 1, 1, 1, 0.97, 0.94, 0.91, 0, 0, 0, 0, 0];
+  // the Zechstein salt, as its thickness over its foot (in 1/1600 of the
+  // page's width) at x, a share of the width: it has flowed away from the
+  // flanks, where it lies thin, a little thicker in the east, with a low
+  // apron of it rising on the west; and it has gathered into a dome under
+  // the field, steep-walled, its top broad and rounded
+  var SALT_X = 0.722, SALT_HW = 0.0875, SALT_H = 113;
+  function saltT(f) {
+    var west = 14 + 32 * smooth((f - 0.33) / 0.2) + 18 * smooth((f - 0.56) / 0.07);
+    var east = 21 + 40 * (1 - smooth((f - 0.812) / 0.09));
+    var t = 0, d = Math.abs(f - SALT_X) / SALT_HW;
+    if (d < 1) t = SALT_H * Math.pow(1 - Math.pow(d, 2.2), 1 / 2.2);
+    return west + (east - west) * smooth((f - 0.62) / 0.21) + t;
+  }
   // gentle waviness of each top (px), much the same in neighbouring tops
   var NAMP = [0.8, 2.4, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 2, 2.2, 2.4, 2.4, 2.6, 2, 1, 1, 0];
   var NK = [0, 1, 2.6, 2.6, 2.6, 2.6, 2.6, 2.8, 3, 3.4, 4, 4.6, 5.2, 6, 7, 7.4, 0];
@@ -280,91 +285,6 @@
       };
     }
   };
-  /* ── the mosasaur, as a fossil skeleton. It returns { bone (filled), line
-       (stroked), soft (the faint outline of a fin) }, head to the right,
-       centred on 0,0 ── */
-  function spineAlong(pts, n) {
-    // n points spaced evenly along a polyline, each with its direction
-    var cum = [0], i;
-    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    var total = cum[cum.length - 1], out = [], j = 1;
-    for (i = 0; i < n; i++) {
-      var L = total * i / (n - 1);
-      while (j < cum.length - 1 && cum[j] < L) j++;
-      var f = (L - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1);
-      var a = pts[j - 1], b = pts[j];
-      out.push({ x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, a: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-    }
-    return out;
-  }
-  function bead(v, len, h) {
-    // a vertebra: a small rounded block along the backbone
-    var c = Math.cos(v.a), s = Math.sin(v.a), hl = len / 2, hh = h / 2;
-    function P(u, w) { return r1(v.x + u * c - w * s) + "," + r1(v.y + u * s + w * c); }
-    return "M" + P(-hl, -hh * 0.7) + " Q" + P(-hl, -hh) + " " + P(-hl * 0.6, -hh) + " L" + P(hl * 0.6, -hh) + " Q" + P(hl, -hh) + " " + P(hl, -hh * 0.7) +
-      " L" + P(hl, hh * 0.7) + " Q" + P(hl, hh) + " " + P(hl * 0.6, hh) + " L" + P(-hl * 0.6, hh) + " Q" + P(-hl, hh) + " " + P(-hl, hh * 0.7) + "Z";
-  }
-  function fan(x, y, a0, a1, n, len, taper) {
-    // the finger bones of a paddle: a fan of tapering lines with joints
-    var s = "";
-    for (var i = 0; i < n; i++) {
-      var a = a0 + (a1 - a0) * i / (n - 1), L = len * (1 - taper * Math.abs(i - (n - 1) * 0.35) / n);
-      var ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L;
-      s += "M" + r1(x) + "," + r1(y) + " L" + r1(ex) + "," + r1(ey);
-      for (var k = 1; k <= 3; k++) {
-        var q = k / 4, jx = x + Math.cos(a) * L * q, jy = y + Math.sin(a) * L * q;
-        s += "M" + r1(jx - Math.sin(a) * 0.7) + "," + r1(jy + Math.cos(a) * 0.7) + " L" + r1(jx + Math.sin(a) * 0.7) + "," + r1(jy - Math.cos(a) * 0.7);
-      }
-    }
-    return s;
-  }
-
-  // Mosasaur (Late Cretaceous): a long skull with an eye socket and teeth,
-  // a short neck, ribs, two pairs of paddles and a long tail that bends down
-  // into its fin. About 170 x 36 units.
-  function mosasaur() {
-    var bone = "", line = "", soft = "", i;
-    // skull and lower jaw, the eye socket and nostril left open
-    bone += "M40,-4.2 C46,-8.4 60,-8 76,-1.6 L76.4,-0.6 C66,-1.2 56,-0.6 47,0.6 C44,0.8 41,0.2 40,-1 Z";
-    bone += "M44.6,-3.4 a2.6,2.2 0 1 0 5.2,0 a2.6,2.2 0 1 0 -5.2,0 Z M60,-4.8 l6,1.6 l-6.4,-0.4 Z";
-    bone += "M41.4,1.8 C50,1.8 62,1.6 75,0.6 L74.6,1.6 C64,3.4 52,5.4 43.4,5 C41.8,4.8 41,3.6 41.4,1.8 Z";
-    for (i = 0; i < 8; i++) {
-      var tx = 50 + i * 3.1;
-      line += "M" + r1(tx) + "," + r1(-0.3 - i * 0.06) + " l0.5,1.3 M" + r1(tx + 1.4) + "," + r1(1.5 - i * 0.02) + " l0.4,-1.3";
-    }
-    // backbone: neck and trunk, then the tail bending down at its end
-    var sp = [];
-    for (i = 0; i <= 40; i++) {
-      var t = i / 40;
-      sp.push([39 - 132 * t, 0.4 + 1.6 * Math.sin(2.3 * Math.PI * t) * (1 - t) + (t > 0.74 ? 13 * Math.pow((t - 0.74) / 0.26, 1.7) : 0)]);
-    }
-    var vs = spineAlong(sp, 46);
-    for (i = 0; i < vs.length; i++) {
-      var q = i / (vs.length - 1);
-      bone += bead(vs[i], 2.3 * (1 - 0.35 * q), (i < 30 ? 3.3 : 3.3 - (i - 30) * 0.12) * (1 - 0.2 * q));
-      // short spines above the back, and below the tail
-      if (i > 2 && i < 40) line += "M" + r1(vs[i].x) + "," + r1(vs[i].y - 1.7) + " l" + r1(-0.9 + Math.sin(vs[i].a) * 0) + "," + r1(-(2.2 - q * 1.2));
-      if (i > 20 && i < 42) line += "M" + r1(vs[i].x) + "," + r1(vs[i].y + 1.6) + " l-0.8," + r1(1.8 - q);
-    }
-    // ribs: longest at mid-trunk
-    for (i = 4; i < 17; i++) {
-      var v = vs[i], L = 4 + 8.5 * Math.pow(Math.sin(Math.PI * (i - 3) / 14), 0.7);
-      line += "M" + r1(v.x) + "," + r1(v.y + 1.4) + " q-1.4," + r1(L * 0.55) + " -3.8," + r1(L);
-    }
-    // paddles: an arm bone and a fan of finger bones, inside a faint fin
-    line += "M31,2.4 L27,7.4 M29.6,2.6 L25.4,7" + fan(26, 7.4, 1.75, 2.45, 4, 10, 0.5);
-    soft += "M30.4,2.2 C34,10 26,19 16,19.6 C20,14 22,9 26.4,5.6 Z";
-    line += "M-12,2.6 L-15.4,6.6 M-13.2,2.8 L-16.8,6.2" + fan(-15.8, 6.6, 1.85, 2.5, 4, 7.4, 0.5);
-    soft += "M-12.6,2.4 C-10.6,8 -16,14 -23.4,14.4 C-20,10 -19,7.4 -15.6,5 Z";
-    // the tail fin: an upper lobe over the bent end of the tail
-    soft += "M-58,4.6 C-66,1 -80,-8 -92,-7.2 C-88,-1 -86,6 -93.4,13.6 C-84,11 -72,9 -60,7.6 Z";
-    return { bone: bone, line: line, soft: soft, len: 172, h: 34, cx: -8 };
-  }
-
-  /* ── the drill bit: a tricone bit, its tip at 0,0 and its pin (the thread
-       that screws it to the drill string) up, about 26 units tall. Its three
-       cones are drawn as toothed wheels, and each turns on its own as the bit
-       cuts ── */
   /* white-line fossils, drawn like a palaeontologist's sketch: lines only,
      no fill (white in the dark themes, dark ink in the light one) */
   // an ammonite of radius r: its coiled shell (each whorl a little over
@@ -381,54 +301,11 @@
     }
     return d + "M" + P(th1, R(th1 - 2 * Math.PI)) + " L" + P(th1, R(th1));
   }
-  // a plesiosaur's skeleton, lying on its side, head to the left: small
-  // skull, long neck, the ribs of its broad body, girdles, four paddles and
-  // a short tail. In its own units, about 126 long, round its middle
-  function plesiosaur() {
-    var d = "", q, sp = [];
-    function spine(t) { // t 0 (behind the skull) .. 1 (the tail's tip)
-      var x = -58 + 114 * t;
-      var y = t < 0.36 ? -10 * Math.pow(1 - t / 0.36, 1.5) + 1.2 * Math.sin(t * 9) : 0.8 * Math.sin((t - 0.36) * 6) + (t > 0.62 ? 3.4 * (t - 0.62) / 0.38 : 0);
-      return [x, y];
-    }
-    for (q = 0; q <= 60; q++) sp.push(spine(q / 60));
-    d += "M" + sp.map(xy).join(" L");
-    // vertebrae: short ticks across the neck, back and tail, smaller
-    // towards the tail's tip
-    for (q = 1; q < 58; q++) {
-      var t = q / 58, a = spine(t), c = spine(t + 0.004), dx = c[0] - a[0], dy = c[1] - a[1], ln = Math.sqrt(dx * dx + dy * dy) || 1;
-      var h = t < 0.36 ? 1.7 : t < 0.62 ? 2.2 : 2 * (1 - (t - 0.62) / 0.42);
-      d += "M" + xy([a[0] - dy / ln * h, a[1] + dx / ln * h]) + " L" + xy([a[0] + dy / ln * h * 0.6, a[1] - dx / ln * h * 0.6]);
-    }
-    // ribs, curving down and back from the back, longest in the middle
-    for (q = 0; q < 11; q++) {
-      var tr = 0.37 + q * 0.024, r0 = spine(tr), L = 6 + 6 * Math.sin(Math.PI * (q + 0.5) / 11);
-      d += "M" + xy([r0[0], r0[1] + 1]) + " Q" + xy([r0[0] + 2.6, r0[1] + L * 0.55]) + " " + xy([r0[0] + 4.2, r0[1] + L]);
-    }
-    // belly ribs (gastralia): short strokes along the belly
-    for (q = 0; q < 7; q++) { var gx = -12 + q * 3.4; d += "M" + xy([gx - 1.4, 11.6 + Math.sin(q) * 0.4]) + " L" + xy([gx + 1.6, 12.2]); }
-    // the shoulder and hip girdles
-    d += "M-21,4.6 C-19,2.4 -13,2.6 -11.5,5.2 C-13,8.2 -19.6,8.2 -21,4.6 Z";
-    d += "M8,4.4 C10,2.6 15.4,2.8 16.6,5 C15.2,7.6 9.4,7.6 8,4.4 Z";
-    // the paddles: two at each girdle, one splayed forwards, one back
-    function paddle(root, tip, w) {
-      var vx = tip[0] - root[0], vy = tip[1] - root[1], ln = Math.sqrt(vx * vx + vy * vy), nx = -vy / ln, ny = vx / ln;
-      function at2(f, side, k) { return xy([root[0] + vx * f + nx * w * side * k, root[1] + vy * f + ny * w * side * k]); }
-      var o = "M" + at2(0, 1, 0.45) + " C" + at2(0.3, 1, 1) + " " + at2(0.7, 1, 0.6) + " " + xy(tip) + " C" + at2(0.7, -1, 0.5) + " " + at2(0.3, -1, 0.9) + " " + at2(0, -1, 0.45) + "Z";
-      o += "M" + at2(0.05, 0, 0) + " L" + at2(0.9, 0, 0);
-      [0.28, 0.42, 0.56, 0.7, 0.82].forEach(function (f) { var k = 0.75 * (1 - f * 0.7); o += "M" + at2(f, 1, k) + " L" + at2(f, -1, k); });
-      return o;
-    }
-    d += paddle([-15, 6.4], [-1.5, 15.5], 2.5) + paddle([-17.5, 6], [-29, 14], 2.2);
-    d += paddle([12.5, 6.2], [25.5, 14.5], 2.4) + paddle([10.5, 6], [-0.5, 14], 2.1);
-    // the skull: long and low, its eye socket, the line of its jaw and teeth
-    d += "M-57,-11.6 C-61,-13 -66.6,-11.8 -71,-9.8 C-67,-7.8 -61.6,-7 -57.4,-8 C-56.4,-9 -56.4,-10.6 -57,-11.6 Z";
-    d += circ(-61.4, -10.4, 1.15);
-    d += "M-70,-9.6 L-58.4,-9";
-    for (q = 0; q < 5; q++) d += "M" + r1(-69 + q * 2.1) + ",-9.4 l0.3,1";
-    return { d: d, len: 128, h: 30, cx: -4, cy: 2 };
-  }
 
+  /* ── the drill bit: a tricone bit, its tip at 0,0 and its pin (the thread
+       that screws it to the drill string) up, about 26 units tall. Its three
+       cones are drawn as toothed wheels, and each turns on its own as the bit
+       cuts ── */
   var BIT_W = 18.3;   // its width across the cones' teeth
   var CONES = [
     { x: -4.4, y: -5.9, r: 3.5, n: 9, dir: 1 },    // left
@@ -595,7 +472,6 @@
       oceanL: oc.l, oceanEl: ocean, oceanR: box(ocean.parentElement).r,
       oceanGap: parseFloat(getComputedStyle(ocean).getPropertyValue("--ocean-gap")) || 14,
       oceanFade: parseFloat(getComputedStyle(ocean).getPropertyValue("--ocean-fade")) || 20,
-      glints: (function () { var gl = ocean.querySelector(".ocean-glints"); return gl ? gl.getAttribute("d") : ""; })(),
       seabed: (t.t + t.b) / 2,
       res: (lastText.t + lastText.b) / 2,
       textTop: box(entries[0]).t,
@@ -644,12 +520,9 @@
     // the platform, and its drilling slot: a little east of the crest, so
     // that the well bends gently over to it
     var xp = xc + 0.05 * W, xw = xp + 4 * s;
-    var x2 = 0.17 * W;                                  // the small second swell of salt
-    // the horizon lies a little over the calm water line (between them, the
-    // far sea's surface, seen from a little above it); the sun sets between
-    // the text and the platform
-    var HZ = clamp(15 * u, 10, 22), yHor = SURFY - HZ;
-    var xSun = xp - 0.115 * W, rSun = clamp(12 * u, 8, 17), ySun = yHor - 0.3 * rSun;
+    // the horizon lies over the calm water line: between them, the far sea's
+    // surface, seen from a little above it, reaching away into the distance
+    var HZ = clamp(36 * u, 24, 52), yHor = SURFY - HZ;
 
     /* the tops' levels away from the dome */
     var reg = new Array(NU + 1);
@@ -748,20 +621,35 @@
         } else {
           y += wav(x, k);
           // the dome: a broad, rounded crest, its long, gentle flank to the west
-          if (AMP[k]) y -= AMP[k] * u * dome(x, xc, wl * WID[k], wr * WID[k], 1.02, k === SALT ? 1.45 : 1.2, (k === SALT ? 0.02 : 0.014) * W);
-          // and the small swell far to the west, steep-sided and flat-topped
-          if (SW2[k]) { var w2 = 1 + 0.16 * (SALT - k); y -= SW2[k] * u * dome(x, x2, 0.036 * W * w2, 0.03 * W * w2, 1.3, 1.3, 0.04 * W); }
-          if (k === SALT) y += 7 * u * rim(x, xc, wl * WID[k], wr * WID[k]);
+          if (AMP[k]) y -= AMP[k] * u * dome(x, xc, wl * WID[k], wr * WID[k], 1.02, 1.2, 0.014 * W);
         }
         arr[i] = y;
       }
       tops0.push(arr);
     }
+    // the salt's top, from its foot (rounded off a little); and the Smith
+    // Bank Fm's, which lies thin over the dome and thick in the hollows
+    // beside it, where the salt flowed away from under it: between the Tyne
+    // Gp's top and the salt's, a smoothed copy of the salt's shape
+    function blur(arr2, sig) {
+      var o2 = new Float64Array(N), rad = Math.ceil(3 * sig / STEP), wts = [], q, sum;
+      for (q = -rad; q <= rad; q++) wts.push(Math.exp(-0.5 * Math.pow(q * STEP / sig, 2)));
+      for (var i2 = 0; i2 < N; i2++) {
+        sum = 0; o2[i2] = 0;
+        for (q = -rad; q <= rad; q++) { var w3 = wts[q + rad]; o2[i2] += w3 * arr2[clamp(i2 + q, 0, N - 1)]; sum += w3; }
+        o2[i2] /= sum;
+      }
+      return o2;
+    }
+    for (i = 0; i < N; i++) tops0[SALT][i] = tops0[SALT + 1][i] - saltT(xs[i] / W) * u;
+    tops0[SALT] = blur(tops0[SALT], 5);
+    var zs = blur(tops0[SALT], 0.02 * W);
+    for (i = 0; i < N; i++) tops0[12][i] = Math.min(tops0[11][i] + 0.4 * (zs[i] - tops0[11][i]), tops0[SALT][i] - 14);
     // the salt lifts the layers above it, and nothing gets thinner than its
     // minimum; the Rotliegend fills the half-grabens and thins out to
     // nothing over the highest crests
     var minT = [40, 40, 10, 9, 11, 9, chalk[0] * 0.8, chalk[1] * 0.8, chalk[2] * 0.8, chalk[3] * 0.8,
-      0.5 * DEEP[0] * restD, 0.5 * DEEP[1] * restD, 14, 30, 0.6 * DEEP[4] * restD, 0];
+      0.5 * DEEP[0] * restD, 0.5 * DEEP[1] * restD, 14, 6, 0.6 * DEEP[4] * restD, 0];
     for (k = SALT - 1; k >= 1; k--) for (i = 0; i < N; i++) tops0[k][i] = Math.min(tops0[k][i], tops0[k + 1][i] - minT[k]);
     for (k = 1; k <= NU - 2; k++) for (i = 0; i < N; i++) tops0[k][i] = Math.max(tops0[k][i], tops0[k - 1][i] + minT[k - 1]);
     for (i = 0; i < N; i++) {
@@ -881,7 +769,12 @@
 
     function at(arr2, xx) { return at0(arr2, xx); }
     function mid(ui, xx, f) { return lvl(ui, at(tops[ui], xx), at(tops[ui + 1], xx), f == null ? 0.5 : f); }
-    function inQuiet(xx, yy, pad) { pad = pad || 0; return xx > Q.l - pad && xx < Q.r + pad && yy > Q.t - pad && yy < Q.b + pad; }
+    // where nothing goes: behind the text and its dates, and left of them
+    // under the seabed, where the rocks are cleared away
+    function inQuiet(xx, yy, pad) {
+      pad = pad || 0;
+      return (xx > Q.l - pad && xx < Q.r + pad && yy > Q.t - pad && yy < Q.b + pad) || (xx < Q.l + pad && yy > seabedAt(xx) - pad);
+    }
     var seabedAt = function (xx) { return at(tops[0], xx); };
     function bandPath(a, b) { return "M" + poly(a) + " L" + poly(b.slice().reverse()) + "Z"; }
     function fracBand(kk, fa, fb) { return bandPath(cut(frac0(kk, fa)), cut(frac0(kk, fb))); }
@@ -1058,71 +951,37 @@
     // clear of the names.
     var full = { x: 0, y: 0, width: W, height: H, fill: "#fff" };
     var QF = { l: 20, r: 20, t: 20, b: 28 };
+    // left of the text and its dates every layer is cleared away, from just
+    // under the seabed down to Ta kontakt: the rocks end there in a clean,
+    // straight edge, in line with the text's left edge
+    var clearD = "";
+    if (Q.l > 2) {
+      var cp = [];
+      for (x = -20; x < Q.l; x += 4) cp.push([x, seabedAt(x) + 1.5]);
+      cp.push([Q.l, seabedAt(Q.l) + 1.5]);
+      clearD = tag("path", { class: "geo-cleared", d: "M" + poly(cp) + " L" + r1(Q.l) + "," + r1(H + 10) + " L-20," + r1(H + 10) + "Z", fill: "#000" });
+    }
     defs.push(tag("mask", { id: "geo-mask-fill", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-mf", Q, QF, 1, defs)));
+      tag("rect", full) + softHole("geo-mf", Q, QF, 1, defs) + clearD));
     defs.push(tag("mask", { id: "geo-mask-line", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-ml", Q, QF, 1, defs) +
+      tag("rect", full) + softHole("geo-ml", Q, QF, 1, defs) + clearD +
       holes.map(function (p) { return tag("path", { d: "M" + poly(p) + "Z", fill: "#000" }); }).join("")));
     // the soft sediment under the seabed fades into the rock below
     defs.push(tag("linearGradient", { id: "geo-soft", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: r1(S - 2), y2: r1(S + 16) },
       tag("stop", { offset: 0, class: "geo-soft-0" }) + tag("stop", { offset: 1, class: "geo-soft-1" })));
 
-    /* ── the sky over the sea, at sunset: deep slate blue at the top, where
-       it fades into the page, warming to amber at the horizon; a low sun
-       between the text and the platform, its glow along the horizon, and
-       soft clouds lit from below. Like the rest it stops short of the text,
-       and over the text column its hole reaches on up past the heading. ── */
+    /* ── the sky over the sea: one calm colour, a little lighter than the
+       page and tinted by it, that fades in from the page only at its top.
+       Like the rest it stops short of the text, and over the text column
+       its hole reaches on up past the heading. ── */
     var skyTop = SKY0 - top, skyH = yHor - skyTop;
     defs.push(tag("mask", { id: "geo-mask-sky", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
       tag("rect", full) + softHole("geo-ms", { l: Q.l, r: Q.r, t: -60, b: Q.b }, QF, 1, defs)));
     function stopsOf(cls, offs) { return offs.map(function (o, q) { return tag("stop", { offset: o, class: cls + q }); }).join(""); }
     defs.push(tag("linearGradient", { id: "geo-sky-g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(skyTop), x2: 0, y2: r1(yHor) },
-      stopsOf("geo-sky-", [0, 0.24, 0.5, 0.74, 0.91, 1])));
-    defs.push(tag("radialGradient", { id: "geo-sun-glow", gradientUnits: "userSpaceOnUse", cx: r1(xSun), cy: r1(ySun), r: r1(190 * u) },
-      stopsOf("geo-sunglow-", [0, 0.3, 1])));
-    defs.push(tag("radialGradient", { id: "geo-hor-glow" }, stopsOf("geo-horglow-", [0, 0.45, 1])));
-    defs.push(tag("radialGradient", { id: "geo-sun-disc", cx: 0.45, cy: 0.4, r: 0.6 }, stopsOf("geo-sun-", [0, 1])));
-    defs.push(tag("linearGradient", { id: "geo-cloud-g", x1: 0, y1: 0, x2: 0, y2: 1 }, stopsOf("geo-cloud-", [0, 0.55, 0.84, 1])));
-    defs.push(tag("linearGradient", { id: "geo-cloud-far-g", x1: 0, y1: 0, x2: 0, y2: 1 }, stopsOf("geo-cloudfar-", [0, 0.6, 1])));
-    defs.push(tag("clipPath", { id: "geo-sun-clip" }, tag("rect", { x: -20, y: r1(skyTop - 20), width: W + 40, height: r1(yHor - skyTop + 20) })));
-    // a cloud: a flat base from x0 to x1 at yb, rounded heaps along its top
-    // (tallest towards its middle), its ends tapering down to the base
-    function cloudPath(x0, x1, yb, h, seed) {
-      var R = rng(seed), w = x1 - x0, bumps = [], n = Math.max(2, Math.round(w / (1.3 * h))), q;
-      for (q = 0; q < n; q++) {
-        var t = (q + 0.5) / n, env = 1 - 0.62 * Math.pow(2 * t - 1, 2), rr = h * (0.42 + 0.46 * R()) * env;
-        bumps.push([x0 + w * (0.06 + 0.88 * t) + (R() - 0.5) * w / n * 0.5, yb - rr * (0.62 + 0.3 * R()), rr]);
-      }
-      var pts = [], steps = Math.max(16, Math.round(w / 3));
-      for (q = 0; q <= steps; q++) {
-        var x = x0 + w * q / steps, e = 2 * q / steps - 1, y = yb - h * 0.26 * Math.sqrt(Math.max(0, 1 - e * e));
-        bumps.forEach(function (bp) { var dx = x - bp[0]; if (Math.abs(dx) < bp[2]) y = Math.min(y, bp[1] - Math.sqrt(bp[2] * bp[2] - dx * dx)); });
-        pts.push([x, y]);
-      }
-      return "M" + poly(pts) + "Z";
-    }
-    var skyIn = tag("rect", { class: "geo-sky", x: -10, y: r1(skyTop), width: W + 20, height: r1(skyH + 3) }) +
-      tag("ellipse", { class: "geo-hor-glow", cx: r1(xSun), cy: r1(yHor), rx: r1(0.36 * W), ry: r1(0.5 * skyH), fill: "url(#geo-hor-glow)" }) +
-      tag("circle", { class: "geo-sun-glow", cx: r1(xSun), cy: r1(ySun), r: r1(190 * u), fill: "url(#geo-sun-glow)" });
-    // the clouds, as shares of the width and, upwards, in the drawing's unit
-    // (but never above the top third of the sky): far, low strands warm in
-    // the sun, then higher heaps, darker, with glowing undersides
-    var CLOUDS = [
-      [0.855, 1.02, 9, 7, 1, 11], [0.63, 0.745, 26, 7, 1, 12], [0.035, 0.15, 24, 8, 1, 13],
-      [0.69, 0.83, 74, 21, 0, 14], [0.875, 0.985, 150, 25, 0, 15], [0.62, 0.73, 128, 27, 0, 16], [-0.02, 0.12, 112, 22, 0, 17]
-    ];
-    var cloudFar = "", cloudNear = "";
-    CLOUDS.forEach(function (c) {
-      var x0 = c[0] * W, x1 = c[1] * W;
-      // (left of the text only where there is room for it)
-      if (x1 < Q.l - 10 && Q.l < 150) return;
-      var yb = yHor - Math.min(c[2] * u, 0.68 * skyH), h = Math.min(c[3] * u, 0.2 * skyH);
-      if (c[4]) cloudFar += cloudPath(x0, x1, yb, h, c[5]); else cloudNear += cloudPath(x0, x1, yb, h, c[5]);
-    });
-    skyIn += tag("path", { class: "geo-cloud is-far", d: cloudFar || null, fill: "url(#geo-cloud-far-g)" }) +
-      tag("g", { "clip-path": "url(#geo-sun-clip)" }, tag("circle", { class: "geo-sun", cx: r1(xSun), cy: r1(ySun), r: r1(rSun), fill: "url(#geo-sun-disc)" })) +
-      tag("path", { class: "geo-cloud", d: cloudNear || null, fill: "url(#geo-cloud-g)" });
-    var skySvg = tag("g", { class: "geo-sky-g", mask: "url(#geo-mask-sky)" }, skyIn);
+      stopsOf("geo-sky-", [0, r1(clamp(64 / Math.max(1, skyH), 0.15, 0.4) * 100) / 100, 1])));
+    var skySvg = tag("g", { class: "geo-sky-g", mask: "url(#geo-mask-sky)" },
+      tag("rect", { class: "geo-sky", x: -10, y: r1(skyTop), width: W + 20, height: r1(skyH + 3) }));
 
     /* fills: each unit in a muted colour, shaded through its thickness in
        steps that follow its shape (lightest at its top, darkest at its
@@ -1165,65 +1024,15 @@
       fills.push(tag("path", { class: "geo-tone " + (t[3] ? "is-light" : "is-dark"), d: fracBand(t[0], t[1], t[2]) }));
     });
 
-    /* the salt, simple and smooth like a vector drawing: soft flow bands
-       that follow its shape and sweep up into the dome, each a pale line
-       with a shadow under it; lighter in the dome's core and darker
-       towards its foot */
-    defs.push(tag("clipPath", { id: "geo-salt-clip" }, tag("path", { d: bandPath(tl[SALT], tl[SALT + 1]) })));
+    /* the salt, drawn as a deliberate vector shape: flat bands of tone that
+       follow its outline, palest under its top and darker towards its foot,
+       so that in the dome they arch up like the skins of an onion and on
+       the flanks they run on thin and level; and a crisp pale line along
+       its top */
     (function () {
-      var y0 = Infinity, y1 = -Infinity, q;
-      for (q = 0; q < N; q++) { y0 = Math.min(y0, tops[SALT][q]); y1 = Math.max(y1, tops[SALT + 1][q]); }
-      defs.push(tag("linearGradient", { id: "geo-salt-depth", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: r1(y0), y2: r1(y1) },
-        tag("stop", { offset: 0, class: "geo-salt-g0" }) + tag("stop", { offset: 0.5, class: "geo-salt-g1" }) + tag("stop", { offset: 1, class: "geo-salt-g2" })));
-      defs.push(tag("linearGradient", { id: "geo-salt-core", gradientUnits: "userSpaceOnUse", x1: r1(xc - 0.14 * W), x2: r1(xc + 0.11 * W), y1: 0, y2: 0 },
-        tag("stop", { offset: 0, class: "geo-salt-c0" }) + tag("stop", { offset: 0.5, class: "geo-salt-c1" }) + tag("stop", { offset: 1, class: "geo-salt-c0" })));
-      // a band's line: a share f of the way down through the salt, gently
-      // wavy (by a share of the salt's thickness, so no two lines cross),
-      // plus d times the band's own swell g, which pinches and swells along
-      // it so that the shadows taper like ribbons
-      var SB = rng(5151);
-      function flowLine(f, d, w) {
-        var p = [];
-        for (var j2 = 0; j2 < N; j2++) {
-          var x2 = xs[j2], t0 = tops[SALT][j2], th = tops[SALT + 1][j2] - t0;
-          var g = 0.5 + 0.5 * Math.sin(x2 / (u * w.l) + w.p3);
-          p.push([x2, t0 + th * (f + d * (0.3 + 0.7 * g) + w.a1 * Math.sin(x2 / (u * 120) + w.p1) + w.a2 * Math.sin(x2 / (u * 47) + w.p2))]);
-        }
-        return p;
-      }
-      var sh = "", sh2 = "", sh3 = "", hi = "", lt = "";
-      [0.2, 0.42, 0.63, 0.83].forEach(function (f, k2) {
-        var w = { a1: 0.022 + SB() * 0.014, a2: 0.006 + SB() * 0.006, p1: SB() * 6.283, p2: SB() * 6.283, p3: SB() * 6.283, l: 150 + SB() * 120 };
-        var top = flowLine(f, 0, w);
-        // the shadow under its pale line fades out in three steps
-        sh += bandPath(top, flowLine(f, 0.03, w));
-        sh2 += bandPath(flowLine(f, 0.03, w), flowLine(f, 0.07, w));
-        sh3 += bandPath(flowLine(f, 0.07, w), flowLine(f, 0.12, w));
-        hi += "M" + poly(top);
-        if (k2 % 2 === 0) lt += bandPath(flowLine(f, -0.1, w), flowLine(f - 0.012, 0, w));
-      });
-      // low-poly facets: lit where the dome's top faces the light (its west
-      // flank), in shade where it faces away (its east flank), a little
-      // darker towards the foot of the salt, and each facet tilted a little
-      // its own way
-      var gS = 30 * Math.max(0.8, u);
-      var saltF = facets(-10, y0, W + 10, y1, gS, 9090, 0.42, function () { return 0; }, function (xx, yy) {
-        return yy > at(tops[SALT], xx) - gS && yy < at(tops[SALT + 1], xx) + gS && !(xx > Q.l + 30 && xx < Q.r - 30 && yy > Q.t + 30 && yy < Q.b - 30);
-      }, function (xx, yy, sh) {
-        var t0 = at(tops[SALT], xx), th = Math.max(1, at(tops[SALT + 1], xx) - t0), v = clamp((yy - t0) / th, 0, 1);
-        var sl = (at(tops[SALT], xx + 10) - at(tops[SALT], xx - 10)) / 20;
-        return 0.7 * sh - 0.2 * clamp(sl * 1.8, -1, 1) * (1 - 0.5 * v) + 0.06 - 0.13 * v;
-      });
-      fills.push(tag("g", { "clip-path": "url(#geo-salt-clip)" },
-        tag("path", { class: "geo-salt-depth", d: bandPath(tl[SALT], tl[SALT + 1]) }) +
-        tag("path", { class: "geo-salt-core", d: "M" + r1(xc - 0.14 * W) + "," + r1(y0 - 4) + " H" + r1(xc + 0.11 * W) + " V" + r1(y1 + 4) + " H" + r1(xc - 0.14 * W) + "Z" }) +
-        tag("g", { class: "geo-salt-facets" }, facetPaths("geo-facet", saltF)) +
-        tag("path", { class: "geo-salt-lt", d: lt }) +
-        tag("path", { class: "geo-salt-sh", d: sh }) +
-        tag("path", { class: "geo-salt-sh is-soft", d: sh2 }) +
-        tag("path", { class: "geo-salt-sh is-softer", d: sh3 }) +
-        tag("path", { class: "geo-salt-hi", d: hi }) +
-        tag("path", { class: "geo-salt-rim", d: fracBand(SALT, 0, 0.03) })));
+      var SF = [0, 0.16, 0.36, 0.58, 0.8, 1], bands = "";
+      for (var q = 0; q < 5; q++) bands += tag("path", { class: "geo-salt-b is-" + q, d: fracBand(SALT, SF[q], SF[q + 1]) });
+      fills.push(tag("g", { class: "geo-salt" }, bands) + tag("path", { class: "geo-salt-rim", d: "M" + poly(tl[SALT]) }));
     })();
     // the soft sediment at the top of the Nordland Gp
     fills.push(tag("path", { class: "geo-soft", d: bandPath(tl[0], tl[0].map(function (p) { return [p[0], p[1] + 16]; })) }));
@@ -1343,17 +1152,15 @@
     /* fossils: each layer holds a few of the life of its own age, spread out
        along it, some lying along the bedding and some tipped over. Before
        66 million years ago: ammonites, belemnites, inoceramid clams, sea
-       urchins and a mosasaur; after: forams, clams, snails, sea urchins and
+       urchins; after: forams, clams, snails, sea urchins and
        sharks' teeth. The Triassic, Permian and older rocks hold none. */
-    var fos = { shell: "", bone: "", boneLine: "", soft: "", shadow: "", lineD: "" };
+    var fos = { shell: "", shadow: "", lineD: "" };
     // each fossil casts a soft shadow down and to the right, as if it stood
     // a little proud of the rock and the light came from the upper left
     defs.push(tag("filter", { id: "geo-fos-blur", x: "-60%", y: "-60%", width: "220%", height: "220%" },
       tag("feGaussianBlur", { stdDeviation: 0.8 })));
     defs.push(tag("radialGradient", { id: "geo-fos-shade", cx: 0.4, cy: 0.36, r: 0.72, fx: 0.32, fy: 0.27 },
       tag("stop", { offset: 0, class: "geo-fos-0" }) + tag("stop", { offset: 0.55, class: "geo-fos-1" }) + tag("stop", { offset: 1, class: "geo-fos-2" })));
-    defs.push(tag("linearGradient", { id: "geo-bone-shade", x1: 0, y1: 0, x2: 0, y2: 1 },
-      tag("stop", { offset: 0, class: "geo-fos-0" }) + tag("stop", { offset: 0.6, class: "geo-fos-1" }) + tag("stop", { offset: 1, class: "geo-fos-2" })));
     var placed = [];
     var fsz = clamp(u, 0.72, 1.3);
     function freeAt(xx, yy, rad, gap) {
@@ -1395,66 +1202,13 @@
         }
       });
     }
-    // the mosasaur first: it needs the most room. It lies along its layer,
-    // under the text where the layer runs below it, or beside it
-    // where something sk.len long and 2 hh high fits along unit kk: first
-    // at prefX, then a little to either side, then anywhere in [fa, fb] of
-    // the width
-    function spotFor(kk, sk, scale, prefX, fa, fb) {
-      var best = null, hh = sk.h * scale / 2;
-      function line(xx) {
-        var yy = mid(kk, xx, 0.5);
-        if (xx > Q.l - 20 && xx < Q.r + 20) yy = Math.max(yy, Q.b + 30 + hh);
-        return yy;
-      }
-      for (var t = 0; t < 161; t++) {
-        var xx = t < 41 ? prefX + Math.ceil(t / 2) * (t % 2 ? 1 : -1) * 0.006 * W : (fa + FR() * (fb - fa)) * W;
-        var x0 = xx - sk.len * scale / 2, x1 = xx + sk.len * scale / 2;
-        var ya = line(x0), yb = line(x1), ok = x0 > 6 && x1 < W - 6;
-        for (var q = 0; ok && q <= 8; q++) {
-          var x3 = x0 + (x1 - x0) * q / 8, y3 = ya + (yb - ya) * q / 8;
-          if (y3 - hh < at(tops[kk], x3) + 2 || y3 + hh > at(tops[kk + 1], x3) - 2) ok = false;
-          else if (nearWell(x3, y3, hh + 14) || nearFault(x3, y3, hh)) ok = false;
-          else if (inQuiet(x3, y3, hh * 0.6 + 16)) ok = false;
-          else for (var g = 0; g < keepOut.length; g++) { var bx = keepOut[g]; if (x3 > bx.l && x3 < bx.r && y3 + hh > bx.t && y3 - hh < bx.b) { ok = false; break; } }
-        }
-        if (!ok || Math.abs(yb - ya) > 0.16 * (x1 - x0)) continue;
-        for (g = 0; ok && g < placed.length; g++) { var pd = placed[g]; if (Math.abs(pd[0] - xx) < sk.len * scale / 2 + pd[2] && Math.abs(pd[1] - (ya + yb) / 2) < hh + pd[2]) ok = false; }
-        if (!ok) continue;
-        best = { x: xx, y: (ya + yb) / 2, a: Math.atan2(yb - ya, x1 - x0) * 180 / Math.PI };
-        break;
-      }
-      return best;
-    }
-    function skeleton(kk, draw, scale, prefX) {
-      var sk = draw(), best = spotFor(kk, sk, scale, prefX, 0.04, 0.96);
-      if (!best) return false;
-      var trf = "translate(" + r1(best.x) + " " + r1(best.y) + ") rotate(" + r1(best.a) + ") scale(" + r1(scale * 100) / 100 + ") translate(" + (-sk.cx) + " 0)";
-      fos.soft += tag("path", { d: sk.soft, transform: trf });
-      fos.bone += tag("path", { d: sk.bone, transform: trf });
-      fos.shadow += tag("path", { d: sk.bone, filter: "url(#geo-fos-blur)", transform: "translate(0.5 1) " + trf });
-      fos.boneLine += tag("path", { d: sk.line, transform: trf });
-      for (var q2 = -3; q2 <= 3; q2++) placed.push([best.x + q2 * sk.len * scale / 7, best.y + Math.tan(best.a * Math.PI / 180) * q2 * sk.len * scale / 7, 16 * scale]);
-      return true;
-    }
-    var sks = clamp(0.95 * u, 0.62, 1.15);
-    // (mosasaurs lived in the Late Cretaceous only: the Hod Fm, nowhere deeper)
-    [[HOD, 1], [HOD, 0.85], [HOD, 0.7]].some(function (o) { return skeleton(o[0], mosasaur, sks * o[1], 0.42 * W); });
-    // white-line fossils in the deeper layers on the left: a plesiosaur in
-    // the Upper Jurassic (Tyne Gp), and ammonites in the Jurassic and the
-    // Lower and Upper Cretaceous
+    // white-line fossils in the deeper layers: ammonites in the Jurassic
+    // and the Lower and Upper Cretaceous
     var lsc = clamp(1.0 * u, 0.72, 1.3);
-    [[11, 1], [11, 0.82], [10, 0.82], [11, 0.66]].some(function (o) {
-      var sk = plesiosaur(), sc = lsc * o[1], best = spotFor(o[0], sk, sc, 0.13 * W, 0.03, 0.46);
-      if (!best) return false;
-      fos.lineD += tag("path", { class: "geo-lfos-sk", d: sk.d, transform: "translate(" + r1(best.x) + " " + r1(best.y) + ") rotate(" + r1(best.a) + ") scale(" + r1(sc * 100) / 100 + ") translate(" + (-sk.cx) + " " + (-sk.cy) + ")" });
-      for (var q2 = -3; q2 <= 3; q2++) placed.push([best.x + q2 * sk.len * sc / 7, best.y + Math.tan(best.a * Math.PI / 180) * q2 * sk.len * sc / 7, 17 * sc]);
-      return true;
-    });
-    [[10, 0.05, 7.5], [11, 0.33, 6.5], [HOD, 0.22, 6], [10, 0.4, 5.5]].forEach(function (o) {
+    [[10, 0.27, 7.5], [11, 0.33, 6.5], [HOD, 0.22, 6], [10, 0.43, 5.5]].forEach(function (o) {
       var r = o[2] * lsc, kk = o[0];
       for (var t = 0; t < 70; t++) {
-        var xx = (t < 30 ? o[1] + (FR() - 0.5) * 0.1 : 0.03 + FR() * 0.43) * W;
+        var xx = (t < 30 ? o[1] + (FR() - 0.5) * 0.1 : 0.03 + FR() * 0.5) * W;
         var t0 = at(tops[kk], xx), t1 = at(tops[kk + 1], xx);
         if (t1 - t0 < 2 * r + 8) continue;
         var yy = t0 + r + 4 + FR() * (t1 - t0 - 2 * r - 8);
@@ -1727,9 +1481,6 @@
       tag("g", { class: "geo-stris" }, striSvg) + markOut +
       tag("g", { class: "geo-fos-sh" }, fos.shadow) +
       tag("g", { class: "geo-fossils" }, fos.shell) +
-      tag("g", { class: "geo-fin" }, fos.soft) +
-      tag("g", { class: "geo-bones" }, fos.bone) +
-      tag("g", { class: "geo-bone-lines" }, fos.boneLine) +
       tag("g", { class: "geo-lfos" }, fos.lineD) +
       seabedLine));
     // the names' lane at the right, veiled a little (darker in the dark
@@ -1909,11 +1660,12 @@
     var boat = supplyBoat(s), xb = xp + 122 * s;
 
     /* the sea surface. Its calm line is the .ocean drawing's own, sampled
-       from it wherever that lies at this width and zoom. Right of the text
-       this drawing takes the line over (the .ocean drawing leaves that part
-       out), so that round the platform and the boat waves can come in now
-       and then and lift the boat. It begins where the .ocean line begins
-       again after the text, with the same short fade, so there is no seam */
+       from it wherever that lies at this width and zoom. This drawing draws
+       it on both sides of the text (the .ocean drawing then leaves it out),
+       and a low swell runs along all of it; right of the text, now and then
+       a bigger wave comes in from the open sea, lifts the boat and runs on
+       past the platform's legs. It begins where the .ocean line begins again
+       after the text, with the same short fade, so there is no seam */
     var tile = seaProfile(), ocTop = SURFY - SURF;
     function calmY(xx) {
       if (!tile) return SURFY;
@@ -1923,20 +1675,16 @@
     var seaA = m.oceanR + m.oceanGap, seaA2 = seaA + m.oceanFade;     // where the line fades in
     var wA = m.oceanR;                                                // and its water
     var seaOn = !!tile && seaA2 + 80 < W;
-    // the stretch where the waves run: from just left of the platform's
-    // legs to a little beyond the boat's bow
-    var seaL = Math.max(seaA2 + 40, xp - (27 + LEG_R) * s - 46), seaR = Math.min(W + 20, xb + BOAT.u1 * s + 70);
-    var SEA_STEP = 2, sxs = [], sbase = [], senv = [], k0 = -1, k1 = -1;
-    for (x = Math.floor(Math.min(seaA, wA)) - 4; x <= W + 14; x += SEA_STEP) {
-      if (k0 < 0 && x >= seaL - 2) k0 = sxs.length;
-      if (x <= seaR + 2) k1 = sxs.length;
-      sxs.push(x); sbase.push(calmY(x));
-      senv.push(x < seaL || x > seaR ? 0 : smooth((x - seaL) / 36) * smooth((seaR - x) / 36));
-    }
-    if (k0 < 0 || k1 <= k0) seaOn = false;
-    function calmLine(x0, x1, step) { var o2 = []; for (var xx = x0; xx < x1; xx += step) o2.push(xy([xx, calmY(xx)])); return o2; }
+    var SEA_STEP = 2, sxs = [], sbase = [];
+    for (x = Math.floor(Math.min(seaA, wA)) - 4; x <= W + 14; x += SEA_STEP) { sxs.push(x); sbase.push(calmY(x)); }
+    if (sxs.length < 8) seaOn = false;
+    // left of the text the line stops where the rocks stop, with the same
+    // short fade
+    var xLeftEnd = Q.l + 30, leftOn = seaOn && Q.l > 30;
+    var lxs = [], lbase = [];
+    if (leftOn) for (x = -24; x < xLeftEnd + 3; x += 3) { lxs.push(x); lbase.push(calmY(x)); }
     // the boat lies where the calm water lies along it, tilted with it
-    var hullU = [-42, -28, -14, 0, 14, 28, 42], hx = 0, hy = 0, hxx = 0, hxy = 0;
+    var hullU = BOAT.hull, hx = 0, hy = 0, hxx = 0, hxy = 0;
     hullU.forEach(function (hu) { var x3 = xb + hu * s, y3 = calmY(x3); hx += x3; hy += y3; hxx += x3 * x3; hxy += x3 * y3; });
     // (a boat this long rides across the small ripples of the line: it
     // takes on only part of their slope)
@@ -1950,87 +1698,65 @@
         tag("rect", { x: -20, y: -20, width: W + 60, height: H + 40, fill: "url(#" + id + "-g)" })));
     }
     fadeIn("geo-sea-fade", seaA, seaA2);
-    // left of the text this drawing draws the line too (the .ocean drawing
-    // then shows none of it), so that it lies over the water drawn here; it
-    // stops where the rocks stop, with the same short fade
-    var xLeftEnd = Q.l + 30, leftOn = seaOn && Q.l > 30;
-    function calmBack(x1, x0) { var o2 = []; for (var xx = x1; xx > x0; xx -= 4) o2.push(xy([xx, calmY(xx)])); o2.push(xy([x0, calmY(x0)])); return o2.join(" L"); }
     function floorBack(x1, x0) { var o2 = []; for (var xx = x1; xx > x0; xx -= 4) o2.push(xy([xx, seabedAt(xx)])); o2.push(xy([x0, seabedAt(x0)])); return o2.join(" L"); }
+    // (the line and the water on each side are set each frame)
     fdefs.push(tag("path", { id: "geo-sea-line" }));
-    fdefs.push(tag("path", { id: "geo-sea-line-l", d: leftOn ? "M" + calmLine(-24, xLeftEnd, 4).join(" L") + " L" + xy([xLeftEnd, calmY(xLeftEnd)]) : null }));
+    fdefs.push(tag("path", { id: "geo-sea-line-l" }));
     fdefs.push(tag("filter", { id: "geo-sea-blur", filterUnits: "userSpaceOnUse", x: -60, y: r1(ocTop - 40), width: W + 120, height: 140 },
       tag("feGaussianBlur", { stdDeviation: 3.5 })));
     // the water: a bright lip just under its surface, teal below that and
     // navy down at the seabed; and over what lies in it, a haze that grows
-    // with depth. Right of the text its top is the moving line (set each
-    // frame), left of it the calm one
+    // with depth
     var yFloor = S + 8;
     fdefs.push(tag("linearGradient", { id: "geo-sea-depth", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(SURFY - 6), x2: 0, y2: r1(yFloor) },
       stopsOf("geo-sea-d", [0, 0.07, 0.4, 1])));
     fdefs.push(tag("linearGradient", { id: "geo-sea-haze", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(SURFY), x2: 0, y2: r1(yFloor) },
       stopsOf("geo-haze-", [0, 1])));
     fdefs.push(tag("path", { id: "geo-water" }));
-    fdefs.push(tag("path", { id: "geo-water-l", d: leftOn ? "M" + calmLine(-24, xLeftEnd, 4).join(" L") + " L" + floorBack(xLeftEnd, -24) + "Z" : null }));
-    // the .ocean line's glints, the short strokes under it, tile by tile, on
-    // each side of the text
-    var glintD = "", glintL = "";
-    if (seaOn && m.glints) {
-      for (var gx = m.oceanL + Math.floor((-40 - m.oceanL) / SEA_TILE) * SEA_TILE; gx < W + 10; gx += SEA_TILE) {
-        m.glints.split("M").forEach(function (sp) {
-          if (!sp.trim()) return;
-          var moved = sp.replace(/(-?\d*\.?\d+),(-?\d*\.?\d+)/g, function (all, a1, b1) { return r1(+a1 + gx) + "," + r1(+b1 + ocTop); });
-          var x0g = parseFloat(moved);
-          if (x0g > seaA - 30 && x0g < W + 10) glintD += "M" + moved;
-          else if (leftOn && x0g > -40 && x0g < xLeftEnd) glintL += "M" + moved;
-        });
+    fdefs.push(tag("path", { id: "geo-water-l" }));
+
+    /* the far sea: its surface seen from a little above, reaching away to
+       the horizon. Rows of low waves, smaller and closer together the
+       further off they lie, each row a shade deeper than the one beyond it
+       (the far water mirrors more of the sky), with light along their
+       crests. Every row drifts slowly to the left, the far ones slower, and
+       rises and falls a little, a beat after the one beyond it, so that all
+       of it moves. The water line cuts it off in front. */
+    var ROWS = [0.04, 0.085, 0.14, 0.205, 0.28, 0.365, 0.465, 0.58, 0.71, 0.855, 1];
+    var RW = rng(2468), uw = Math.max(0.75, u), rowSvg = "", rowList = [];
+    ROWS.forEach(function (v, q) {
+      var lam = Math.max(9, 250 * uw * v), amp = Math.max(0.4, 3 * uw * v);
+      var L = 5 * lam, ph1 = RW() * 6.283, ph2 = RW() * 6.283, y0 = yHor + v * HZ - (q === ROWS.length - 1 ? 1.5 * uw : 0);
+      var nS = Math.max(8, Math.round(L / clamp(lam / 14, 1.5, 6))), stp = L / nS, pts = [], ks = [], xx, kk;
+      // (a crest is sharper than a trough is deep)
+      function prof(x3) {
+        var t1 = 2 * Math.PI * 5 * x3 / L + ph1, t2 = 2 * Math.PI * 8 * x3 / L + ph2;
+        return -amp * (0.7 * (Math.cos(t1) + 0.3 * Math.cos(2 * t1)) + 0.3 * (Math.cos(t2) + 0.3 * Math.cos(2 * t2)));
       }
-    }
-
-    /* the far sea: between the horizon and the water line, its surface seen
-       from a little above it, warm towards the horizon and deep blue near
-       us; on it the sun's glitter, under the sun, and small white caps
-       catching the light. Right of the text its lower edge is the moving
-       line (set each frame) */
-    fdefs.push(tag("linearGradient", { id: "geo-surf-g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(yHor), x2: 0, y2: r1(SURFY + 3) },
-      stopsOf("geo-surf-", [0, 0.3, 0.75, 1])));
-    var surfL = leftOn ? "M-24," + r1(yHor) + " L" + r1(xLeftEnd) + "," + r1(yHor) + " L" + calmBack(xLeftEnd, -24) + "Z" : null;
-    var GL = rng(808), glit = "", caps = "";
-    for (k = 0; k < 30; k++) {
-      // (more and finer near the horizon, wider apart towards us)
-      var tq = Math.pow(GL(), 1.3), hwq = rSun * (0.7 + 2.6 * tq);
-      var gxq = xSun + (GL() * 2 - 1) * hwq * (0.25 + 0.75 * GL()), gyq = yHor + 1.4 + tq * (calmY(xSun) - yHor - 3.4);
-      var glq = (1.6 + GL() * 4.4) * (0.5 + tq) * Math.max(0.8, u);
-      if (gyq < calmY(gxq) - 1.5) glit += "M" + r1(gxq - glq / 2) + "," + r1(gyq) + " h" + r1(glq);
-    }
-    for (x = 6 + GL() * 30; x < W; x += (26 + GL() * 46) * u) {
-      if (x > Q.l - 24 && x < Q.r + 30) continue;
-      if (!leftOn && x < Q.l) continue;
-      var tc = GL(), ycq = yHor + 2 + tc * (calmY(x) - yHor - 4.5), lcq = (1.4 + GL() * 3) * (0.55 + tc) * Math.max(0.8, u);
-      caps += "M" + r1(x) + "," + r1(ycq) + " h" + r1(lcq);
-    }
-    var surfSvg = tag("g", { class: "geo-surf", mask: "url(#geo-mask-sky)" },
-      tag("path", { class: "geo-surf-band", d: surfL }) +
-      tag("path", { class: "geo-surf-band", id: "geo-surf-r" }) +
-      tag("path", { class: "geo-surf-caps", d: caps || null }) +
-      tag("path", { class: "geo-surf-glitter", d: glit || null, "stroke-width": r1(Math.max(1, 1.1 * u)) }));
-
-    /* sunbeams: soft shafts of light slanting down through the water from
-       the low sun, fading in under the surface and out towards the seabed */
-    var RYR = rng(515), rayXs = [], rayD = ["", "", ""];
-    for (x = Q.r + 50 + RYR() * 40 * u; x < W + 30; x += (64 + RYR() * 76) * u) rayXs.push(x);
-    if (leftOn && Q.l > 140) for (x = 16 + RYR() * 30; x < Q.l - 50; x += (70 + RYR() * 60) * u) rayXs.push(x);
-    rayXs.forEach(function (x0) {
-      var yT = calmY(x0) + 1, yB = seabedAt(x0) - 2, lean = 0.36 + RYR() * 0.2, w0 = (7 + RYR() * 12) * u, w1 = w0 * (1.9 + RYR() * 0.9);
-      var xB = x0 + (yB - yT) * lean;
-      [1, 0.6, 0.26].forEach(function (f, q) {
-        var a = w0 * f / 2, b = w1 * f / 2;
-        rayD[q] += "M" + r1(x0 - a) + "," + r1(yT) + " L" + r1(x0 + a) + "," + r1(yT) + " L" + r1(xB + b) + "," + r1(yB) + " L" + r1(xB - b) + "," + r1(yB) + "Z";
-      });
+      // (sampled on a grid that repeats with the row)
+      for (kk = -nS - 1; kk * stp <= W + L + stp; kk++) { pts.push([kk * stp, y0 + prof(kk * stp)]); ks.push(kk); }
+      // the light on the crests: a short stroke over each high point
+      // (not on every crest, and longer on some than on others; the pattern
+      // repeats with the row, so that it drifts on without a seam)
+      var crest = "";
+      for (var c = 1; c < pts.length - 1; c++) {
+        if (pts[c][1] > pts[c - 1][1] || pts[c][1] > pts[c + 1][1] || pts[c][1] - y0 > -0.6 * amp) continue;
+        var pick = rng(((ks[c] % nS) + nS) % nS + 1 + q * 1000);
+        if (pick() < 0.3) continue;
+        var half = lam * (0.11 + 0.12 * pick()), seg = [];
+        for (xx = pts[c][0] - half; xx <= pts[c][0] + half + 0.01; xx += Math.max(1, half / 4)) seg.push([xx, y0 + prof(xx) + 0.3]);
+        crest += "M" + seg.map(xy).join(" L");
+      }
+      var foot = SURFY + 40;
+      rowSvg += tag("g", { class: "geo-swell" },
+        tag("path", { class: "geo-swell-f", d: "M" + poly(pts) + " L" + r1(pts[pts.length - 1][0]) + "," + r1(foot) + " L" + r1(pts[0][0]) + "," + r1(foot) + "Z" }) +
+        tag("path", { class: "geo-swell-c", d: crest || null, "stroke-width": r1(Math.max(0.55, 1.15 * uw * v)), "stroke-opacity": r1((0.45 + 0.55 * v) * 100) / 100 }));
+      rowList.push({ L: L, speed: 16 * uw * v, bob: 0.3 * amp, ph: q * 0.62 });
     });
-    fdefs.push(tag("linearGradient", { id: "geo-godray-g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(SURFY + 1), x2: 0, y2: r1(S) },
-      stopsOf("geo-godray-", [0, 0.12, 0.55, 1])));
-    var godRays = tag("g", { class: "geo-godrays", mask: "url(#geo-mask-fill)" },
-      rayD.map(function (d, q) { return tag("path", { class: "geo-godray is-" + q, d: d || null }); }).join(""));
+    var surfSvg = tag("g", { class: "geo-surf", mask: "url(#geo-mask-sky)" },
+      tag("g", { "clip-path": "url(#geo-above)" },
+        tag("rect", { class: "geo-surf-far", x: -20, y: r1(yHor), width: W + 40, height: r1(SURFY + 40 - yHor) }) + rowSvg) +
+      tag("path", { class: "geo-horizon", d: "M-20," + r1(yHor + 0.5) + " H" + r1(W + 20) }));
     // the shading of round things, and the lights
     fdefs.push(tag("linearGradient", { id: "geo-cyl" },
       tag("stop", { offset: 0, class: "geo-cyl-0" }) + tag("stop", { offset: 0.3, class: "geo-cyl-1" }) + tag("stop", { offset: 0.58, class: "geo-cyl-2" }) + tag("stop", { offset: 1, class: "geo-cyl-3" })));
@@ -2043,21 +1769,46 @@
     fdefs.push(tag("radialGradient", { id: "geo-lampglow-red" }, tag("stop", { offset: 0, class: "geo-lr-0" }) + tag("stop", { offset: 1, class: "geo-lr-1" })));
     fdefs.push(tag("linearGradient", { id: "geo-beam", x1: 0, y1: 0, x2: 0, y2: 1 }, tag("stop", { offset: 0, class: "geo-beam-0" }) + tag("stop", { offset: 1, class: "geo-beam-1" })));
     fdefs.push(tag("radialGradient", { id: "geo-ray", cx: 0.5, cy: 0.5, r: 0.5, fx: 0.5, fy: 0.1 }, tag("stop", { offset: 0, class: "geo-ray-0" }) + tag("stop", { offset: 1, class: "geo-ray-1" })));
+    fdefs.push(tag("radialGradient", { id: "geo-pool" }, stopsOf("geo-pool-", [0, 0.32, 0.68, 1])));
     fdefs.push(tag("radialGradient", { id: "geo-spot" }, tag("stop", { offset: 0, class: "geo-spot-0" }) + tag("stop", { offset: 1, class: "geo-spot-1" })));
     fdefs.push(tag("radialGradient", { id: "geo-flare-light" }, tag("stop", { offset: 0, class: "geo-fl-0" }) + tag("stop", { offset: 0.4, class: "geo-fl-1" }) + tag("stop", { offset: 1, class: "geo-fl-2" })));
 
-    /* the platform's light: a warm glow round it, floodlights from under its
-       deck down onto the water, where they make bright patches, and on down
-       into it as faint rays; small lamps here and there; and the flare's
-       flickering light, with its reflection under it in the water */
+    /* the platform's light: a soft glow round it, floodlights from under its
+       cellar deck down onto the water, where they make bright patches; small
+       lamps here and there; and the flare's flickering light, with its
+       reflection under it in the water. Under the water the only light is
+       theirs: the water right under the platform takes it up, brightest
+       just under the surface between the legs, spreading a little to the
+       sides and fading with depth, and under each lamp it reaches a little
+       further down, leaning out the way the lamp faces */
     var floods = rig.lamps.filter(function (lp) { return lp.kind === "flood"; });
-    var rays = "", beams = "", spotsSvg = "", glows = "";
-    floods.forEach(function (lp, q) {
-      var yw = calmY(lp.x), lean = (q - 1.5) * 4 * s;
-      beams += "M" + r1(lp.x - 1.4 * s) + "," + r1(lp.y) + " L" + r1(lp.x + 1.4 * s) + "," + r1(lp.y) + " L" + r1(lp.x + 9 * s) + "," + r1(yw + 1) + " L" + r1(lp.x - 9 * s) + "," + r1(yw + 1) + "Z";
-      rays += tag("ellipse", { class: "geo-ray", cx: r1(lp.x + lean * 0.3), cy: r1(yw + 22 * s), rx: r1(10 * s), ry: r1(34 * s) });
+    var rays = "", beams = "", beamCore = "", spotsSvg = "", glows = "", lc = xp + 1 * s;
+    floods.forEach(function (lp) {
+      var yw = calmY(lp.x), lean = clamp((lp.x - lc) / (40 * s), -1, 1);
+      // in the air a faint cone down to the water, a little wider at its
+      // soft edge than at its core, the outer lamps aimed a little outwards
+      function cone(w0, w1, sh) {
+        return "M" + r1(lp.x - w0) + "," + r1(lp.y) + " L" + r1(lp.x + w0) + "," + r1(lp.y) +
+          " L" + r1(lp.x + sh + w1) + "," + r1(yw + 1) + " L" + r1(lp.x + sh - w1) + "," + r1(yw + 1) + "Z";
+      }
+      beams += cone(1.7 * s, (10 + 3 * Math.abs(lean)) * s, lean * 4 * s);
+      beamCore += cone(0.9 * s, 4.6 * s, lean * 2.6 * s);
+      // in the water the same light goes on, widening and fading as the
+      // water takes it up: a broad soft glow and a brighter core, both
+      // brightest just under the surface
+      var rot = "rotate(" + r1(-lean * 13) + " " + r1(lp.x) + " " + r1(yw) + ")";
+      rays += tag("ellipse", { class: "geo-ray", cx: r1(lp.x), cy: r1(yw + 26 * s), rx: r1(19 * s), ry: r1(40 * s), transform: rot }) +
+        tag("ellipse", { class: "geo-ray is-core", cx: r1(lp.x), cy: r1(yw + 15 * s), rx: r1(7.5 * s), ry: r1(24 * s), transform: rot });
       spotsSvg += tag("ellipse", { class: "geo-spot", cx: r1(lp.x), cy: r1(yw), rx: r1(13 * s), ry: r1(3.2 * s) });
     });
+    // (and all of it together: a glow round the legs right under the
+    // platform, spreading a little to the sides, gone by half way down)
+    // (it needs no clip at the moving sea line: what of it reaches above the
+    // water is covered by the sea's far surface, drawn over it; and it is
+    // masked away from the text only if it could come near it)
+    var pool = tag("ellipse", { class: "geo-pool", cx: r1(lc), cy: r1(calmY(lc) - 2 * s), rx: r1(78 * s), ry: r1(62 * s) });
+    var underLight = tag("g", { class: "geo-underlight", mask: lc - 84 * s < Q.r + QF.r + 6 ? "url(#geo-mask-fill)" : null },
+      pool + tag("g", { class: "geo-rays" }, rays));
     rig.lamps.forEach(function (lp) {
       if (lp.kind === "flood" || lp.kind === "inner") return;
       if (lp.kind === "deck") {
@@ -2074,30 +1825,30 @@
       if (lp.kind === "flood") glows += tag("circle", { class: "geo-lampglow", cx: r1(lp.x), cy: r1(lp.y + 0.6 * s), r: r1(4.4 * s) }) +
         tag("rect", { class: "geo-bulb", x: r1(lp.x - 1.3 * s), y: r1(lp.y), width: r1(2.6 * s), height: r1(Math.max(0.8, 0.9 * s)) });
     });
-    // (the flare's reflection: a soft glow on the water under it, and a few
-    // short streaks of light below that)
+    // (the flare's reflection: on the sea's far surface under it, a column
+    // of short glints from the horizon towards us, a little longer and
+    // brighter the nearer they are, where the waves catch its light)
     var fx0 = rig.flare.x, fyW = calmY(fx0), refl = "";
-    for (k = 0; k < 3; k++) {
-      var hw = (5.5 - k * 1.6) * s, ry0 = fyW + (4 + k * 5) * s;
-      refl += "M" + r1(fx0 - hw) + "," + r1(ry0) + " h" + r1(2 * hw);
+    var rTop = yHor + 3, rBot = fyW - 5 * s, nR = 5;
+    for (k = 0; k < nR && rBot > rTop; k++) {
+      var f2 = k / (nR - 1), ry0 = rTop + (rBot - rTop) * Math.pow(f2, 0.85), hw = (1.1 + 3.6 * f2) * s;
+      refl += "M" + r1(fx0 + (k % 2 ? 0.9 : -0.7) * s * f2 - hw) + "," + r1(ry0) + " h" + r1(2 * hw);
     }
-    var halo = tag("ellipse", { class: "geo-halo", cx: r1(xp + 6 * s), cy: r1(SURFY - 46 * s), rx: r1(138 * s), ry: r1(104 * s) });
+    var halo = tag("ellipse", { class: "geo-halo", cx: r1(xp + 6 * s), cy: r1(SURFY - 40 * s), rx: r1(104 * s), ry: r1(70 * s) });
     var flareLight = tag("g", { class: "geo-flare-light" },
       tag("circle", { cx: r1(fx0), cy: r1(rig.flare.y), r: r1(64 * s), fill: "url(#geo-flare-light)" }) +
-      tag("ellipse", { class: "geo-spot", cx: r1(fx0), cy: r1(fyW + 1), rx: r1(11 * s), ry: r1(2.6 * s) }) +
-      tag("path", { class: "geo-reflect", d: refl, "stroke-width": r1(Math.max(0.9, 1.2 * s)) }));
+      tag("path", { class: "geo-reflect", d: refl, "stroke-width": r1(Math.max(0.9, 1.1 * s)) }));
     var bl2 = boat.lamps.map(function (lp) { return tag("circle", { class: "geo-lampglow", cx: r1((lp[0] + DEP[0] * lp[2]) * s), cy: r1((lp[1] + DEP[1] * lp[2]) * s), r: r1(3.6 * s) }); }).join("");
 
     // the line itself on each side of the text, a crisp light crest along
     // it, the water under it and the haze over what lies in the water
-    function seaPart(id, glints) {
-      return tag("path", { class: "geo-sea-glint", d: glints || null }) +
-        tag("use", { href: "#" + id, class: "geo-sea-glow", filter: "url(#geo-sea-blur)" }) +
+    function seaPart(id) {
+      return tag("use", { href: "#" + id, class: "geo-sea-glow", filter: "url(#geo-sea-blur)" }) +
         tag("use", { href: "#" + id, class: "geo-sea-ln" });
     }
     var seaSvg = tag("g", { class: "geo-sea" },
-      (leftOn ? tag("g", { mask: "url(#geo-mask-fill)" }, seaPart("geo-sea-line-l", glintL)) : "") +
-      tag("g", { mask: "url(#geo-sea-fade)" }, seaPart("geo-sea-line", glintD)));
+      (leftOn ? tag("g", { mask: "url(#geo-mask-fill)" }, seaPart("geo-sea-line-l")) : "") +
+      tag("g", { mask: "url(#geo-sea-fade)" }, seaPart("geo-sea-line")));
     var crestSvg = tag("g", { class: "geo-crest" },
       (leftOn ? tag("g", { mask: "url(#geo-mask-fill)" }, tag("use", { href: "#geo-sea-line-l", transform: "translate(0 -1.3)" })) : "") +
       tag("g", { mask: "url(#geo-sea-fade)" }, tag("use", { href: "#geo-sea-line", transform: "translate(0 -1.3)" })));
@@ -2110,9 +1861,8 @@
     var shipDry = tag("g", { class: "geo-ship", "clip-path": "url(#geo-above)" }, tag("g", { class: "geo-ship-pose", transform: poseT }, boat.svg + tag("g", { class: "geo-lights" }, bl2)));
 
     /* ── the seabed, seen from a little above: a strip of sand behind its
-       edge with low ripples and pebbles on it; subsea manifolds in yellow
-       frames, a wellhead, pipelines lying on the sand between them and up a
-       leg of the platform, and small life: starfish, anemones and weed ── */
+       edge with low ripples on it; pipelines lying on the sand and up the
+       platform's legs, and small life: starfish, anemones and weed ── */
     var bh0 = clamp(10 * u, 7, 14);
     function bandH(xx) { return bh0 * (1 + 0.18 * Math.sin(xx / (53 * u) + 1.3) + 0.08 * Math.sin(xx / (19 * u))); }
     function onBand(xx, f) { return seabedAt(xx) - bandH(xx) * f; }   // f: 0 at the edge, 1 at the back
@@ -2133,59 +1883,25 @@
         sbRip += "M" + xy([xx, onBand(xx, f)]) + " Q" + xy([xx + L2 / 2, onBand(xx + L2 / 2, f) - 0.9]) + " " + xy([xx + L2, onBand(xx + L2, f)]);
       }
     });
-    // a subsea structure: a box on short legs inside a yellow protective
-    // frame, standing on the sand at x (its front a little behind the edge)
-    function manifold(xm, wU, hU, kind) {
-      var y0 = onBand(xm, 0.3), d = drafter(xm, y0, s), o2 = "";
-      var a = -wU / 2, b = wU / 2;
-      o2 += d.box("is-sub" + (kind || ""), a + 2, -hU + 1.5, b - 2, -1.2, wU * 0.45, 1.5);
-      // the frame: four corner posts and the top rails, seen a little from above
-      var fr = "", zf = wU * 0.55;
-      [[a, 0], [b, 0], [a, zf], [b, zf]].forEach(function (c) { fr += "M" + d.P(c[0], 0, c[1]) + " L" + d.P(c[0], -hU, c[1]); });
-      fr += "M" + d.P(a, -hU, 0) + " L" + d.P(b, -hU, 0) + " L" + d.P(b, -hU, zf) + " L" + d.P(a, -hU, zf) + "Z";
-      fr += "M" + d.P(a, -hU * 0.45, 0) + " L" + d.P(b, -hU * 0.45, 0);
-      o2 += tag("path", { class: "geo-sub-frame", d: fr, "stroke-width": r1(Math.max(0.8, 1.1 * s)) });
-      // valves on its top: small wheels
-      o2 += tag("path", { class: "geo-sub-valve", d: circ(xm + (a * 0.35 + DEP[0] * 4) * s, y0 + (-hU - 1 + DEP[1] * 4) * s, 1.4 * s) + circ(xm + (b * 0.4 + DEP[0] * 4) * s, y0 + (-hU - 1 + DEP[1] * 4) * s, 1.4 * s) });
-      return { svg: o2, l: xm + a * s, r: xm + (b + DEP[0] * zf) * s, y: y0, top: y0 - hU * s };
-    }
     var legNear = LEGS.filter(function (lg) { return !lg[1]; }).map(function (lg) { return xp + lg[0] * s; });
-    var subs = [], pipes = "", umb = "";
-    var xm1 = xp - 80 * s, xm2 = xp + 98 * s, xwh = xp + 160 * s;
-    var mf1 = xm1 - 16 * s > Q.r + 30 ? manifold(xm1, 26, 11, "") : null;
-    var mf2 = manifold(xm2, 24, 10, "");
-    var wh = xwh + 10 * s < W - 70 ? manifold(xwh, 10, 13, " is-tree") : null;
-    [mf1, mf2, wh].forEach(function (mf) { if (mf) subs.push(mf); });
-    // a pipe on the sand from x0 to x1, with its ends lifted to meet what it
-    // joins (y0e, y1e: how far over the sand), laid along the strip's middle
-    function pipeOnSand(x0, x1, y0e, y1e, f) {
+    var pipes = "";
+    // a pipe on the sand from x0 to x1, laid along the strip at f (0 at its
+    // edge, 1 at its back)
+    function pipeOnSand(x0, x1, f) {
       var o2 = [], n = Math.max(4, Math.ceil(Math.abs(x1 - x0) / 6));
-      for (var q = 0; q <= n; q++) {
-        var t = q / n, xx = x0 + (x1 - x0) * t;
-        var lift = y0e * Math.pow(1 - smooth(t * 3.2), 1) + y1e * Math.pow(smooth((t - 1) * 3.2 + 1), 1);
-        o2.push([xx, onBand(xx, f) - lift]);
-      }
+      for (var q = 0; q <= n; q++) { var xx = x0 + (x1 - x0) * q / n; o2.push([xx, onBand(xx, f)]); }
       return "M" + poly(o2);
     }
-    var pf = 0.45;
-    if (mf1) {
-      pipes += pipeOnSand(Q.r - 10, mf1.l + 1, 0, 3 * s, pf);
-      pipes += pipeOnSand(mf1.r - 2, legNear[0] - LEG_R * s - 1.5 * s, 3 * s, 0, pf);
-    } else pipes += pipeOnSand(Q.r - 10, legNear[0] - LEG_R * s - 1.5 * s, 0, 0, pf);
-    // (up the leg to the surface: the riser)
-    var rx0 = legNear[0] - LEG_R * s - 1.5 * s;
+    // the pipelines: one comes in from behind the text to the near left leg
+    // and goes up it to the surface (the riser), another comes down the near
+    // right leg and runs off to the east; a third lies on the sand left of
+    // the text
+    var pf = 0.45, rx0 = legNear[0] - LEG_R * s - 1.5 * s, rx1 = legNear[1] + LEG_R * s + 1.5 * s;
+    pipes += pipeOnSand(Q.r - 10, rx0, pf);
     pipes += "M" + xy([rx0, onBand(rx0, pf)]) + " Q" + xy([rx0 - 0.5 * s, onBand(rx0, pf) - 4 * s]) + " " + xy([rx0, onBand(rx0, pf) - 8 * s]) + " L" + xy([rx0, calmY(rx0) + 3]);
-    pipes += pipeOnSand(legNear[1] + LEG_R * s + 1.5 * s, mf2.l + 1, 0, 3 * s, pf);
-    var rx1 = legNear[1] + LEG_R * s + 1.5 * s;
-    pipes += "M" + xy([rx1, onBand(rx1, pf)]) + " L" + xy([rx1, calmY(rx1) + 3]);
-    pipes += pipeOnSand(mf2.r - 2, W + 20, 3 * s, 0, 0.62);
-    if (leftOn) pipes += pipeOnSand(-20, Q.l + 20, 0, 0, 0.55);
-    if (wh) {
-      // an umbilical from the manifold to the wellhead, in a loose curve
-      var ua = [mf2.r - 3 * s, mf2.top + 3 * s], ub = [wh.l + 2 * s, wh.top + 4 * s];
-      umb = "M" + xy(ua) + " C" + xy([ua[0] + 14 * s, onBand(ua[0] + 14 * s, 0.75)]) + " " + xy([ub[0] - 16 * s, onBand(ub[0] - 16 * s, 0.75)]) + " " + xy(ub);
-    }
-    var subsSvg = subs.map(function (mf) { return mf.svg; }).join("");
+    pipes += "M" + xy([rx1, calmY(rx1) + 3]) + " L" + xy([rx1, onBand(rx1, pf) - 8 * s]) + " Q" + xy([rx1 + 0.5 * s, onBand(rx1, pf) - 4 * s]) + " " + xy([rx1 + 6 * s, onBand(rx1 + 6 * s, pf)]);
+    pipes += pipeOnSand(rx1 + 6 * s, W + 20, pf);
+    if (leftOn) pipes += pipeOnSand(-20, Q.l + 20, 0.55);
     // starfish, anemones and tufts of weed, here and there on the sand
     var LF = rng(4321), stars = "", anem = "", weed = "", taken = [];
     function freeSand(xx, pad) {
@@ -2193,7 +1909,6 @@
       if (xx > seabedLabel.l - 6 && xx < seabedLabel.r) return false;
       if (Math.abs(xx - xw) < 16 * s) return false;
       for (var q = 0; q < rig.feet.length; q++) if (Math.abs(xx - rig.feet[q]) < (LEG_R + 6) * s) return false;
-      for (q = 0; q < subs.length; q++) if (xx > subs[q].l - pad && xx < subs[q].r + pad) return false;
       for (q = 0; q < taken.length; q++) if (Math.abs(xx - taken[q]) < pad) return false;
       return true;
     }
@@ -2223,8 +1938,6 @@
       tag("path", { class: "geo-weed", d: weed || null, "stroke-width": r1(Math.max(0.7, 0.75 * u)) }) +
       tag("path", { class: "geo-pipe-sub", d: pipes, "stroke-width": r1(Math.max(1.8, 2.6 * s)) }) +
       tag("path", { class: "geo-pipe-sub-hi", d: pipes, "stroke-width": r1(Math.max(0.6, 0.8 * s)), transform: "translate(0 " + r1(-0.7 * s) + ")" }) +
-      tag("path", { class: "geo-umbilical", d: umb || null, "stroke-width": r1(Math.max(0.8, 1.1 * s)) }) +
-      subsSvg +
       tag("path", { class: "geo-star", d: stars || null }) +
       tag("path", { class: "geo-anem", d: anem || null, "stroke-width": r1(Math.max(0.6, 0.7 * u)) }));
 
@@ -2245,22 +1958,22 @@
       tag("path", { class: "geo-shear", d: shearD || null, "stroke-width": r1(Math.max(0.8, 0.9 * u)) })));
     front.push(tag("g", { class: "geo-well" }, well + tag("g", { class: "geo-bit" }, tag("g", { class: "geo-bit-size" }, bitSvg()))));
     front.push(waterSvg);
-    front.push(godRays);
     front.push(seabedSvg);
     front.push(rig.berm);
     front.push(tag("g", { class: "geo-fish-back" }));
     front.push(tag("g", { class: "geo-legs is-wet", "clip-path": "url(#geo-below)" }, rig.legs));
     front.push(shipWet);
     front.push(hazeSvg);
+    front.push(underLight);
     front.push(surfSvg);
-    front.push(tag("g", { class: "geo-glow-back" }, halo + tag("g", { class: "geo-rays" }, rays)));
+    front.push(tag("g", { class: "geo-glow-back" }, halo));
     front.push(seaSvg);
     front.push(crestSvg);
     front.push(tag("g", { class: "geo-legs", "clip-path": "url(#geo-above)" }, rig.legs));
     front.push(rig.top);
     front.push(shipDry);
     front.push(tag("g", { class: "geo-lights" },
-      tag("path", { class: "geo-beam", d: beams }) + spotsSvg + glows + flareLight));
+      tag("path", { class: "geo-beam", d: beams }) + tag("path", { class: "geo-beam is-core", d: beamCore }) + spotsSvg + glows + flareLight));
     front.push(tag("g", { class: "geo-spray" }));
     front.push(tag("g", { class: "geo-fish-front" }));
     front.push(tag("g", { class: "geo-crabs" }));
@@ -2276,24 +1989,20 @@
       else m.oceanEl.style.removeProperty("--ocean-l");
     }
     var seaState = !seaOn ? null : {
-      l: seaL, r: seaR, xs: sxs, base: sbase, env: senv, ys: new Float64Array(sxs.length), x0: sxs[0], k0: k0, k1: k1,
-      floor: floorBack(sxs[sxs.length - 1], sxs[0]), yHor: yHor,
-      surfEl: frontSvg.querySelector("#geo-surf-r"),
-      // the calm line outside the stretch where the waves run
-      lineA: sbase.slice(0, k0).map(function (yy, q) { return xy([sxs[q], yy]); }).join(" L"),
-      lineB: sbase.slice(k1 + 1).map(function (yy, q) { return xy([sxs[k1 + 1 + q], yy]); }).join(" L"),
-      // and left of the drawn line, for the cuts above and below it
-      left: calmLine(-20, sxs[0] - 4, 8),
+      l: seaA2, r: W + 30, xs: sxs, base: sbase, ys: new Float64Array(sxs.length), x0: sxs[0],
+      lxs: lxs, lbase: lbase,
+      floor: floorBack(sxs[sxs.length - 1], sxs[0]), floorL: leftOn ? floorBack(lxs[lxs.length - 1], lxs[0]) : "",
       lineEl: frontSvg.querySelector("#geo-sea-line"), waterEl: frontSvg.querySelector("#geo-water"),
+      lineLEl: frontSvg.querySelector("#geo-sea-line-l"), waterLEl: frontSvg.querySelector("#geo-water-l"),
       aboveEl: frontSvg.querySelector(".geo-cut-above"), belowEl: frontSvg.querySelector(".geo-cut-below"),
+      rows: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-swell")).map(function (el, q) { var o2 = rowList[q]; o2.el = el; return o2; }),
       poses: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ship-pose")),
       spots: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-spot")).map(function (el) { return { el: el, x: parseFloat(el.getAttribute("cx")) }; }),
-      rays: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ray")),
       halo: frontSvg.querySelector(".geo-halo"), flare: frontSvg.querySelector(".geo-flare-light"),
       sprayG: frontSvg.querySelector(".geo-spray"),
-      bx: xb, by: by, bp: bp, hullX: hullU.map(function (hu) { return xb + hu * s; }), bowX: xb + 45 * s,
+      bx: xb, by: by, bp: bp, hullX: hullU.map(function (hu) { return xb + hu * s; }), bowX: xb + BOAT.bow * s,
       legX: LEGS.filter(function (lg) { return !lg[1]; }).map(function (lg) { return xp + (lg[0] + LEG_R) * s; }),
-      bottom: ocTop + 186, H: H, W: W, u: u, s: s,
+      H: H, W: W, u: u, s: s,
       t: 0, waves: [], next: 1.5 + Math.random() * 1.5, heave: 0, hv: 0, pitch: 0, pv: 0, drops: []
     };
 
@@ -2380,9 +2089,19 @@
       var w = r1(2 * LEG_R * s), xa = r1(xl);
       var band = "";
       [[-19, -16], [-10, -7]].forEach(function (bd) { band += "M" + xa + "," + Yv(bd[0] + dv) + " h" + w + " V" + Yv(bd[1] + dv) + " h" + r1(-2 * LEG_R * s) + "Z"; });
+      // (weathered: rust run down from the bands, and weed and barnacles
+      // round the splash zone, where the sea rises and falls on it)
+      var rust = "", RL = rng(77 + lg[0] * 3 + lg[1]);
+      for (var rq = 0; rq < 5; rq++) {
+        var ru = c - LEG_R * 0.8 + RL() * LEG_R * 1.6, rv = (RL() < 0.5 ? -16 : -7) + dv, rl = 2 + RL() * 4.5;
+        rust += "M" + X(ru) + "," + Yv(rv) + " v" + r1(rl * s);
+      }
+      var growth = "M" + xa + "," + Yv(-2.6 + dv) + " h" + w + " V" + Yv(3.4 + dv) + " h" + r1(-2 * LEG_R * s) + "Z";
       var one = tag("g", { class: "geo-leg" + (lg[1] ? " is-far" : "") },
         tag("rect", { class: "geo-leg-body", x: xa, y: r1(yT), width: w, height: r1(yB - yT) }) +
         tag("path", { class: "geo-leg-band", d: band }) +
+        tag("path", { class: "geo-leg-growth", d: growth }) +
+        tag("path", { class: "geo-rust", d: rust, "stroke-width": r1(Math.max(0.6, 0.7 * s)) }) +
         tag("rect", { class: "geo-cyl-shade", x: xa, y: r1(yT), width: w, height: r1(yB - yT) }));
       if (lg[1]) legsFar += one; else legsNear += one;
       feet.push({ x: (xl + xr) / 2, y: yB - 3, far: !!lg[1] });
@@ -2457,7 +2176,7 @@
     top += tag("path", { class: "geo-lifeboat", d: capsule(24, -38.6) + capsule(34, -38.6) });
     top += box("is-deck", -48, -42, 48, -39, 30);
     // floodlights under the cellar deck, and at the main deck's corners
-    [-36, -12, 12, 36].forEach(function (lu) { lamp(lu, -24, 0, "flood"); });
+    [-38.5, -14, 9.5, 35].forEach(function (lu) { lamp(lu, -24, 0, "flood"); });
     lamp(-47, -42.5, 0, "dot"); lamp(47, -42.5, 0, "dot");
     for (q = -40; q <= 40; q += 10) { lamp(q + 5, -24.6, 0, "deck"); lamp(q, -39.4, 0, "deck"); }
 
@@ -2466,7 +2185,7 @@
     top += cyl("is-tank", -40, -66, -42, 3.4, 16) + cyl("is-tank", -31, -63, -42, 3, 18);
     top += cyl("is-stack", -16, -77, -42, 1.9, 22) + cyl("is-stack", -10.5, -73, -42, 1.9, 22);
     top += box("is-proc", -46, -58, -24, -42, 18, 3);
-    top += tag("path", { class: "geo-pipes", d: "M" + P(-45, -53, 3) + " L" + P(-25, -53, 3) + " M" + P(-45, -50, 3) + " L" + P(-25, -50, 3) + " M" + P(-38, -58, 3) + " L" + P(-38, -42, 3) + " M" + P(-31, -58, 3) + " L" + P(-31, -42, 3) });
+    top += tag("path", { class: "geo-pipes", d: "M" + P(-46, -47.4, 3) + " L" + P(-24, -47.4, 3) + " M" + P(-46, -45.4, 3) + " L" + P(-24, -45.4, 3), "stroke-width": r1(Math.max(0.7, 0.9 * s)) });
     top += box("is-mod", -24, -51, -11, -42, 15, 6);
     // the drill floor on its substructure, and the derrick over the well:
     // a tapering lattice, its far side faint behind
@@ -2494,9 +2213,15 @@
     // the living quarters, their windows lit, and the helideck on the roof
     top += box("is-lq", 18, -72, 44, -42, 20, 3);
     top += tag("path", { class: "geo-lq-band", d: "M" + P(18, -72, 3) + " L" + P(44, -72, 3) + " L" + P(44, -69.6, 3) + " L" + P(18, -69.6, 3) + "Z" });
-    var win = "";
-    [-66, -61, -56, -51, -46.5].forEach(function (wy) { for (var wx = 20.4; wx < 42; wx += 3.3) win += "M" + P(wx, wy, 3) + " h" + r1(1.9 * s) + " v" + r1(1.7 * s) + " h" + r1(-1.9 * s) + "Z"; });
-    top += tag("path", { class: "geo-windows", d: win });
+    // (not all of them lit)
+    var win = "", winD = "", RWn = rng(1717);
+    [-66, -61, -56, -51, -46.5].forEach(function (wy) {
+      for (var wx = 20.4; wx < 42; wx += 3.3) {
+        var wd = "M" + P(wx, wy, 3) + " h" + r1(1.9 * s) + " v" + r1(1.7 * s) + " h" + r1(-1.9 * s) + "Z";
+        if (RWn() < 0.58) win += wd; else winD += wd;
+      }
+    });
+    top += tag("path", { class: "geo-windows is-dark", d: winD }) + tag("path", { class: "geo-windows", d: win });
     top += tag("path", { class: "geo-steel is-thin", d: "M" + P(19, -72, 3) + " L" + P(16, -76) + " M" + P(43, -72, 3) + " L" + P(48, -76) });
     top += box("is-heli", 13, -77.4, 49, -75.8, 26);
     var hc = [31, -77.4], ring = [];
@@ -2506,6 +2231,31 @@
     }
     top += tag("path", { class: "geo-heli-ring", d: "M" + ring.join(" L") + "Z", "stroke-width": r1(1.1 * s) });
     lamp(13.5, -77.6, 0, "dot"); lamp(48.5, -77.6, 0, "dot");
+
+    // years of use: the modules' cladding in panels, grime gathered at
+    // their feet, rust run down from their edges and from under the decks,
+    // and handrails round the decks
+    var clad = "", grime = "", rustT = "", RT = rng(5050);
+    function panels(u0, u1, v0, v1, z, du, dv2) {
+      var o3 = "", t;
+      if (du) for (t = u0 + du; t < u1 - 0.5; t += du) o3 += "M" + P(t, v0, z) + " L" + P(t, v1, z);
+      if (dv2) for (t = v0 + dv2; t < v1 - 0.5; t += dv2) o3 += "M" + P(u0, t, z) + " L" + P(u1, t, z);
+      return o3;
+    }
+    function foot(u0, u1, v1, h, z) { return "M" + P(u0, v1 - h, z) + " L" + P(u1, v1 - h, z) + " L" + P(u1, v1, z) + " L" + P(u0, v1, z) + "Z"; }
+    function runs(u0, u1, v, n, len, z) {
+      var o3 = "";
+      for (var t = 0; t < n; t++) o3 += "M" + P(u0 + (u1 - u0) * (t + 0.2 + 0.6 * RT()) / n, v, z) + " v" + r1((0.8 + RT() * len) * s);
+      return o3;
+    }
+    clad += panels(-46, -24, -58, -48.6, 3, 0, 2.35) + panels(-24, -11, -51, -42, 6, 3.2, 0) + panels(-9, 17, -55, -42, 5, 4.3, 0) + panels(18, 44, -72, -42, 3, 0, 0);
+    grime += foot(-46, -24, -42, 3.2, 3) + foot(-24, -11, -42, 2.6, 6) + foot(-9, 17, -42, 3, 5) + foot(18, 44, -42, 4.2, 3) + foot(-44, 44, -24, 1.8, 0);
+    rustT += runs(-48, 48, -39, 13, 2.6, 0) + runs(-44, 44, -24, 11, 3.4, 0) + runs(18, 44, -69.6, 5, 4, 3) + runs(-46, -24, -58, 4, 3, 3) + runs(-9, 17, -55, 4, 2.4, 5);
+    var hand = "M" + P(-48, -44.2) + " L" + P(48, -44.2);
+    for (q = -48; q <= 48; q += 4) hand += " M" + P(q, -44.2) + " L" + P(q, -42);
+    top += tag("path", { class: "geo-grime", d: grime }) + tag("path", { class: "geo-clad", d: clad }) +
+      tag("path", { class: "geo-rust", d: rustT, "stroke-width": r1(Math.max(0.6, 0.75 * s)) }) +
+      tag("path", { class: "geo-steel is-thin geo-hand", d: hand });
 
     // the crane at the near corner, on its pedestal, its boom up and out
     // over the supply boat
@@ -2532,12 +2282,13 @@
     top += box("is-crane", btu - 1.1, btv + 25.4, btu + 1.1, btv + 28.6, 1.4, 0);
     lamp(btu, btv - 1, 0, "red");
 
-    // the flame at the flare's tip: an outer flame, its bright core, and a
-    // soft glow round it
+    // the flame at the flare's tip, blown away from the platform by the wind
+    // (the flare boom stands downwind): a ragged outer flame, its bright
+    // core low down by the tip, and a soft glow round it
     var flame = tag("g", { class: "geo-flare", transform: "translate(" + X(ftu) + " " + Yv(ftv) + ") scale(" + r1(s * 165) / 100 + ")" },
-      tag("circle", { class: "geo-flare-glow", cx: -0.5, cy: -8, r: 19, fill: "url(#geo-flare-glow)" }) +
-      tag("path", { class: "geo-flame", d: "M0,0 C-4.6,-2.6 -5.4,-9.6 -1.8,-16.6 C-1.2,-12 2.2,-10.6 1.6,-6.8 C3.4,-8.2 4.2,-10.4 3.8,-12.6 C6.8,-7.4 5.2,-1.6 0,0 Z" }) +
-      tag("path", { class: "geo-flame-core", d: "M0.2,-0.4 C-2.4,-2.2 -2.6,-5.8 -0.8,-9.4 C0,-6.6 1.8,-5.8 1.4,-3.4 C2.4,-4.2 2.8,-5.6 2.6,-6.8 C3.8,-3.8 2.8,-1 0.2,-0.4 Z" }));
+      tag("circle", { class: "geo-flare-glow", cx: -3, cy: -8, r: 19, fill: "url(#geo-flare-glow)" }) +
+      tag("path", { class: "geo-flame", d: "M0.4,0 C-2.8,-0.6 -5.6,-2.6 -7,-5.8 C-8.4,-9 -8.2,-12.2 -10.6,-16.4 C-8.6,-15.2 -7.4,-15 -6.2,-15.8 C-6.6,-13.4 -5.8,-11.8 -4.6,-10.8 C-4.6,-13.4 -3.4,-16.2 -1.6,-18.2 C-1.4,-14.6 0.8,-12.4 1.8,-9.4 C2.8,-6.2 2.6,-2.4 0.4,0 Z" }) +
+      tag("path", { class: "geo-flame-core", d: "M0.2,-0.4 C-1.8,-0.9 -3.6,-2.4 -4.2,-4.6 C-4.8,-6.8 -4.2,-8.6 -4.8,-10.6 C-3.2,-9.2 -2.2,-8.6 -1.6,-9.6 C-1.4,-7.6 0.4,-6.4 0.8,-4.4 C1.2,-2.6 1.2,-1.2 0.2,-0.4 Z" }));
 
     return {
       legs: legs, berm: berm, top: tag("g", { class: "geo-rig" }, top + flame), lamps: lamps,
@@ -2547,57 +2298,90 @@
     };
   }
 
-  // the supply boat, after a platform supply vessel: a red hull with a white
-  // stripe, its bow to the right with a high forecastle, the yellow
-  // superstructure forward with the bridge and its wide windows, a mast,
-  // and a long, low cargo deck aft (towards the platform) with containers
-  // on it. Drawn round 0,0, where its waterline meets its middle; it is
-  // placed, and rides the waves, by a transform.
-  var BOAT = { u0: -46, u1: 48, keel: 5.4, beam: 11 };
+  // the supply boat, after a platform supply vessel. Its bow is to the
+  // right, raked and standing high over a raised forecastle; its red hull
+  // has a dark boot-topping and a white stripe that sweeps up towards the
+  // bow. On the forecastle the yellow superstructure steps up in three
+  // tiers to the bridge, whose band of windows wraps round its front, with
+  // the mast and its radars on the roof and a dark funnel behind; aft
+  // (towards the platform) lies the long, low, open cargo deck inside its
+  // bulwarks. Drawn round 0,0, where its waterline meets its middle; it is
+  // placed, and rides the waves, by a transform. (hull: where it is
+  // sampled for how it lies on the water; bow: where the waves strike it)
+  var BOAT = { u0: -48, u1: 50.4, keel: 5.6, beam: 12, bow: 46, hull: [-42, -28, -14, 0, 14, 28, 42] };
   function supplyBoat(s) {
-    var dr = drafter(0, 0, s), X = dr.X, Yv = dr.Y, P = dr.P, box = dr.box, Bm = BOAT.beam;
-    // its outline: the sheer (the top edge of its side) from the stern to
-    // the bow, then the stem, the keel and the transom
-    var sheer = [[-46, -6.3], [0, -6.3], [3.2, -6.5], [5.4, -11.2], [9, -11.6], [40, -12], [48.4, -14]];
-    var hull = "M" + P(-46, -6.3) + " L" + P(0, -6.3) + " C" + P(2.6, -6.3) + " " + P(3.2, -11.2) + " " + P(6.2, -11.4) +
-      " L" + P(40, -12) + " L" + P(48.4, -14) + " C" + P(46.6, -6) + " " + P(45.6, -1.2) + " " + P(44, 1.4) +
-      " C" + P(41.6, 4.6) + " " + P(36, 5.4) + " " + P(30, 5.4) + " L" + P(-40, 5.4) +
-      " C" + P(-43.6, 5.4) + " " + P(-45.6, 3) + " " + P(-46, 0.4) + "Z";
-    // the deck seen from a little above: the aft deck inside its bulwark,
-    // and the forecastle's deck
-    var deckAft = "M" + P(-46, -6.3) + " L" + P(-46, -6.3, Bm) + " L" + P(1.4, -6.3, Bm) + " L" + P(1.4, -6.3) + "Z";
-    var deckFwd = "M" + P(5.6, -11.3) + " L" + P(5.6, -11.3, Bm) + " L" + P(40, -12, Bm) + " L" + P(47.2, -13.7, Bm * 0.3) + " L" + P(48.4, -14) + " L" + P(40, -12) + "Z";
-    var farWall = "M" + P(-46, -6.3, Bm) + " L" + P(-46, -8.2, Bm) + " L" + P(1.4, -8.2, Bm) + " L" + P(4.6, -11.3, Bm) + " L" + P(5.6, -11.3, Bm) + " L" + P(1.4, -6.3, Bm) + "Z";
-    var stripe = "M" + P(-43.5, -3.4) + " L" + P(43.2, -3.4) + " L" + P(43.8, -2.2) + " L" + P(-43.5, -2.2) + "Z" +
-      "M" + P(9, -9.4) + " L" + P(44.6, -9.6) + " L" + P(45, -8.6) + " L" + P(9, -8.5) + "Z";
-    var boot = "M" + P(-46, 1.6) + " L" + P(44.2, 1.6) + " C" + P(42.6, 4.6) + " " + P(36, 5.4) + " " + P(30, 5.4) + " L" + P(-40, 5.4) + " C" + P(-43.6, 5.4) + " " + P(-45.6, 3.6) + " " + P(-46, 1.6) + "Z";
-    var rail = "M" + P(-46, -8.4) + " L" + P(1.2, -8.4);
-    for (var q = -45; q <= 0; q += 3.5) rail += " M" + P(q, -8.4) + " L" + P(q, -6.3);
+    var dr = drafter(0, 0, s), P = dr.P, box = dr.box, Bm = BOAT.beam, q, o2;
+    // its side: the bulwark's top from the stern, up the step to the
+    // forecastle and on, rising, to the bow; the raked stem; the forefoot,
+    // the keel and the transom
+    var hull = "M" + P(-48, -8.6) + " L" + P(10.4, -8.6) + " C" + P(12.2, -8.6) + " " + P(12.4, -14.6) + " " + P(14.6, -14.6) +
+      " L" + P(41, -15.3) + " C" + P(45, -15.5) + " " + P(48.2, -16.3) + " " + P(50.4, -17.6) +
+      " C" + P(48.6, -10.4) + " " + P(47.2, -3) + " " + P(44.8, 1.6) +
+      " C" + P(42.8, 5) + " " + P(38.4, 5.6) + " " + P(33, 5.6) + " L" + P(-40.5, 5.6) +
+      " C" + P(-44.8, 5.6) + " " + P(-47.4, 3.4) + " " + P(-48, 0.4) + "Z";
+    // the cargo deck, seen over the near bulwark, and the far bulwark's
+    // inner face; the forecastle's deck, narrowing to the stem
+    var deckAft = "M" + P(-48, -6.2) + " L" + P(-48, -6.2, Bm) + " L" + P(11.2, -6.2, Bm) + " L" + P(11.2, -6.2) + "Z";
+    var farWall = "M" + P(-48, -6.2, Bm) + " L" + P(-48, -8.6, Bm) + " L" + P(10.4, -8.6, Bm) + " L" + P(12.4, -14.6, Bm) + " L" + P(12.4, -6.2, Bm) + "Z";
+    var deckFwd = "M" + P(14.6, -14.6) + " L" + P(14.6, -14.6, Bm) + " L" + P(41, -15.3, Bm) + " L" + P(48.4, -16.7, Bm * 0.3) + " L" + P(50.4, -17.6) + " L" + P(41, -15.3) + "Z";
+    // the boot-topping, and the stripe: along the side aft, then sweeping
+    // up under the forecastle towards the bow
+    var boot = "M" + P(-48, 1.3) + " L" + P(45, 1.3) + " C" + P(43.4, 4.6) + " " + P(38.4, 5.6) + " " + P(33, 5.6) + " L" + P(-40.5, 5.6) + " C" + P(-44.8, 5.6) + " " + P(-47.4, 3.5) + " " + P(-48, 1.3) + "Z";
+    var stripe = "M" + P(-46, -3.7) + " L" + P(6, -3.7) + " C" + P(10, -3.7) + " " + P(12, -9.6) + " " + P(17, -9.8) +
+      " L" + P(46.6, -11.4) + " L" + P(46.3, -10.1) + " L" + P(17, -8.6) + " C" + P(12.6, -8.4) + " " + P(10.4, -2.4) + " " + P(6, -2.4) + " L" + P(-46, -2.4) + "Z";
+    // a rubbing strake along the side at the decks' level, the anchor in its
+    // pocket at the bow, and the rail along the bulwark
+    var strake = "M" + P(-47.6, -6.6) + " L" + P(10.6, -6.6) + " M" + P(14.4, -12.8) + " L" + P(47.6, -13.8);
+    var anchor = "M" + P(43.2, -13.6) + " h" + r1(2.4 * s) + " v" + r1(1.6 * s) + " h" + r1(-2.4 * s) + "Z";
+    var rail = "M" + P(-47.6, -9.8) + " L" + P(10, -9.8);
+    for (q = -46; q <= 9; q += 3.4) rail += " M" + P(q, -9.8) + " L" + P(q, -8.6);
+    // windows: a row on each of the lower tiers, the bridge's band round its
+    // front, and its side door
+    o2 = "";
+    for (q = 17.4; q < 36.5; q += 3.1) o2 += "M" + P(q, -18.8, 1.5) + " h" + r1(1.5 * s) + " v" + r1(1.3 * s) + " h" + r1(-1.5 * s) + "Z";
+    for (q = 18.6; q < 35.5; q += 3.1) o2 += "M" + P(q, -24.9, 2) + " h" + r1(1.6 * s) + " v" + r1(1.4 * s) + " h" + r1(-1.6 * s) + "Z";
+    var bridge = "M" + P(16.4, -31.7, 1.2) + " L" + P(38.6, -31.7, 1.2) + " L" + P(38.6, -28.9, 1.2) + " L" + P(16.4, -28.9, 1.2) + "Z" +
+      "M" + P(39.2, -31.7, 1.6) + " L" + P(39.2, -31.7, 7.6) + " L" + P(39.2, -28.9, 7.6) + " L" + P(39.2, -28.9, 1.6) + "Z";
+    // the mast on the bridge's roof: a tapering tower in the superstructure's
+    // yellow, a platform with the big radar scanner part way up, a smaller
+    // scanner on a second platform above, and the pole with its lamp on top
+    var mz = Bm * 0.42;
+    function taper(u0, u1, v0, v1, hb, ht, dep, z0) {
+      var z1 = z0 + dep, f = "M" + P(u0 - hb, v0, z0) + " L" + P(u0 + hb, v0, z0) + " L" + P(u1 + ht, v1, z0) + " L" + P(u1 - ht, v1, z0) + "Z";
+      var sd = "M" + P(u0 + hb, v0, z0) + " L" + P(u0 + hb, v0, z1) + " L" + P(u1 + ht, v1, z1) + " L" + P(u1 + ht, v1, z0) + "Z";
+      return tag("g", { class: "geo-box is-ship" }, tag("path", { class: "sd", d: sd }) + tag("path", { class: "f", d: f }));
+    }
+    var mastSvg =
+      taper(27, 27, -33.8, -47.4, 1.7, 0.55, 1.6, mz - 0.8) +
+      box("is-ship-roof", 24, -40.4, 30.4, -39.6, 3.4, mz - 1.7) +
+      box("is-floor", 25.2, -45.2, 28.8, -44.4, 1.6, mz - 0.8);
+    var radar = "M" + P(22.4, -41.3, mz) + " L" + P(31.6, -41.3, mz) + " M" + P(24.6, -46.2, mz) + " L" + P(29.4, -46.2, mz);
+    var mast = "M" + P(27, -47.4, mz) + " L" + P(27, -51.4, mz);
     var ship =
       tag("path", { class: "geo-hull-deck", d: deckAft }) +
       tag("path", { class: "geo-hull-wall", d: farWall }) +
-      box("is-cargo-a", -42, -11.6, -33, -6.3, 7, 2) +
-      box("is-cargo-b", -31, -10.6, -22.5, -6.3, 6, 3) +
-      box("is-cargo-c", -20, -11, -12, -6.3, 7, 2) +
-      box("is-cargo-a", -10, -9.8, -4, -6.3, 5, 4) +
+      // the funnel, aft of the superstructure, its top black with soot
+      box("is-funnel", 8.6, -24.8, 11.6, -7, 2.6, Bm * 0.55) +
+      box("is-soot", 8.6, -25.8, 11.6, -24.8, 2.6, Bm * 0.55) +
       tag("path", { class: "geo-hull", d: hull }) +
       tag("path", { class: "geo-hull-boot", d: boot }) +
       tag("path", { class: "geo-hull-top", d: deckFwd }) +
       tag("path", { class: "geo-hull-stripe", d: stripe }) +
+      tag("path", { class: "geo-hull-strake", d: strake }) +
+      tag("path", { class: "geo-hull-anchor", d: anchor }) +
       tag("path", { class: "geo-steel is-thin geo-ship-rail", d: rail }) +
-      // the superstructure: the deckhouse, the bridge over it, its roof,
-      // a funnel behind, and the mast with its radar
-      box("is-ship", 9, -18.6, 30, -11.6, 9, 1) +
-      box("is-funnel", 4.6, -22, 8.6, -12, 4, 4) +
-      box("is-ship", 11, -25, 33.4, -18.6, 8.5, 1.5) +
-      box("is-ship-roof", 10.6, -26.2, 33.8, -25, 9.2, 1.2) +
-      tag("path", { class: "geo-ship-windows", d: "M" + P(11.6, -23.4, 1.5) + " L" + P(33, -23.4, 1.5) + " L" + P(33, -20.8, 1.5) + " L" + P(11.6, -20.8, 1.5) + "Z" +
-        (function () { var o2 = ""; for (var wx = 11; wx < 28; wx += 3) o2 += "M" + P(wx, -16.4, 1) + " h" + r1(1.6 * s) + " v" + r1(1.5 * s) + " h" + r1(-1.6 * s) + "Z"; return o2; })() }) +
-      tag("path", { class: "geo-mast", d: "M" + P(20, -26.2, 5) + " L" + P(20, -37, 5) + " M" + P(16.4, -32.2, 5) + " L" + P(23.6, -32.2, 5) + " M" + P(18, -35, 5) + " L" + P(22, -35, 5) });
+      box("is-ship", 15, -21, 37.6, -14.6, 8.4, 1.5) +
+      box("is-ship", 16.6, -27, 36.6, -21, 7.6, 2) +
+      box("is-ship", 15.6, -33, 39.2, -27, 9, 1.2) +
+      box("is-ship-roof", 15.2, -33.8, 39.6, -33, 9.4, 1) +
+      tag("path", { class: "geo-ship-windows", d: o2 + bridge }) +
+      mastSvg +
+      tag("path", { class: "geo-radar", d: radar, "stroke-width": r1(Math.max(0.8, 1.1 * s)) }) +
+      tag("path", { class: "geo-mast", d: mast });
     return {
       svg: ship,
       // where its lights are, in its own units
-      lamps: [[20, -37.6, 5, "dot"], [34, -24, 1.5, "dot"]]
+      lamps: [[27, -51.8, mz, "dot"], [39.4, -33.6, 1.2, "dot"]]
     };
   }
 
@@ -2634,23 +2418,26 @@
     return seaTile;
   }
 
-  /* ── the sea round the platform and the boat: now and then a wave comes in
-       from the open sea on the right, runs under the boat (it rises and
-       falls, and pitches, and settles again; spray flies off its bow) and on
-       past the platform's legs; in between, a gentle swell rocks the boat a
-       little. The platform's lights flicker with the flare and breathe a
-       little. With less motion asked for, it all holds still ── */
+  /* ── the sea: a low swell runs all along its line, and the rows of waves
+       on the far sea drift and rise and fall. Now and then a bigger wave
+       comes in from the open sea on the right, runs under the boat (it
+       rises and falls, and pitches, and settles again; spray flies off its
+       bow) and on past the platform's legs. The platform's lights flicker
+       with the flare and breathe a little. With less motion asked for, it
+       all holds still ── */
   function seaHeight(sea, x) {
     var d = 0, w, xi, q;
     for (q = 0; q < sea.waves.length; q++) {
       w = sea.waves[q];
       xi = (x - w.x) / w.sig;
-      if (xi > -3.2 && xi < 3.2) d -= w.a * Math.exp(-w.age / 9) * Math.exp(-xi * xi) * Math.cos(1.5 * xi);
+      if (xi > -3.2 && xi < 3.2) d -= w.a * Math.exp(-w.age / 16) * Math.exp(-xi * xi) * Math.cos(1.5 * xi);
     }
-    var uu = Math.max(0.75, sea.u);
     // the swell: long and low, so that the boat rises and falls on it more
-    // than it rocks
-    d += 0.9 * uu * Math.sin(x / (46 * uu) + sea.t * 1.25) + 0.22 * uu * Math.sin(x / (17 * uu) + sea.t * 2.3 + 1.1);
+    // than it rocks; it runs to the left, as the far sea's rows drift. (Held
+    // still, the line is the .ocean drawing's own, as it would run.)
+    if (sea.still) return d;
+    var uu = Math.max(0.75, sea.u);
+    d += 1.05 * uu * Math.sin(x / (46 * uu) + sea.t * 0.62) + 0.3 * uu * Math.sin(x / (17 * uu) + sea.t * 1.15 + 1.1);
     return d;
   }
   function surfaceAt(sea, x) {
@@ -2674,14 +2461,15 @@
     var b = built, sea = b && b.sea;
     if (!sea) return;
     var still = calm.matches, q, k, n = sea.xs.length;
+    sea.still = still;
     sea.t += dt;
     var t = sea.t;
     if (!still && dt > 0) {
-      // a wave now and then, rising in from the right-hand end of the stretch
+      // a wave now and then, rising in from the right-hand edge
       sea.next -= dt;
       if (sea.next <= 0) {
         var uu = Math.max(0.8, sea.u);
-        sea.waves.push({ x: sea.r - 4, px: sea.r - 4, a: (3 + Math.random() * 1.6) * uu, sig: 20 * uu, age: 0 });
+        sea.waves.push({ x: sea.r, px: sea.r, a: (3.3 + Math.random() * 1.5) * uu, sig: 20 * uu, age: 0 });
         sea.next = 6.5 + Math.random() * 5;
       }
       for (q = sea.waves.length - 1; q >= 0; q--) {
@@ -2689,31 +2477,40 @@
         w.px = w.x; w.x -= 44 * Math.max(0.8, sea.u) * dt; w.age += dt;
         if (w.x < sea.l - 4 * w.sig) { sea.waves.splice(q, 1); continue; }
         // spray where its crest meets the bow, and a little at each leg
-        var amp = w.a * Math.exp(-w.age / 9);
+        var amp = w.a * Math.exp(-w.age / 16);
         if (w.px > sea.bowX && w.x <= sea.bowX && amp > 1.2) {
           var bowY = surfaceAt(sea, sea.bowX);
           if (bowY != null) splash(sea, sea.bowX, bowY, 7, 1);
         }
-        sea.legX.forEach(function (lx, i2) {
+        sea.legX.forEach(function (lx) {
           if (w.px > lx && w.x <= lx && amp > 1.2) { var ly = surfaceAt(sea, lx); if (ly != null) splash(sea, lx, ly, 3, 0.6); }
         });
       }
     }
-    // the line (calm but where the waves run), its water, and the cuts
-    // above and below it
-    var pts = [];
-    if (!sea.ys[0]) for (k = 0; k < n; k++) sea.ys[k] = sea.base[k];
-    for (k = sea.k0; k <= sea.k1; k++) {
-      sea.ys[k] = sea.base[k] + (still ? 0 : sea.env[k] * seaHeight(sea, sea.xs[k]));
+    // the line on each side of the text, its water, and the cuts above and
+    // below it
+    var pts = [], lp = [];
+    for (k = 0; k < n; k++) {
+      sea.ys[k] = sea.base[k] + (still ? 0 : seaHeight(sea, sea.xs[k]));
       pts.push(r1(sea.xs[k]) + "," + r1(sea.ys[k]));
     }
-    var line = (sea.lineA ? sea.lineA + " L" : "") + pts.join(" L") + (sea.lineB ? " L" + sea.lineB : "");
+    var line = pts.join(" L");
     sea.lineEl.setAttribute("d", "M" + line);
     sea.waterEl.setAttribute("d", "M" + line + " L" + sea.floor + "Z");
-    if (sea.surfEl) sea.surfEl.setAttribute("d", "M" + line + " L" + r1(sea.xs[n - 1]) + "," + r1(sea.yHor) + " L" + r1(sea.xs[0]) + "," + r1(sea.yHor) + "Z");
-    var all = (sea.left.length ? sea.left.join(" L") + " L" : "") + line;
+    for (k = 0; k < sea.lxs.length; k++) lp.push(r1(sea.lxs[k]) + "," + r1(sea.lbase[k] + (still ? 0 : seaHeight(sea, sea.lxs[k]))));
+    var lline = lp.join(" L");
+    if (lp.length && sea.lineLEl) {
+      sea.lineLEl.setAttribute("d", "M" + lline);
+      sea.waterLEl.setAttribute("d", "M" + lline + " L" + sea.floorL + "Z");
+    }
+    var all = (lp.length ? lline : "-20," + r1(sea.base[0])) + " L" + line;
     sea.aboveEl.setAttribute("d", "M-20,-20 L" + all + " L" + (sea.W + 28) + ",-20Z");
     sea.belowEl.setAttribute("d", "M-20," + (sea.H + 20) + " L" + all + " L" + (sea.W + 28) + "," + (sea.H + 20) + "Z");
+    // the far sea's rows drift and rise and fall
+    sea.rows.forEach(function (rw) {
+      var dx = still ? 0 : -((rw.speed * t) % rw.L), dy = still ? 0 : rw.bob * Math.sin(t * 0.85 - rw.ph);
+      rw.el.setAttribute("transform", "translate(" + (Math.round(dx * 10) / 10) + " " + (Math.round(dy * 100) / 100) + ")");
+    });
 
     // the boat: it follows the water under its hull, on a spring, so that it
     // lags a little behind, overshoots and settles
@@ -2741,7 +2538,6 @@
     var br = still ? 1 : 0.93 + 0.07 * Math.sin(t * 0.7);
     if (sea.flare) sea.flare.style.opacity = r1(fl * 100) / 100;
     if (sea.halo) sea.halo.style.opacity = r1(br * 100) / 100;
-    sea.rays.forEach(function (el, i2) { el.style.opacity = still ? 0.85 : r1((0.75 + 0.25 * Math.sin(t * 0.45 + i2 * 1.7)) * 100) / 100; });
 
     // the spray: it flies up, falls back, and is gone when it meets the water
     for (q = sea.drops.length - 1; q >= 0; q--) {
