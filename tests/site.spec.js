@@ -2975,7 +2975,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(lum.quaternary, JSON.stringify(lum)).toBeGreaterThan(lum.devonian + 30);
   });
 
-  test("the fossils are few and spread out, shaded and casting soft shadows, some lying along the layers and some tipped over, with white-line ammonites deep on the left and no reptile skeletons", async ({ page }) => {
+  test("the fossils are few and spread out, shaded and casting soft shadows, some lying along the layers and some tipped over, none of them round shaded discs, with white-line ammonites deep on the left and no reptile skeletons", async ({ page }) => {
     await openScene(page, { width: 1440, theme: "cretaceous" });
     const r = await page.evaluate(() => {
       const text = [];
@@ -2989,6 +2989,9 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         fossils, text, skeletons: document.querySelectorAll(".geo-rock .geo-bones > *").length,
         shells: Array.from(document.querySelectorAll(".geo-rock .geo-fos-b")).map((b) => [getComputedStyle(b).fill, getComputedStyle(b).stroke]),
         shadows: document.querySelectorAll(".geo-rock .geo-fos-sh path").length,
+        // shells whose body is one round disc (an ammonite or a sea urchin
+        // seen from above): the owner found them ugly
+        discs: Array.from(document.querySelectorAll(".geo-rock .geo-fossils .geo-fos-b")).filter((b) => { const d = b.getAttribute("d"); return (d.match(/M/g) || []).length === 1 && /a[\d.]/.test(d); }).length,
         // the line drawings: where each lies, and its lines
         lines: Array.from(document.querySelectorAll(".geo-rock .geo-lfos path")).map((f) => {
           const b = f.getBoundingClientRect(), cs = getComputedStyle(f);
@@ -3014,6 +3017,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       expect(f.t, JSON.stringify(f)).toBeGreaterThan(r.tor);
       for (const T of r.text) expect(f.l < T.right && f.r > T.left && f.t < T.bottom && f.b > T.top, JSON.stringify(f)).toBe(false);
     }
+    expect(r.discs).toBe(0);
     expect(r.fossils.length).toBeGreaterThanOrEqual(8);
     expect(r.fossils.length).toBeLessThanOrEqual(24);
     // never in a row: each keeps some room around it
@@ -3149,7 +3153,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     };
   });
 
-  test("a red and yellow supply boat, drawn after the reference, floats beside the platform bow to the right, rising and falling with the water, and the flare burns", async ({ page }) => {
+  test("a red and yellow supply boat, drawn after the reference, floats beside the platform with its bow towards it, rocking on the water from bow to stern, and the flare burns", async ({ page }) => {
     await openScene(page, { width: 1440, calm: false });
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
@@ -3164,10 +3168,11 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       };
     });
     const where = JSON.stringify([r, look]);
-    // the drawing, mirrored so that its bow points right
+    // the drawing as drawn, not mirrored: its bow points left, towards the
+    // platform
     expect(look.href, where).toMatch(/assets\/img\/north-sea\/boat\.svg$/);
     expect(look.ok && look.svg, where).toBe(true);
-    expect(look.t, where).toMatch(/^scale\(-/);
+    expect(look.t, where).toMatch(/^scale\(0?\.\d+ 0?\.\d+\)/);
     // right of the platform, and on the page
     expect(r.ship.l, where).toBeGreaterThan(r.rig.mid);
     expect(r.ship.r, where).toBeLessThan(r.page);
@@ -3190,17 +3195,23 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(share.yellow, JSON.stringify(share)).toBeGreaterThan(0.03);
     // the flame flickers
     expect(look.flame, where).toBeGreaterThan(0);
-    // the boat rises and falls and rocks a little with the small waves under
-    // it, and all the while it lies in the water
+    // the boat rocks on the water: its bow and its stern rise and fall at
+    // different times, not the whole boat up and down at once; it tilts a
+    // few degrees at most, and all the while it lies in the water
     const seen = [r];
-    for (let i = 0; i < 14; i++) { await page.waitForTimeout(220); seen.push(await readBoat(page)); }
-    const ys = seen.map((q) => q.y), turns = seen.map((q) => q.turn);
-    expect(Math.max(...ys) - Math.min(...ys), JSON.stringify(ys)).toBeGreaterThan(0.15);
-    expect(Math.max(...turns) - Math.min(...turns), JSON.stringify(turns)).toBeGreaterThan(0.05);
+    for (let i = 0; i < 24; i++) { await page.waitForTimeout(220); seen.push(await readBoat(page)); }
+    const half = (r.ship.r - r.ship.l) * 0.42;
+    const ends = seen.map((q) => { const a = q.turn * Math.PI / 180; return { bow: q.y - Math.sin(a) * half, stern: q.y + Math.sin(a) * half }; });
+    const turns = seen.map((q) => q.turn), spread = (a) => Math.max(...a) - Math.min(...a);
+    const tilt = spread(ends.map((e) => e.stern - e.bow)), heave = spread(seen.map((q) => q.y));
+    expect(spread(turns), JSON.stringify(turns)).toBeGreaterThan(0.8);
+    expect(tilt, JSON.stringify(ends)).toBeGreaterThan(1.5);
+    expect(tilt, JSON.stringify([tilt, heave])).toBeGreaterThan(heave);
     for (const q of seen) {
+      expect(Math.abs(q.turn), JSON.stringify(q)).toBeLessThan(3.2);
       expect(q.ship.t, JSON.stringify(q)).toBeLessThan(q.water - 20);
       expect(q.keel, JSON.stringify(q)).toBeGreaterThan(q.water + 2);
-      expect(Math.abs(q.water - q.y), JSON.stringify(q)).toBeLessThan(3);
+      expect(Math.abs(q.water - q.y), JSON.stringify(q)).toBeLessThan(3.5);
     }
   });
 
@@ -3570,25 +3581,33 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
-  test("the platform is a big, detailed model: a lattice derrick and crane, a glowing flare, warm deck lights and braced legs down to the seabed, where the sediment is heaped up round their feet", async ({ page }) => {
+  test("the platform is a big, detailed model: a lattice derrick and crane, a glowing flare, warm deck lights and braced legs down to the seabed, where the sediment is pushed up a little round their feet", async ({ page }) => {
     await openScene(page, { width: 1834 });
     const r = await page.evaluate(() => {
       const subs = (el) => (el && el.getAttribute("d") ? el.getAttribute("d").match(/M/g) || [] : []).length;
       const svg = document.querySelector(".geo-rock").getBoundingClientRect();
       const sea = document.querySelector(".geo-rock .geo-seabed");
       const seabedAt = (x) => { let best = null; for (let l = 0, n = sea.getTotalLength(); l <= n; l += 2) { const p = sea.getPointAtLength(l); if (!best || Math.abs(p.x - x) < Math.abs(best.x - x)) best = p; } return best.y + svg.top; };
-      // the heaps round the legs' feet: where they stand on the seabed, and
-      // how high they rise over it beside and in front of each leg
+      // the sediment round the legs' feet: the low mounds behind them, each
+      // how high over its own foot beside each leg; and the hump of the cut
+      // in front of each, how high over the seabed's edge, and whether it
+      // hides the leg's foot
       const front = document.querySelector(".geo-front"), m = front.getScreenCTM().inverse();
       const user = (x, y) => new DOMPoint(x, y).matrixTransform(m);
-      const before = document.querySelector(".geo-front .geo-heaps.is-back .geo-heap"), after = document.querySelector(".geo-front .geo-heaps.is-front .geo-heap");
-      const wet = document.querySelector(".geo-front .geo-legs.is-wet");
-      const topOf = (path, x, floor) => { for (let y = floor - 60; y < floor + 20; y += 0.5) if (path.isPointInFill(user(x, y))) return floor - y; return 0; };
+      const before = Array.from(document.querySelectorAll(".geo-front .geo-heaps.is-back .geo-heap")), after = document.querySelector(".geo-front .geo-hump-shape");
+      const wet = document.querySelector(".geo-front .geo-legs.is-wet"), humps = document.querySelector(".geo-front .geo-humps"), haze = document.querySelector(".geo-front .geo-haze");
+      const inAny = (paths, x, y) => paths.some((p) => p.isPointInFill(user(x, y)));
+      const own = (x, floor) => {
+        let t = null, b = null;
+        for (let y = floor - 40; y < floor + 10; y += 0.25) { const inn = inAny(before, x, y); if (inn && t === null) t = y; if (t !== null && !inn) { b = y; break; } }
+        return t === null ? 0 : b - t;
+      };
+      const topOf = (path, x, floor) => { for (let y = floor - 40; y < floor + 10; y += 0.25) if (path.isPointInFill(user(x, y))) return floor - y; return 0; };
       const legs = Array.from(document.querySelectorAll(".geo-front .geo-legs.is-wet .geo-leg:not(.is-far) .geo-leg-body")).map((e) => {
         const b = e.getBoundingClientRect(), x = (b.left + b.right) / 2, floor = seabedAt(x - svg.left);
         return {
-          bottom: b.bottom, floor, w: b.width,
-          heaps: { left: topOf(before, b.left - 4, floor), right: topOf(before, b.right + 4, floor), front: topOf(after, x, floor), foot: after.isPointInFill(user(x, b.bottom - 3)) },
+          bottom: b.bottom, floor, w: b.width, x,
+          heaps: { left: own(b.left - 4, floor), right: own(b.right + 4, floor), front: topOf(after, x, floor), foot: after.isPointInFill(user(x, b.bottom - 1)) },
         };
       });
       return {
@@ -3607,7 +3626,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         hand: subs(document.querySelector(".geo-front .geo-rig .geo-hand")),
         legRust: document.querySelectorAll(".geo-front .geo-legs .geo-leg .geo-rust").length,
         legs,
-        order: { back: !!(wet.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_PRECEDING), front: !!(wet.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING) },
+        order: { back: !!(wet.compareDocumentPosition(before[0]) & Node.DOCUMENT_POSITION_PRECEDING), front: !!(haze.compareDocumentPosition(humps) & Node.DOCUMENT_POSITION_FOLLOWING) },
       };
     });
     const where = JSON.stringify(r);
@@ -3629,15 +3648,54 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(r.braces, where).toBeGreaterThanOrEqual(5);
     expect(r.legs, where).toHaveLength(2);
     for (const lg of r.legs) expect(lg.bottom, JSON.stringify(lg)).toBeGreaterThan(lg.floor - 1);
-    // the sediment pushed up round each foot: heaps behind on both sides,
-    // and one in front, drawn over the leg, half hiding its foot
+    // the sediment pushed up a little round each foot: low mounds behind on
+    // both sides, and in front the cut humped up over the leg's foot (drawn
+    // over the leg, and clear of the water's haze, like the cut under it)
     expect(r.order, where).toEqual({ back: true, front: true });
     for (const lg of r.legs) {
       const h = lg.heaps, where2 = JSON.stringify(lg);
       expect(h.foot, where2).toBe(true);
-      for (const side of ["left", "right", "front"]) {
-        expect(h[side], `${side} ${where2}`).toBeGreaterThan(0.35 * lg.w);
-        expect(h[side], `${side} ${where2}`).toBeLessThan(2 * lg.w);
+      for (const side of ["left", "right"]) {
+        expect(h[side], `${side} ${where2}`).toBeGreaterThan(0.15 * lg.w);
+        expect(h[side], `${side} ${where2}`).toBeLessThan(0.6 * lg.w);
+      }
+      expect(h.front, where2).toBeGreaterThan(0.12 * lg.w);
+      expect(h.front, where2).toBeLessThan(0.5 * lg.w);
+    }
+    // and the humps run into the sediment under them: the same colour above
+    // the seabed's edge as under it, and no line or step anywhere down
+    // through them
+    for (const theme of ["cretaceous", "quaternary"]) {
+      await openScene(page, { width: 1834, theme });
+      await page.evaluate(() => {
+        const b = document.querySelector(".geo-front .geo-legs.is-wet .geo-leg-body").getBoundingClientRect();
+        window.scrollTo({ top: b.bottom + scrollY - 450, behavior: "instant" });
+      });
+      const feet = await page.evaluate(() => {
+        const svg = document.querySelector(".geo-rock").getBoundingClientRect(), sea = document.querySelector(".geo-rock .geo-seabed");
+        return Array.from(document.querySelectorAll(".geo-front .geo-legs.is-wet .geo-leg:not(.is-far) .geo-leg-body")).map((e) => {
+          const b = e.getBoundingClientRect(), x = (b.left + b.right) / 2;
+          let best = null;
+          for (let l = 0, n = sea.getTotalLength(); l <= n; l += 2) { const p = sea.getPointAtLength(l); if (!best || Math.abs(p.x + svg.left - x) < Math.abs(best.x + svg.left - x)) best = p; }
+          return { x, floor: best.y + svg.top, w: b.width };
+        });
+      });
+      for (const lg of feet) {
+        const top = Math.round(lg.floor - 0.12 * lg.w);
+        const shot = (await page.screenshot({ clip: { x: Math.round(lg.x) - 2, y: top, width: 5, height: 16 } })).toString("base64");
+        const col = await page.evaluate(async (src) => {
+          const im = new Image(); im.src = "data:image/png;base64," + src; await im.decode();
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+          ctx.canvas.width = im.width; ctx.canvas.height = im.height; ctx.drawImage(im, 0, 0);
+          const d = ctx.getImageData(0, 0, im.width, im.height).data, out = [];
+          for (let y = 0; y < im.height; y++) { const i = (y * im.width + 2) * 4; out.push([d[i], d[i + 1], d[i + 2]]); }
+          return out;
+        }, shot);
+        const where3 = `${theme} ${JSON.stringify(col)}`;
+        const diff = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+        // (from just under the hump's top, past the edge, to well under it)
+        expect(diff(col[0], col[col.length - 1]), where3).toBeLessThan(10);
+        for (let k = 1; k < col.length; k++) expect(diff(col[k], col[k - 1]), where3).toBeLessThan(4);
       }
     }
   });
@@ -3648,8 +3706,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       const r = await page.evaluate(() => {
         const subs = (el) => (el && el.getAttribute("d") ? el.getAttribute("d").match(/M/g) || [] : []).length;
         const all = (sel) => Array.from(document.querySelectorAll(sel));
-        const veil = document.querySelector(".geo-rock .geo-veil").getBoundingClientRect();
-        const names = all(".geo-rock .geo-labels text").map((t) => t.getBoundingClientRect().left);
+        const veils = document.querySelectorAll(".geo-scene .geo-veil, #kontakt .geo-veil").length;
         const label = getComputedStyle(document.querySelector(".geo-rock .geo-labels text"));
         return {
           grads: new Set(all(".geo-rock .geo-grad").map((e) => e.getAttribute("class"))).size,
@@ -3674,7 +3731,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
           })(),
           rockFacets: all(".geo-rock .geo-bfacet").reduce((n, e) => n + subs(e), 0),
           kFacets: all("#kontakt .geo-bfacet").reduce((n, e) => n + subs(e), 0),
-          veil: { l: veil.left, r: veil.right }, names: Math.min(...names), page: document.documentElement.clientWidth,
+          veils,
           halo: { order: label.paintOrder, width: parseFloat(label.strokeWidth) },
         };
       });
@@ -3709,11 +3766,9 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       // low-poly facets in the basement's blocks, on down behind Ta kontakt
       expect(r.rockFacets, theme).toBeGreaterThan(30);
       expect(r.kFacets, theme).toBeGreaterThan(30);
-      // the names' lane is veiled from a little left of the names to the edge,
-      // and each name has a soft halo
-      expect(r.veil.l, theme).toBeLessThan(r.names);
-      expect(r.veil.l, theme).toBeGreaterThan(r.names - 140);
-      expect(r.veil.r, theme).toBeGreaterThanOrEqual(r.page);
+      // nothing veils the names' side (a veil showed as a pale box round the
+      // basement's name): each name has a soft halo of its own instead
+      expect(r.veils, theme).toBe(0);
       expect(r.halo.order, theme).toContain("stroke");
       expect(r.halo.width, theme).toBeGreaterThan(1);
     }
@@ -3786,11 +3841,11 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await openScene(page, { width: 1440, lang: "nb" });
     const names = () => page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene text.geo-label, #kontakt .geo-basement text")).map((t) => t.textContent));
     const nb = await names();
-    for (const n of ["Havbunn", "Kalkstein", "Tett sone", "Gass", "Olje", "Olje–vann-kontakt", "GRUNNFJELL: GNEIS", "ROGALAND GP"]) expect(nb).toContain(n);
+    for (const n of ["Havbunn", "Kalkstein", "Tett sone", "Gass", "Olje", "Olje–vann-kontakt", "GRUNNFJELL", "ROGALAND GP"]) expect(nb).toContain(n);
     await page.click(".lang-toggle");
     await expect.poll(names).toContain("Seabed");
     const en = await names();
-    for (const n of ["Limestone", "Tight zone", "Gas", "Oil", "Oil–water contact", "BASEMENT: GNEISS"]) expect(en).toContain(n);
+    for (const n of ["Limestone", "Tight zone", "Gas", "Oil", "Oil–water contact", "BASEMENT"]) expect(en).toContain(n);
     await expect(page.locator(".geo-scene")).toHaveAttribute("aria-label", /North Sea/);
   });
 

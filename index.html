@@ -2416,12 +2416,6 @@
       stroke-width: 2.6px;
       stroke-linejoin: round;
     }
-    /* the names' lane at the right, veiled a little */
-    .geo-veil { fill: url(#geo-veil-g); }
-    .geo-veil.is-k { fill: url(#geo-veil-gk); }
-    .geo-veil-0 { stop-color: var(--bg-primary); stop-opacity: 0; }
-    .geo-veil-1 { stop-color: var(--bg-primary); stop-opacity: 0.42; }
-    [data-mode="light"] .geo-veil-1 { stop-opacity: 0.5; }
     .geo-label.is-ekofisk { fill: var(--geo-ekofisk-ink); }
     .geo-label.is-tor { fill: var(--geo-tor-ink); }
     .geo-label.is-seabed { font-style: italic; fill: var(--geo-sand); }
@@ -2499,12 +2493,32 @@
     .geo-brace { fill: none; stroke: var(--geo-leg-wet); stroke-linecap: round; }
     .geo-brace.is-far { stroke: color-mix(in srgb, var(--geo-leg-wet) 75%, #000); }
     .geo-conductor { fill: none; stroke: var(--geo-steel); stroke-width: 0.9; stroke-opacity: 0.5; }
-    /* sediment heaped round the legs' feet: lit caps, shadowed sides and a
-       thin dark edge, as drawn by hand */
-    .geo-heap { fill: var(--geo-heap); }
-    .geo-heap-hi { fill: var(--geo-heap-hi); fill-opacity: 0.75; }
-    .geo-heap-lo { fill: var(--geo-heap-lo); fill-opacity: 0.6; }
-    .geo-heap-ln { fill: none; stroke: var(--geo-heap-ln); stroke-linecap: round; stroke-linejoin: round; }
+    /* sediment pushed up round the legs' feet. Behind them: low mounds on
+       the sand, lit a little on top and shaded on their far side, with a
+       thin edge drawn by hand, all fading into the sand at their foot. In
+       front: the cut through the seabed humped up over their feet, in the
+       colours of the sediment under it (as .geo-u-nordland, with its paler
+       top and the sand in its top), with the seabed's line (.geo-seabed)
+       running on over it */
+    .geo-heap { fill: url(#geo-heap-g); }
+    .geo-heap-g0 { stop-color: var(--geo-heap-hi); }
+    .geo-heap-g1 { stop-color: var(--geo-heap); }
+    .geo-heap-g2 { stop-color: var(--geo-heap); stop-opacity: 0.7; }
+    .geo-heap-g3 { stop-color: var(--geo-heap); stop-opacity: 0; }
+    .geo-heap-sh { fill: url(#geo-heap-sg); }
+    .geo-heap-sg0 { stop-color: var(--geo-heap-lo); stop-opacity: 0.5; }
+    .geo-heap-sg1 { stop-color: var(--geo-heap-lo); stop-opacity: 0.25; }
+    .geo-heap-sg2 { stop-color: var(--geo-heap-lo); stop-opacity: 0; }
+    .geo-heap-ln { fill: none; stroke: url(#geo-heap-lg); stroke-linecap: round; stroke-linejoin: round; }
+    .geo-heap-lg0 { stop-color: var(--geo-heap-ln); }
+    .geo-heap-lg1 { stop-color: var(--geo-heap-ln); stop-opacity: 0.5; }
+    .geo-heap-lg2 { stop-color: var(--geo-heap-ln); stop-opacity: 0; }
+    .geo-hump-bg { fill: var(--bg-primary); }
+    .geo-hump-u { fill: var(--c-nordland); fill-opacity: var(--geo-a); }
+    .geo-hump-l2 { fill: var(--geo-g-l2); }
+    .geo-hump-soft { fill: url(#geo-soft); }
+    .geo-hump-ln { fill: none; stroke: var(--geo-sand); stroke-opacity: 0.85; stroke-width: 0.8; stroke-linejoin: round; }
+    .geo-hump-hl { fill: none; stroke: var(--sand-edge); stroke-opacity: 0.35; stroke-width: 0.5; stroke-linejoin: round; }
     .geo-inner { fill: url(#geo-inner); }
     .geo-inner-0 { stop-color: var(--geo-inner-0); }
     .geo-inner-1 { stop-color: var(--geo-inner-1); }
@@ -5434,7 +5448,7 @@
         "geo.seabed": "Havbunn",
         "geo.salt": "Salt",
         "geo.zkalk": "Kalkstein",
-        "geo.basement": "Grunnfjell: gneis",
+        "geo.basement": "Grunnfjell",
         "geo.oil": "Olje",
         "geo.owc": "Olje–vann-kontakt",
         "geo.gas": "Gass",
@@ -5518,7 +5532,7 @@
         "geo.seabed": "Seabed",
         "geo.salt": "Salt",
         "geo.zkalk": "Limestone",
-        "geo.basement": "Basement: gneiss",
+        "geo.basement": "Basement",
         "geo.oil": "Oil",
         "geo.owc": "Oil–water contact",
         "geo.gas": "Gas",
