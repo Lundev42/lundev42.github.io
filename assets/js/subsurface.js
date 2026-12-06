@@ -1333,7 +1333,87 @@
        undulating, broken off at the faults like the beds. From the Hod Fm
        down they lie as far apart as in the thick young mud over the chalk
        (a few to each unit), not crowded as thin units would have them */
-    var stri = {}, SRr = rng(6060);
+    var striSvg = "", SRr = rng(6060), SDr = rng(5151), striLines = [], SX0 = -40, SXN = Math.ceil((W + 80) / 4);
+    // each line is broken here and there along its own length, a little
+    // irregularly, and never right under a break in the line just over it
+    // (nor quite under one in the line over that), each break falling
+    // where it is clearest of the breaks over it: so the breaks never line
+    // up into a seam running down through the layers, as they did when all
+    // the lines shared one dash pattern. The lines are made from the top
+    // down; each keeps where it runs (its height every 4 px across) and
+    // where its breaks are.
+    function striYs(p) {
+      var ys = new Float64Array(SXN).fill(NaN);
+      for (var q = 1; q < p.length; q++) {
+        var a = p[q - 1], b = p[q];
+        if (Math.abs(b[0] - a[0]) < 0.01) continue;
+        var i0 = Math.ceil((Math.min(a[0], b[0]) - SX0) / 4), i1 = Math.floor((Math.max(a[0], b[0]) - SX0) / 4);
+        for (var i2 = Math.max(0, i0); i2 <= Math.min(SXN - 1, i1); i2++) {
+          if (!isNaN(ys[i2])) continue;
+          var xx = SX0 + 4 * i2;
+          ys[i2] = a[1] + (b[1] - a[1]) * (xx - a[0]) / (b[0] - a[0]);
+        }
+      }
+      return ys;
+    }
+    function striDash(p, rh) {
+      var c = [0], q, n = p.length;
+      for (q = 1; q < n; q++) c.push(c[q - 1] + Math.hypot(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1]));
+      function ptAt(sl) {
+        var j = 1;
+        while (j < n - 1 && c[j] < sl) j++;
+        var f = clamp((sl - c[j - 1]) / ((c[j] - c[j - 1]) || 1), 0, 1);
+        return [p[j - 1][0] + (p[j][0] - p[j - 1][0]) * f, p[j - 1][1] + (p[j][1] - p[j - 1][1]) * f];
+      }
+      // whether a break of length gl at pc keeps clear of those in the two
+      // lines over it there, and how clear it is of all the breaks over it
+      // (its distance across from each, less their half lengths, plus a
+      // share of the height between them: the least of these)
+      function judge(pc, gl) {
+        var i2 = clamp(Math.round((pc[0] - SX0) / 4), 0, SXN - 1), over = [], q2, o;
+        for (q2 = 0; q2 < striLines.length; q2++) {
+          var ly = striLines[q2].ys[i2];
+          if (ly < pc[1] - 0.5) over.push([ly, q2]);
+        }
+        over.sort(function (a2, b2) { return b2[0] - a2[0]; });
+        for (var k2 = 0; k2 < Math.min(2, over.length); k2++) {
+          var gs = striLines[over[k2][1]].gaps, room = k2 ? 2 * u : 8 * u;
+          for (q2 = 0; q2 < gs.length; q2++) if (Math.abs(gs[q2][0] - pc[0]) < (gs[q2][2] + gl) / 2 + room) return -Infinity;
+        }
+        var best = 1e9;
+        for (q2 = 0; q2 < striLines.length; q2++) {
+          var gs2 = striLines[q2].gaps;
+          for (var q3 = 0; q3 < gs2.length; q3++) {
+            o = gs2[q3];
+            var dy = Math.abs(o[1] - pc[1]);
+            if (dy < 200 * u) best = Math.min(best, Math.abs(o[0] - pc[0]) - (o[2] + gl) / 2 + 0.35 * dy);
+          }
+        }
+        return best;
+      }
+      var on = [[90, 190], [60, 200], [30, 130]][rh], arr = [], last = 0, mine = [];
+      var sl = SDr() * on[1] * u;
+      // (every break ends before the line does: a dash pattern with a
+      // length under nought in it would not be drawn at all)
+      while (sl < c[n - 1] - 40 * u) {
+        var g = (12 + SDr() * 18) * u, bestS = -1, bestC = -Infinity;
+        // (of a few places for it, a dash's length on, the clearest)
+        for (q = 0; q < 10; q++) {
+          var s2 = sl + SDr() * (on[1] - on[0]) * u, cl2 = judge(ptAt(s2 + g / 2), g);
+          if (cl2 > bestC) { bestC = cl2; bestS = s2; }
+        }
+        if (bestS < 0) { sl += 0.4 * on[0] * u; continue; }
+        if (bestS + g > c[n - 1] - 2) break;
+        var sR = r1(bestS), gR = r1(g), pc = ptAt(bestS + g / 2);
+        arr.push(r1(sR - last), gR);
+        mine.push([pc[0], pc[1], g]);
+        last = sR + gR;
+        sl = last + on[0] * u;
+      }
+      striLines.push({ ys: striYs(p), gaps: mine });
+      arr.push(r1(Math.max(1, c[n - 1] - last + 10)), 10);
+      return "stroke-dasharray:" + arr.join(" ");
+    }
     for (k = 0; k < 13; k++) {
       if (k === SALT || k === TZ) continue;
       var th0 = reg[k + 1] - reg[k], thA = 0;
@@ -1343,11 +1423,10 @@
         var fq = (ql + 0.5 + (SRr() - 0.5) * 0.5) / nL, amp = (0.5 + SRr() * 0.9) * u, wq = (20 + SRr() * 34) * u, phq = SRr() * 6.283;
         var wl2 = (70 + SRr() * 60) * u, ph2 = SRr() * 6.283;
         var line = frac0(k, clamp(fq, 0.08, 0.92)).map(function (pp) { return [pp[0], pp[1] + amp * Math.sin(pp[0] / wq + phq) + 0.6 * amp * Math.sin(pp[0] / wl2 + ph2)]; });
-        var key2 = UNITS[k].id + " is-" + "abc".charAt(Math.floor(SRr() * 3));
-        stri[key2] = (stri[key2] || "") + "M" + poly(cut(line));
+        var rh = Math.floor(SRr() * 3), lineC = cut(line);
+        striSvg += tag("path", { class: "geo-stri geo-p-" + UNITS[k].id, d: "M" + poly(lineC), style: striDash(lineC, rh) });
       }
     }
-    var striSvg = Object.keys(stri).map(function (key2) { return tag("path", { class: "geo-stri geo-p-" + key2, d: stri[key2] }); }).join("");
 
     /* small half-arrows beside each fault, showing which way the rock moved
        on it: down on the hanging wall's side, up on the footwall's */

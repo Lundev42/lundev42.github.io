@@ -3774,6 +3774,52 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
+  test("the fine lines in the layers break here and there, each in its own places, so no seam of breaks runs down through the layers", async ({ page }) => {
+    // (they once shared one dash pattern, so their breaks lined up one under
+    // the other into seams the owner saw running down the page)
+    for (const width of [1834, 1440]) {
+      await openScene(page, { width, theme: "devonian" });
+      const r = await page.evaluate(() => {
+        const W = document.querySelector(".geo-rock").viewBox.baseVal.width;
+        const lines = Array.from(document.querySelectorAll(".geo-rock .geo-stri")).map((el) => {
+          const L = el.getTotalLength(), da = getComputedStyle(el).strokeDasharray.split(/[ ,]+/).map(parseFloat).filter((v) => !isNaN(v));
+          // where it is broken, across the page
+          const gaps = [];
+          let s = 0;
+          for (let i = 0; i + 1 < da.length && s < L; i += 2) {
+            s += da[i];
+            if (s < L && da[i + 1] > 0) {
+              const a = el.getPointAtLength(s), b = el.getPointAtLength(Math.min(L, s + da[i + 1]));
+              gaps.push([Math.min(a.x, b.x), Math.max(a.x, b.x)]);
+            }
+            s += da[i + 1];
+          }
+          // and how high it runs, every 4 px across
+          const ys = new Map();
+          for (let t = 0; t <= L; t += 2) { const q = el.getPointAtLength(t), c = Math.round(q.x / 4); if (!ys.has(c)) ys.set(c, q.y); }
+          return { subpaths: (el.getAttribute("d").match(/M/g) || []).length, gaps, ys };
+        });
+        // at each place across, the lines there from the top down: the
+        // longest run of them, one under the other, all broken there
+        let worst = 0, at = null;
+        for (let c = 0; c <= W / 4; c++) {
+          const x = c * 4, col = [];
+          for (const l of lines) if (l.ys.has(c)) col.push([l.ys.get(c), l.gaps.some((g) => x >= g[0] - 3 && x <= g[1] + 3)]);
+          col.sort((a, b) => a[0] - b[0]);
+          let run = 0;
+          for (const e of col) { run = e[1] ? run + 1 : 0; if (run > worst) { worst = run; at = [x, Math.round(e[0])]; } }
+        }
+        return { n: lines.length, single: lines.every((l) => l.subpaths === 1), broken: lines.filter((l) => l.gaps.length >= 3).length, worst, at };
+      });
+      expect(r.n, String(width)).toBeGreaterThanOrEqual(20);
+      expect(r.single, String(width)).toBe(true);
+      // every line is broken a few times along the page ...
+      expect(r.broken, String(width)).toBe(r.n);
+      // ... and never right under a break in the line over it
+      expect(r.worst, `${width} ${JSON.stringify(r.at)}`).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("the drawing holds still when the page is zoomed: across the page it is a share of its width", async ({ page }) => {
     // 1834 px is a laptop's window at 100 %, 1667 px the same window at 110 %
     const read = async (width) => {
