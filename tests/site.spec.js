@@ -1076,8 +1076,7 @@ test.describe("ConocoPhillips 2025 page", () => {
 
   test("contains ConocoPhillips 2025 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
-    await expect(page.locator("h1")).toContainText("2025");
+    await expect(body).toContainText("ConocoPhillips 2025");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -1101,8 +1100,7 @@ test.describe("ConocoPhillips 2024 page", () => {
 
   test("contains ConocoPhillips 2024 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
-    await expect(page.locator("h1")).toContainText("2024");
+    await expect(body).toContainText("ConocoPhillips 2024");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -2071,7 +2069,7 @@ test.describe("Fixes from the December 2026 bug sweep", () => {
 
   // Small text in the accent colour on an accent-tinted pill or card
   const PILLS = {
-    "/geologi.html": ["nav a.nav-active", ".toc a"],
+    "/geologi.html": ["nav a.nav-active", ".toc a", ".section-label"],
     "/bacheloroppgave.html": [".callout--key .callout-label", ".age-group--main .age-name"],
   };
 
