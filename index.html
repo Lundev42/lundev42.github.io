@@ -53,20 +53,6 @@
       flex: 1 1 50%;
     }
 
-    .section-label {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 14px;
-    }
-
     .text-col h2 {
       font-size: 2.4rem;
       font-weight: 700;
@@ -74,16 +60,6 @@
       line-height: 1.2;
       letter-spacing: -0.02em;
       margin-bottom: 28px;
-    }
-
-    .text-col h2::after {
-      content: '';
-      display: block;
-      width: 48px;
-      height: 3px;
-      margin-top: 16px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
     }
 
     .text-col h3 {
@@ -241,6 +217,39 @@
       opacity: 1;
     }
 
+    /* the photo's foot melts into the sky of the picture under it: a soft
+       ramp shaped like a gaussian blur's edge (the normal curve's running
+       total), in the colour at the top of that picture in each theme */
+    #hjem { --hero-fade-to: #0f121a; --hero-fade-h: clamp(64px, 17vh, 200px); }
+    [data-theme="hadean"] #hjem { --hero-fade-to: #170b08; }
+    [data-theme="cambrian"] #hjem { --hero-fade-to: #0a1619; }
+    [data-theme="devonian"] #hjem { --hero-fade-to: #191d2b; }
+    [data-theme="quaternary"] #hjem { --hero-fade-to: #c9d2de; }
+    #hjem::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: calc(var(--hero-fade-h) + 1px);
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--hero-fade-to) 0%, transparent) 0%,
+        color-mix(in srgb, var(--hero-fade-to) 2%, transparent) 10%,
+        color-mix(in srgb, var(--hero-fade-to) 6%, transparent) 20%,
+        color-mix(in srgb, var(--hero-fade-to) 15%, transparent) 30%,
+        color-mix(in srgb, var(--hero-fade-to) 31%, transparent) 40%,
+        color-mix(in srgb, var(--hero-fade-to) 50%, transparent) 50%,
+        color-mix(in srgb, var(--hero-fade-to) 69%, transparent) 60%,
+        color-mix(in srgb, var(--hero-fade-to) 85%, transparent) 70%,
+        color-mix(in srgb, var(--hero-fade-to) 94%, transparent) 80%,
+        color-mix(in srgb, var(--hero-fade-to) 98%, transparent) 90%,
+        color-mix(in srgb, var(--hero-fade-to) 100%, transparent) 100%
+      );
+    }
+
     #hjem .hero-overlay {
       position: absolute;
       inset: 0;
@@ -257,7 +266,8 @@
     #hjem .hero-caption {
       position: absolute;
       left: 20px;
-      bottom: 16px;
+      /* (over the photo, just above where it fades out) */
+      bottom: calc(var(--hero-fade-h) * 0.42);
       z-index: 2;
       max-width: calc(100% - 40px);
       margin: 0;
@@ -346,15 +356,7 @@
       margin-top: 24px;
       font-size: 0.8rem;
       color: rgba(255, 255, 255, 0.75);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
       padding: 8px 16px;
-      animation: scroll-bounce 2.4s linear infinite;
-    }
-
-    @keyframes scroll-bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(2px); }
     }
 
     /* ── About ── */
@@ -2761,9 +2763,31 @@
     .geo-shoe { fill: var(--geo-steel); opacity: 0; }
     .geo-pipe.is-set .geo-shoe { opacity: 1; }
     .geo-scene.is-drilling .geo-shoe { transition: opacity 0.3s ease 0.7s; }
-    .geo-bit { opacity: 0; transition: opacity 0.4s ease; }
+    .geo-bit, .geo-bha { opacity: 0; transition: opacity 0.4s ease; }
     .geo-scene.is-drilling .geo-bit,
-    .geo-scene.is-done .geo-bit { opacity: 1; }
+    .geo-scene.is-done .geo-bit,
+    .geo-scene.is-drilling .geo-bha,
+    .geo-scene.is-done .geo-bha { opacity: 1; }
+    /* the drill string behind the bit: drill pipe, then the tools at its
+       foot, steel and painted collars, each shaded on its right */
+    .geo-dp, .geo-dp-edge { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .geo-dp { stroke: #939ca7; }
+    .geo-dp-edge { stroke: var(--geo-bit-edge); }
+    .geo-bha-body { fill: #b4bcc6; stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
+    .geo-bha-body.is-stab { fill: #c3cbd4; }
+    .geo-bha-body.is-motor { fill: #7b8796; }
+    .geo-bha-body.is-mwd { fill: #4a535f; }
+    .geo-bha-body.is-collar { fill: #98a2ad; }
+    .geo-bha-body.is-jar { fill: #8792a0; }
+    .geo-bha-body.is-hw { fill: #aab3bd; }
+    .geo-bha-body.is-joint { fill: #c9d0d8; }
+    .geo-bha-blade { fill: #dfe4ea; stroke: var(--geo-bit-edge); stroke-width: 0.3; stroke-linejoin: round; }
+    .geo-bha-shade { fill: rgba(0, 0, 0, 0.22); }
+    .geo-bha-hi { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.6; }
+    .geo-bha-band { fill: #5d6875; }
+    .geo-bha-band.is-warm { fill: #d9a441; }
+    .geo-bha-lobe { fill: none; stroke: rgba(20, 26, 34, 0.35); stroke-width: 0.6; }
+    .geo-bha-window { fill: #2a3038; stroke: #7fd0e0; stroke-opacity: 0.6; stroke-width: 0.35; }
     .geo-bit-steel { fill: #c3cbd4; stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
     .geo-bit-thread { fill: none; stroke: var(--geo-bit-edge); stroke-width: 0.5; }
     .geo-bit-shade { fill: rgba(0, 0, 0, 0.22); }
@@ -2946,11 +2970,6 @@
     }
 
     /* ── Contact / Footer ── */
-    #kontakt .text-col h2::after {
-      margin-left: auto;
-      margin-right: auto;
-    }
-
     /* Ta kontakt stands on a pane of frosted glass in a thin earth-gold
        frame: the gneiss drawn behind it shows through only as a soft blur,
        tinted with the theme's own page colour, and the words stand sharp on
@@ -3193,7 +3212,7 @@
 
       #hjem .hero-caption {
         left: 8px;
-        bottom: 10px;
+        bottom: calc(var(--hero-fade-h) * 0.42);
         max-width: calc(100% - 16px);
         font-size: 0.78rem;
       }
@@ -5413,7 +5432,7 @@
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="contact.title">Ta kontakt</h2>
-          <p data-i18n="contact.text">Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!</p>
+          <p data-i18n="contact.text">Har du spørsmål, eller vil du ta kontakt? Send meg en e-post.</p>
           <div class="contact-links">
             <a href="mailto:vetleoyvind@yahoo.com" class="contact-link-btn" aria-label="Send e-post" data-i18n-aria-label="contact.email.aria">
               <svg class="icon icon-envelope" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3.5 4h17A1.5 1.5 0 0 1 22 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5v-13A1.5 1.5 0 0 1 3.5 4Zm.9 2L12 11.45 19.6 6H4.4ZM20 7.6l-7.42 5.33a1 1 0 0 1-1.16 0L4 7.6V18h16V7.6Z"/></svg>
@@ -5492,7 +5511,7 @@
         "study.accordion.title": "Oppnådd faglig kompetanse",
         "study.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Emnekode<\/th><th scope=\"col\">Emnenavn<\/th><th scope=\"col\">Studiepoeng<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>MA414<\/td><td>Matematikk naturfag<\/td><td>10 sp<\/td><\/tr><tr><td>GE406<\/td><td>Geologi grunnkurs<\/td><td>10 sp<\/td><\/tr><tr><td>GE413<\/td><td>Kartlære og GIS<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td>FY400<\/td><td>Innføring i fysikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE408<\/td><td>Mineralogi og petrografi<\/td><td>10 sp<\/td><\/tr><tr><td>GE436<\/td><td>Sedimentologi<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 3<\/th><\/tr><tr><td>GE414<\/td><td>Strukturgeologi og tektonikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE407<\/td><td>Anvendt geofysikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE486<\/td><td>Glasialgeologi<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 4<\/th><\/tr><tr><td>GE483<\/td><td>Climate Change<\/td><td>10 sp<\/td><\/tr><tr><td>GE484<\/td><td>Geofare og skredkartlegging<\/td><td>10 sp<\/td><\/tr><tr><td>GE481<\/td><td>Ingeniørgeologi, geoteknikk og overvåkning av ustabile fjellsider<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 5<\/th><\/tr><tr><td>GE482<\/td><td>Hydrogeologi<\/td><td>10 sp<\/td><\/tr><tr><td>ING202<\/td><td>Programmering for ingeniører<\/td><td>5 sp<\/td><\/tr><tr><td>ME420<\/td><td>Statistikk<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 6<\/th><\/tr><tr><td>GE448<\/td><td>Snø og snøskred<\/td><td>10 sp<\/td><\/tr><tr><td>ING301<\/td><td>Datateknologi og videregående programmering for ingeniører<\/td><td>5 sp<\/td><\/tr><tr><td>GE491<\/td><td>Bacheloroppgave i geologi<\/td><td>20 sp<\/td><\/tr><\/tbody><\/table>",
         "contact.title": "Ta kontakt",
-        "contact.text": "Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!",
+        "contact.text": "Har du spørsmål, eller vil du ta kontakt? Send meg en e-post.",
         "contact.email": "E-post",
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",
@@ -5576,7 +5595,7 @@
         "study.accordion.title": "Achieved Academic Competence",
         "study.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Course Code<\/th><th scope=\"col\">Course Name<\/th><th scope=\"col\">Credits<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>MA414<\/td><td>Mathematics for Natural Sciences<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE406<\/td><td>Basic Geology<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE413<\/td><td>Cartography and GIS<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td>FY400<\/td><td>Introduction to Physics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE408<\/td><td>Mineralogy and Petrography<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE436<\/td><td>Sedimentology<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 3<\/th><\/tr><tr><td>GE414<\/td><td>Structural Geology and Tectonics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE407<\/td><td>Applied Geophysics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE486<\/td><td>Glacial Geology<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 4<\/th><\/tr><tr><td>GE483<\/td><td>Climate Change<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE484<\/td><td>Geohazards and Landslide Mapping<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE481<\/td><td>Engineering Geology, Geotechnics and Monitoring of Unstable Rock Slopes<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 5<\/th><\/tr><tr><td>GE482<\/td><td>Hydrogeology<\/td><td>10 ECTS<\/td><\/tr><tr><td>ING202<\/td><td>Programming for Engineers<\/td><td>5 ECTS<\/td><\/tr><tr><td>ME420<\/td><td>Statistics<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 6<\/th><\/tr><tr><td>GE448<\/td><td>Snow and Avalanches<\/td><td>10 ECTS<\/td><\/tr><tr><td>ING301<\/td><td>Data Technology and Advanced Programming for Engineers<\/td><td>5 ECTS<\/td><\/tr><tr><td>GE491<\/td><td>Bachelor Thesis in Geology<\/td><td>20 ECTS<\/td><\/tr><\/tbody><\/table>",
         "contact.title": "Get in touch",
-        "contact.text": "Do you have any questions or want to get in touch? Don’t hesitate to send me an email!",
+        "contact.text": "Questions, or want to get in touch? Send me an email.",
         "contact.email": "Email",
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",

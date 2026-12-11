@@ -1076,7 +1076,8 @@ test.describe("ConocoPhillips 2025 page", () => {
 
   test("contains ConocoPhillips 2025 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(body).toContainText("ConocoPhillips 2025");
+    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
+    await expect(page.locator("h1")).toContainText("2025");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -1100,7 +1101,8 @@ test.describe("ConocoPhillips 2024 page", () => {
 
   test("contains ConocoPhillips 2024 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(body).toContainText("ConocoPhillips 2024");
+    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
+    await expect(page.locator("h1")).toContainText("2024");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -1603,7 +1605,8 @@ test.describe("Hero and About cleanup", () => {
     const hero = await page.locator("#hjem").boundingBox();
     const box = await cap.boundingBox();
     expect(box.x - hero.x).toBeLessThan(40);
-    expect(hero.y + hero.height - (box.y + box.height)).toBeLessThan(40);
+    // (it sits on the photo just above the soft fade at the bottom)
+    expect(hero.y + hero.height - (box.y + box.height)).toBeLessThan(80);
     await page.click(".lang-toggle");
     await expect(cap).toHaveText("A fine view over Visdalen on the way up to Galdhøpiggen");
   });
@@ -2069,7 +2072,7 @@ test.describe("Fixes from the December 2026 bug sweep", () => {
 
   // Small text in the accent colour on an accent-tinted pill or card
   const PILLS = {
-    "/geologi.html": ["nav a.nav-active", ".toc a", ".section-label"],
+    "/geologi.html": ["nav a.nav-active", ".toc a"],
     "/bacheloroppgave.html": [".callout--key .callout-label", ".age-group--main .age-name"],
   };
 

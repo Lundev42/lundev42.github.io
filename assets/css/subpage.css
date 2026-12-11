@@ -54,20 +54,6 @@
   transform: translateX(-3px);
 }
 
-.section-label {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent-ink);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
-  border-radius: 999px;
-  padding: 4px 14px;
-  margin-bottom: 18px;
-}
-
 .page-inner h1,
 .page-inner h2 {
   color: var(--text-heading);
@@ -85,17 +71,6 @@
 .page-inner h2 {
   font-size: 2rem;
   margin-bottom: 20px;
-}
-
-.page-inner h1::after,
-.page-inner h2::after {
-  content: '';
-  display: block;
-  width: 48px;
-  height: 3px;
-  margin-top: 18px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
 
 .prose {
@@ -129,73 +104,56 @@
   border-bottom-color: var(--accent);
 }
 
-/* ── Table of contents (Geologi, Bacheloroppgave) ── */
+/* ── Contents (Geologi, Bacheloroppgave): a plain line of links ── */
 .toc {
-  margin-top: 40px;
-  padding: 18px 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 36px;
   max-width: 720px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
 }
 
 .toc-title {
-  display: block;
-  font-size: 0.72rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-secondary);
-  margin-bottom: 10px;
 }
 
 .toc ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 18px;
   list-style: none;
 }
 
 .toc a {
-  display: inline-block;
-  padding: 6px 14px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--accent-ink);
+  font-size: 0.95rem;
+  color: var(--accent);
   text-decoration: none;
-  background: var(--accent-bg);
-  border-radius: 999px;
-  transition: background var(--duration-state) ease;
+  border-bottom: 1px solid var(--accent-border);
 }
 
 .toc a:hover,
 .toc a:focus-visible {
-  background: var(--accent-hover);
+  border-bottom-color: var(--accent);
 }
 
-/* ── Fact cards ── */
+/* ── Key facts: a few short facts under the introduction, side by side,
+   under a thin rule ── */
 .info-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 28px;
   margin-top: 40px;
-}
-
-.info-card {
-  padding: 18px 20px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  transition: background-color var(--duration-state) var(--ease-out-quart);
+  padding-top: 18px;
+  border-top: 1px solid var(--card-border);
 }
 
 .card-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 6px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
 }
 
 .card-value {
@@ -207,27 +165,8 @@
 
 /* ── Notice (upcoming content) ── */
 .notice {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
   margin-top: 40px;
-  padding: 20px 22px;
   max-width: 720px;
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius);
-}
-
-.notice-icon {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .notice strong {

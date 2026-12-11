@@ -352,6 +352,50 @@
       cones[2]);
   }
 
+  /* ── the tools behind the bit (the bottom-hole assembly), from the bit up:
+       a near-bit stabilizer, the mud motor that turns the bit, a second
+       stabilizer, the MWD tool that measures where the well is going, two
+       heavy drill collars, the jar and heavy-weight pipe; above them the
+       drill pipe runs on up to the rig. Each part in the bit's own units,
+       its foot at 0,0 and the rest of it up the well (-y); off is how far
+       above the bit's tip its foot is ── */
+  var BHA = (function () {
+    var parts = [], off = 25.6;
+    function body(hw, L, cls) {
+      return tag("path", { class: "geo-bha-body " + cls, d: "M" + (-hw) + ",0 h" + 2 * hw + " v" + (-L) + " h" + (-2 * hw) + " Z" }) +
+        tag("path", { class: "geo-bha-shade", d: "M" + r1(hw * 0.3) + ",0 h" + r1(hw * 0.7) + " v" + (-L) + " h" + r1(-hw * 0.7) + " Z" }) +
+        tag("path", { class: "geo-bha-hi", d: "M" + r1(-hw * 0.55) + "," + r1(-0.6) + " v" + r1(-(L - 1.2)) });
+    }
+    // a tool joint: a slightly wider band where two parts screw together
+    function joint(hw, y) { return tag("path", { class: "geo-bha-body is-joint", d: "M" + r1(-hw - 0.5) + "," + r1(y) + " h" + r1(2 * hw + 1) + " v-2.2 h" + r1(-2 * hw - 1) + " Z" }); }
+    // a stabilizer: a short body with spiral blades out to near the hole's wall
+    function stab(L, hw, bw) {
+      var o = body(hw, L, "is-stab"), q, b = "";
+      for (q = 0; q < 3; q++) {
+        var x0 = -bw + q * bw * 0.8;
+        b += "M" + r1(x0) + "," + r1(-1.4) + " l" + r1(bw * 0.42) + "," + r1(-(L - 2.8)) + " h" + r1(bw * 0.34) + " l" + r1(-bw * 0.42) + "," + r1(L - 2.8) + " Z";
+      }
+      return o + tag("path", { class: "geo-bha-blade", d: b }) + tag("path", { class: "geo-bha-shade", d: "M" + r1(bw * 0.25) + ",-1.4 h" + r1(bw * 0.75) + " v" + r1(-(L - 2.8)) + " h" + r1(-bw * 0.75) + " Z" });
+    }
+    function add(L, svg, name) { parts.push({ off: off, L: L, svg: svg, name: name }); off += L; }
+    add(8, stab(8, 5.6, 8.6), "stab");
+    // the motor: its bearing section, the bent housing (a little band), then
+    // the power section, its rotor's lobes showing as a slanting pattern
+    add(34, body(5.4, 34, "is-motor") + tag("path", { class: "geo-bha-band", d: "M-5.4,-9 h10.8 v-1.6 h-10.8 Z" }) +
+      tag("path", { class: "geo-bha-lobe", d: (function () { var d = ""; for (var y = -14; y > -32; y -= 3.2) d += "M-5.4," + r1(y) + " L5.4," + r1(y - 2.4); return d; })() }) + joint(5.4, -32), "motor");
+    add(8, stab(8, 5.2, 8.2), "stab");
+    // the MWD: a darker collar with its sensors' window and a pulser band
+    add(24, body(5, 24, "is-mwd") + tag("path", { class: "geo-bha-window", d: "M-1.5,-8 h3 v-7 h-3 Z" }) +
+      tag("path", { class: "geo-bha-band is-warm", d: "M-5,-19 h10 v-1.6 h-10 Z" }) + joint(5, -22), "mwd");
+    add(24, body(5, 24, "is-collar") + joint(5, -22), "collar");
+    add(24, body(5, 24, "is-collar") + joint(5, -22), "collar");
+    // the jar, its mandrel narrower at the top
+    add(16, body(4.6, 9, "is-jar") + tag("g", { transform: "translate(0 -9)" }, body(3.8, 7, "is-jar")), "jar");
+    // heavy-weight drill pipe, thickened in its middle
+    add(22, body(3.2, 22, "is-hw") + tag("path", { class: "geo-bha-body is-hw", d: "M-4,-9 h8 v-4 h-8 Z" }) + joint(3.4, -20), "hw");
+    return { parts: parts, top: off, pipeW: 3.4 };
+  })();
+
   /* ── state ── */
   /* a low-poly mesh over a box: near-equilateral triangles (rows offset by
      half a cell, the corners nudged a little, so there are no slivers or
@@ -1716,11 +1760,14 @@
     // just above the chalk, and a liner hung from it down to the bottom
     var shoes = [Math.min(46, total * 0.08), lengthAtY(mid(1, xw, 0.55)), lengthAtY(at(tops[2], xCrest + 30 * u) - 6), total];
     var lap = Math.min(22 * u, (shoes[2] - shoes[1]) * 0.3);
-    // the pipes get a little narrower each time, and each open hole is a
-    // little wider than the casing run into it: as wide as the bit that
-    // drilled it
-    var pw = [6 * u, 5 * u, 4.1 * u, 3.3 * u], PWMIN = [4.6, 3.9, 3.2, 2.6];
+    // the well telescopes: wide at the top, and each string of casing
+    // clearly narrower than the one it is run through (30", 20", 13 3/8"
+    // and a 7" liner, roughly), and each open hole a little wider than the
+    // casing run into it: as wide as the bit that drilled it
+    var pw = [10 * u, 7.4 * u, 5.2 * u, 3.5 * u], PWMIN = [7.4, 5.6, 4, 2.8];
     for (i = 0; i < 4; i++) pw[i] = Math.max(pw[i], PWMIN[i]);
+    // (the glow round the well, and the room kept round it, as before)
+    var wgW = Math.max(5 * u, 3.9);
     var hw2 = pw.map(function (w) { return w * 1.3 + 0.6; });
     var well = "";
     // open hole, drilled section by section behind the bit
@@ -1736,7 +1783,7 @@
     fdefs.push(tag("linearGradient", { id: "geo-wglow-g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(ySea), x2: 0, y2: r1(yTD) }, stopsOf("geo-wglow-", [0, 0.55, 1])));
     var wgD = sub(0, total);
     [[4.2, "is-0"], [2.4, "is-1"], [1.5, "is-2"]].forEach(function (wg) {
-      well += tag("path", { class: "geo-wglow " + wg[1], d: wgD, "stroke-width": r1(wg[0] * pw[1]), "data-from": 0, "data-to": r1(total),
+      well += tag("path", { class: "geo-wglow " + wg[1], d: wgD, "stroke-width": r1(wg[0] * wgW), "data-from": 0, "data-to": r1(total),
         style: dash(total) + ";stroke-dashoffset:" + r1(total + 2) });
     });
     // casing strings, each from the seabed to its shoe, the liner from just
@@ -2131,7 +2178,7 @@
       }
       return 0;
     }
-    var wellClear = 2.1 * pw[1] + 3 * s, hRun = [];
+    var wellClear = 2.1 * wgW + 3 * s, hRun = [];
     if (humpTops.length) {
       var hx0 = Math.min.apply(null, humpTops.map(function (tp) { return tp[0][0]; })), hx1 = Math.max.apply(null, humpTops.map(function (tp) { return tp[tp.length - 1][0]; }));
       for (var hxx = hx0; hxx <= hx1 + 0.75; hxx += 1.5) {
@@ -2245,7 +2292,17 @@
     front.push(tag("g", { class: "geo-breaks", mask: "url(#geo-mask-line)" },
       tag("path", { class: "geo-fault", d: faultD }) + tag("path", { class: "geo-frac", d: frac }) +
       tag("path", { class: "geo-shear", d: shearD || null, "stroke-width": r1(Math.max(0.8, 0.9 * u)) })));
-    front.push(tag("g", { class: "geo-well" }, well + tag("g", { class: "geo-bit" }, tag("g", { class: "geo-bit-size" }, bitSvg()))));
+    // the drill string behind the bit: the drill pipe from the seabed down
+    // (as far as it reaches, set as the bit goes down) and the tools at its
+    // foot, each laid along the well where it is; none of it above the
+    // seabed, where it goes on up out of sight
+    fdefs.push(tag("clipPath", { id: "geo-bed-clip" }, tag("rect", { x: -10, y: r1(ySea - 0.5), width: W + 20, height: r1(H - ySea + 10) })));
+    var dpD = sub(0, total);
+    var bhaSvg = tag("g", { class: "geo-bha", "clip-path": "url(#geo-bed-clip)" },
+      tag("path", { class: "geo-dp-edge", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
+      tag("path", { class: "geo-dp", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
+      BHA.parts.map(function (pt) { return tag("g", { class: "geo-bha-part is-" + pt.name, "data-off": pt.off, "data-l": pt.L, style: "display:none" }, pt.svg); }).join(""));
+    front.push(tag("g", { class: "geo-well" }, well + bhaSvg + tag("g", { class: "geo-bit" }, tag("g", { class: "geo-bit-size" }, bitSvg()))));
     front.push(waterSvg);
     front.push(seabedSvg);
     front.push(heapsSvg);
@@ -2300,6 +2357,8 @@
       holes: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-hole, .geo-wglow")),
       pipes: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-pipe")),
       bit: frontSvg.querySelector(".geo-bit"),
+      bhaParts: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-bha-part")),
+      dps: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp, .geo-dp-edge")),
       bitSize: frontSvg.querySelector(".geo-bit-size"),
       bitShake: frontSvg.querySelector(".geo-bit-shake"),
       wheels: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-bit-wheel"))
@@ -2732,6 +2791,21 @@
     var sz = b.bitSz[Math.min(3, sec)];
     b.bit.setAttribute("transform", "translate(" + r1(pnt[0]) + " " + r1(pnt[1]) + ") rotate(" + r1(pnt[2]) + ")");
     b.bitSize.setAttribute("transform", "scale(" + r1(sz * 100) / 100 + ")");
+    // the tools behind it, each where it has got to along the well, and the
+    // drill pipe down to the top of them
+    var szR = Math.round(sz * 100) / 100;
+    b.bhaParts.forEach(function (el) {
+      var l = len - parseFloat(el.getAttribute("data-off")) * szR;
+      if (l <= 0) { el.style.display = "none"; return; }
+      var q = b.pointAt(l);
+      el.style.display = "";
+      el.setAttribute("transform", "translate(" + r1(q[0]) + " " + r1(q[1]) + ") rotate(" + r1(q[2]) + ") scale(" + szR + ")");
+    });
+    var dpL = Math.max(0, len - (BHA.top - 1) * szR);
+    b.dps.forEach(function (el, q) {
+      el.style.strokeDasharray = r1(dpL) + " " + r1(b.total + 20);
+      el.style.strokeWidth = r1((BHA.pipeW + (q ? 0 : 0.9)) * szR * 100) / 100;
+    });
     // the cones turn, and the bit shakes a little, while it cuts
     if (dt > 0) {
       coneTurn = (coneTurn + dt * 420) % 360;

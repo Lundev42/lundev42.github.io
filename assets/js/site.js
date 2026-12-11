@@ -292,7 +292,29 @@
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    update();
+
+    // Arriving from another page at a section (index.html#bakgrunn): the
+    // page starts at its top and only jumps to the section a moment later,
+    // so working it out from the scroll would light Hjem first and then
+    // the section. Light the section's link at once and keep to it until
+    // the page has settled there (or the visitor scrolls on their own).
+    var arriving = location.hash.length > 1 && linkedIds[location.hash.substring(1)] && document.getElementById(location.hash.substring(1));
+    if (arriving) {
+      setActive(location.hash.substring(1));
+      scrollLocked = true;
+      var release = function () {
+        if (!scrollLocked) return;
+        clearTimeout(unlockTimer);
+        scrollLocked = false;
+        ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) { window.removeEventListener(ev, release); });
+        update();
+      };
+      ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) { window.addEventListener(ev, release, { passive: true }); });
+      var settle = function () { unlockTimer = setTimeout(release, 900); };
+      if (document.readyState === "complete") settle(); else window.addEventListener("load", settle);
+    } else {
+      update();
+    }
   })();
 
   /* ── Mountain names over the About picture ── */
