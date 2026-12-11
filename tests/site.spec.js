@@ -1605,8 +1605,7 @@ test.describe("Hero and About cleanup", () => {
     const hero = await page.locator("#hjem").boundingBox();
     const box = await cap.boundingBox();
     expect(box.x - hero.x).toBeLessThan(40);
-    // (it sits on the photo just above the soft fade at the bottom)
-    expect(hero.y + hero.height - (box.y + box.height)).toBeLessThan(80);
+    expect(hero.y + hero.height - (box.y + box.height)).toBeLessThan(40);
     await page.click(".lang-toggle");
     await expect(cap).toHaveText("A fine view over Visdalen on the way up to Galdhøpiggen");
   });

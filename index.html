@@ -217,39 +217,6 @@
       opacity: 1;
     }
 
-    /* the photo's foot melts into the sky of the picture under it: a soft
-       ramp shaped like a gaussian blur's edge (the normal curve's running
-       total), in the colour at the top of that picture in each theme */
-    #hjem { --hero-fade-to: #0f121a; --hero-fade-h: clamp(64px, 17vh, 200px); }
-    [data-theme="hadean"] #hjem { --hero-fade-to: #170b08; }
-    [data-theme="cambrian"] #hjem { --hero-fade-to: #0a1619; }
-    [data-theme="devonian"] #hjem { --hero-fade-to: #191d2b; }
-    [data-theme="quaternary"] #hjem { --hero-fade-to: #c9d2de; }
-    #hjem::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: calc(var(--hero-fade-h) + 1px);
-      z-index: 1;
-      pointer-events: none;
-      background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--hero-fade-to) 0%, transparent) 0%,
-        color-mix(in srgb, var(--hero-fade-to) 2%, transparent) 10%,
-        color-mix(in srgb, var(--hero-fade-to) 6%, transparent) 20%,
-        color-mix(in srgb, var(--hero-fade-to) 15%, transparent) 30%,
-        color-mix(in srgb, var(--hero-fade-to) 31%, transparent) 40%,
-        color-mix(in srgb, var(--hero-fade-to) 50%, transparent) 50%,
-        color-mix(in srgb, var(--hero-fade-to) 69%, transparent) 60%,
-        color-mix(in srgb, var(--hero-fade-to) 85%, transparent) 70%,
-        color-mix(in srgb, var(--hero-fade-to) 94%, transparent) 80%,
-        color-mix(in srgb, var(--hero-fade-to) 98%, transparent) 90%,
-        color-mix(in srgb, var(--hero-fade-to) 100%, transparent) 100%
-      );
-    }
-
     #hjem .hero-overlay {
       position: absolute;
       inset: 0;
@@ -266,8 +233,7 @@
     #hjem .hero-caption {
       position: absolute;
       left: 20px;
-      /* (over the photo, just above where it fades out) */
-      bottom: calc(var(--hero-fade-h) * 0.42);
+      bottom: 16px;
       z-index: 2;
       max-width: calc(100% - 40px);
       margin: 0;
@@ -3212,7 +3178,7 @@
 
       #hjem .hero-caption {
         left: 8px;
-        bottom: calc(var(--hero-fade-h) * 0.42);
+        bottom: 10px;
         max-width: calc(100% - 16px);
         font-size: 0.78rem;
       }

@@ -1760,14 +1760,11 @@
     // just above the chalk, and a liner hung from it down to the bottom
     var shoes = [Math.min(46, total * 0.08), lengthAtY(mid(1, xw, 0.55)), lengthAtY(at(tops[2], xCrest + 30 * u) - 6), total];
     var lap = Math.min(22 * u, (shoes[2] - shoes[1]) * 0.3);
-    // the well telescopes: wide at the top, and each string of casing
-    // clearly narrower than the one it is run through (30", 20", 13 3/8"
-    // and a 7" liner, roughly), and each open hole a little wider than the
-    // casing run into it: as wide as the bit that drilled it
-    var pw = [10 * u, 7.4 * u, 5.2 * u, 3.5 * u], PWMIN = [7.4, 5.6, 4, 2.8];
+    // the pipes get a little narrower each time, and each open hole is a
+    // little wider than the casing run into it: as wide as the bit that
+    // drilled it
+    var pw = [6 * u, 5 * u, 4.1 * u, 3.3 * u], PWMIN = [4.6, 3.9, 3.2, 2.6];
     for (i = 0; i < 4; i++) pw[i] = Math.max(pw[i], PWMIN[i]);
-    // (the glow round the well, and the room kept round it, as before)
-    var wgW = Math.max(5 * u, 3.9);
     var hw2 = pw.map(function (w) { return w * 1.3 + 0.6; });
     var well = "";
     // open hole, drilled section by section behind the bit
@@ -1783,7 +1780,7 @@
     fdefs.push(tag("linearGradient", { id: "geo-wglow-g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(ySea), x2: 0, y2: r1(yTD) }, stopsOf("geo-wglow-", [0, 0.55, 1])));
     var wgD = sub(0, total);
     [[4.2, "is-0"], [2.4, "is-1"], [1.5, "is-2"]].forEach(function (wg) {
-      well += tag("path", { class: "geo-wglow " + wg[1], d: wgD, "stroke-width": r1(wg[0] * wgW), "data-from": 0, "data-to": r1(total),
+      well += tag("path", { class: "geo-wglow " + wg[1], d: wgD, "stroke-width": r1(wg[0] * pw[1]), "data-from": 0, "data-to": r1(total),
         style: dash(total) + ";stroke-dashoffset:" + r1(total + 2) });
     });
     // casing strings, each from the seabed to its shoe, the liner from just
@@ -2178,7 +2175,7 @@
       }
       return 0;
     }
-    var wellClear = 2.1 * wgW + 3 * s, hRun = [];
+    var wellClear = 2.1 * pw[1] + 3 * s, hRun = [];
     if (humpTops.length) {
       var hx0 = Math.min.apply(null, humpTops.map(function (tp) { return tp[0][0]; })), hx1 = Math.max.apply(null, humpTops.map(function (tp) { return tp[tp.length - 1][0]; }));
       for (var hxx = hx0; hxx <= hx1 + 0.75; hxx += 1.5) {
