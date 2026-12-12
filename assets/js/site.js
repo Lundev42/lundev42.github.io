@@ -1007,7 +1007,7 @@
     }
   })();
 
-  /* ── Cursor spotlight: a wide, faint pool of light round the mouse
+  /* ── Cursor spotlight: a small, soft pool of light round the mouse
      pointer, in the theme's colours (site.css, .cursor-spot). Only with a
      mouse (not on touch screens); it comes up when the mouse moves over the
      page and fades when it leaves the window. It follows the pointer

@@ -458,6 +458,21 @@ test.describe("Contact section link buttons", () => {
     await expect(page.locator('.contact-link-btn[href*="linkedin.com"]')).toContainText("LinkedIn");
   });
 
+  test("the pane keeps the owner's own sentence and its full size (as before the design cleanup), in both languages", async ({ page }) => {
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    const p = page.locator('#kontakt [data-i18n="contact.text"]');
+    const size = () => page.evaluate(() => { const r = document.querySelector("#kontakt .section-inner").getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; });
+    await expect(p).toHaveText("Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!");
+    let s = await size();
+    expect(s.w, JSON.stringify(s)).toBeGreaterThan(740);
+    expect(s.h, JSON.stringify(s)).toBeGreaterThanOrEqual(276);
+    await page.click(".lang-toggle");
+    await expect(p).toHaveText("Do you have any questions or want to get in touch? Don’t hesitate to send me an email!");
+    s = await size();
+    expect(s.w, JSON.stringify(s)).toBeGreaterThan(740);
+    expect(s.h, JSON.stringify(s)).toBeGreaterThanOrEqual(276);
+  });
+
   test("button labels switch to English", async ({ page }) => {
     await page.click(".lang-toggle");
     await expect(page.locator('.contact-link-btn[href^="mailto:"]')).toContainText("Email");
@@ -1640,8 +1655,10 @@ test.describe("Cursor spotlight", () => {
     const z = await page.evaluate(() => [parseInt(getComputedStyle(document.querySelector(".cursor-spot")).zIndex, 10), parseInt(getComputedStyle(document.querySelector("nav")).zIndex, 10)]);
     expect(z[0]).toBeLessThan(z[1]);
     expect(await page.evaluate(() => document.elementFromPoint(420, 360).closest(".cursor-spot"))).toBeNull();
-    // a light, not a fog: faint at its middle and gone at its rim
+    // a light, not a fog: faint at its middle and gone at its rim, and a
+    // small pool round the pointer (the owner found the first one very big)
     expect(await spot.evaluate((e) => getComputedStyle(e).backgroundImage)).toMatch(/radial-gradient/);
+    expect(await spot.evaluate((e) => e.getBoundingClientRect().width)).toBeLessThanOrEqual(320);
     await page.evaluate(() => document.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: null })));
     await expect(spot).not.toHaveClass(/is-on/);
   });
@@ -3293,19 +3310,21 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(await page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene .geo-bha-part")).every((e) => e.style.display !== "none"))).toBe(true);
   });
 
-  test("the well keeps its size from the last casing point, just above the Balder Fm, on down: no step in its width there, nor in the bit's", async ({ page }) => {
+  test("below the conductor the well keeps one size all the way down into the reservoir: no step in its width at the casing points in the Hordaland Gp or above the Balder Fm, nor in the bit's", async ({ page }) => {
     await page.setViewportSize({ width: 1834, height: 1000 });
     await page.goto(PAGE_URL);
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     const r = await page.evaluate(() => {
       const w = (s) => parseFloat(document.querySelector(s).getAttribute("stroke-width"));
-      return { p1: w(".geo-pipe.p1 .geo-pipe-wall"), p2: w(".geo-pipe.p2 .geo-pipe-wall"), p3: w(".geo-pipe.p3 .geo-pipe-wall"), h2: w(".geo-hole.h2"), h3: w(".geo-hole.h3") };
+      return { p1: w(".geo-pipe.p1 .geo-pipe-wall"), p2: w(".geo-pipe.p2 .geo-pipe-wall"), p3: w(".geo-pipe.p3 .geo-pipe-wall"), h1: w(".geo-hole.h1"), h2: w(".geo-hole.h2"), h3: w(".geo-hole.h3") };
     });
     const where = JSON.stringify(r);
-    // (it still narrows at the casing point in the Hordaland Gp)
-    expect(r.p1, where).toBeGreaterThan(r.p2);
-    expect(r.p3, where).toBe(r.p2);
-    expect(r.h3, where).toBe(r.h2);
+    // the casing, the liner and the open hole (and so the bit that drills
+    // it, which is as wide as the hole) the same size in every section
+    expect(r.p2, where).toBe(r.p1);
+    expect(r.p3, where).toBe(r.p1);
+    expect(r.h2, where).toBe(r.h1);
+    expect(r.h3, where).toBe(r.h1);
   });
 
   // where the boat lies, where the water line is under it, how deep its hull

@@ -703,18 +703,21 @@ footer .footer-sep {
    accent in it; in the light theme a soft white. It lies over the page (not
    the menu bar), lets every click through, and is not printed. ── */
 .cursor-spot {
-  --spot-1: rgba(255, 243, 220, 0.085);
-  --spot-2: rgba(255, 243, 220, 0.035);
-  --spot-3: rgba(255, 243, 220, 0.01);
+  --spot-0: rgba(255, 243, 220, 0.13);
+  --spot-1: rgba(255, 243, 220, 0.107);
+  --spot-2: rgba(255, 243, 220, 0.061);
+  --spot-3: rgba(255, 243, 220, 0.023);
   position: fixed;
   top: 0;
   left: 0;
   z-index: 90;
-  width: 560px;
-  height: 560px;
-  margin: -280px 0 0 -280px;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--spot-1), var(--spot-2) 42%, var(--spot-3) 72%, transparent);
+  /* a small, soft pool: brightest round the pointer and easing out (like a
+     bell curve) to nothing at its rim, with no ring */
+  background: radial-gradient(circle closest-side, var(--spot-0), var(--spot-1) 25%, var(--spot-2) 50%, var(--spot-3) 75%, transparent);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.35s ease;
@@ -725,9 +728,11 @@ footer .footer-sep {
 
 @supports (color: color-mix(in srgb, red 50%, transparent)) {
   .cursor-spot {
-    --spot-1: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 10%, transparent);
-    --spot-2: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 4%, transparent);
-    --spot-3: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 1.2%, transparent);
+    --spot-c: color-mix(in srgb, var(--accent) 28%, #fff3dc);
+    --spot-0: color-mix(in srgb, var(--spot-c) 13%, transparent);
+    --spot-1: color-mix(in srgb, var(--spot-c) 10.7%, transparent);
+    --spot-2: color-mix(in srgb, var(--spot-c) 6.1%, transparent);
+    --spot-3: color-mix(in srgb, var(--spot-c) 2.3%, transparent);
   }
 }
 
@@ -737,9 +742,10 @@ footer .footer-sep {
    ground of their own, cover it) */
 [data-mode="light"] .cursor-spot {
   z-index: -1;
-  --spot-1: rgba(255, 255, 255, 0.6);
-  --spot-2: rgba(255, 255, 255, 0.24);
-  --spot-3: rgba(255, 255, 255, 0.07);
+  --spot-0: rgba(255, 255, 255, 0.7);
+  --spot-1: rgba(255, 255, 255, 0.58);
+  --spot-2: rgba(255, 255, 255, 0.33);
+  --spot-3: rgba(255, 255, 255, 0.12);
 }
 
 @media print {

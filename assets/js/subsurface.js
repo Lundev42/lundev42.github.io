@@ -1678,16 +1678,15 @@
     // just above the chalk, and a liner hung from it down to the bottom
     var shoes = [Math.min(46, total * 0.08), lengthAtY(mid(1, xw, 0.55)), lengthAtY(at(tops[2], xCrest + 30 * u) - 6), total];
     var lap = Math.min(22 * u, (shoes[2] - shoes[1]) * 0.3);
-    // the pipes get a little narrower each time, and each open hole is a
-    // little wider than the casing run into it: as wide as the bit that
-    // drilled it
-    var pw = [6 * u, 5 * u, 4.1 * u, 3.3 * u], PWMIN = [4.6, 3.9, 3.2, 2.6];
+    // the conductor at the top is a little wider; below it the well keeps
+    // one size all the way down into the reservoir (the owner wants it as
+    // wide there as on its way down from the platform, with no step at the
+    // casing points in the Hordaland Gp or above the Balder Fm): each
+    // casing string and the liner as wide as the surface casing, each open
+    // hole a little wider than the pipe run into it (as wide as the bit
+    // that drilled it), and the bit and its tools one size all the way
+    var pw = [6 * u, 5 * u, 5 * u, 5 * u], PWMIN = [4.6, 3.9, 3.9, 3.9];
     for (i = 0; i < 4; i++) pw[i] = Math.max(pw[i], PWMIN[i]);
-    // (but not at the last casing point, just above the Balder Fm: from
-    // there down the well keeps its size, the bit and its tools too, and
-    // the liner is as wide as the casing it hangs from; the owner wants no
-    // step there)
-    pw[3] = pw[2];
     var hw2 = pw.map(function (w) { return w * 1.3 + 0.6; });
     var well = "";
     // open hole, drilled section by section behind the bit
@@ -2222,12 +2221,19 @@
     // (as far as it reaches, set as the bit goes down) and the tools at its
     // foot, each laid along the well where it is (drawn over the bit's pin,
     // which screws into the first of them); none of it above the seabed,
-    // where it goes on up out of sight. The chips of rock the bit cuts fly
-    // up round it, some behind it and some in front.
-    var dpD = sub(0, total);
+    // where it goes on up out of sight. Round the pipe, down to the tools,
+    // the well is drawn as wide as the casing and just like it (a steel wall
+    // round a dark bore), so that while the bit drills, below the last
+    // casing point too, the well keeps the one size it has all the way down
+    // from the platform (the owner saw it narrow to the thin drill pipe in
+    // the reservoir). The chips of rock the bit cuts fly up round it, some
+    // behind it and some in front.
+    var dpD = sub(0, total), dpDash = "stroke-dasharray:0 " + r1(total + 20);
     var bhaSvg = tag("g", { class: "geo-bha", "clip-path": "url(#geo-bed-clip)" },
-      tag("path", { class: "geo-dp-edge", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
-      tag("path", { class: "geo-dp", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
+      tag("path", { class: "geo-dp-wall", d: dpD, "stroke-width": r1(pw[1]), style: dpDash }) +
+      tag("path", { class: "geo-dp-bore", d: dpD, "stroke-width": r1(Math.max(0.8, pw[1] - 1.8)), style: dpDash }) +
+      tag("path", { class: "geo-dp-edge", d: dpD, style: dpDash }) +
+      tag("path", { class: "geo-dp", d: dpD, style: dpDash }) +
       BHA.parts.map(function (pt) { return tag("g", { class: "geo-bha-part is-" + pt.name, "data-off": pt.off, "data-l": pt.L, style: "display:none" }, pt.svg); }).join(""));
     // (half of the chips pass behind the bit and its tools, half in front)
     var chipSvg = ["", ""];
@@ -2301,6 +2307,7 @@
         return o;
       })(),
       dps: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp, .geo-dp-edge")),
+      dpTube: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp-wall, .geo-dp-bore")),
       bitSize: frontSvg.querySelector(".geo-bit-size"),
       bitShake: frontSvg.querySelector(".geo-bit-shake"),
       wheels: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-bit-wheel"))
@@ -2741,7 +2748,8 @@
       if (len > at + 0.5 && k < 3) sec = k + 1;
     });
     var pnt = b.pointAt(Math.max(len, 0.01));
-    // a smaller bit for each deeper section; it changes over a moment
+    // the bit for this section (one size below the conductor now; if the
+    // sizes ever differ again it changes over a moment)
     var szT = b.bitSz[Math.min(3, sec)];
     drillSz = dt > 0 && drillSz > 0 ? drillSz + (szT - drillSz) * (1 - Math.exp(-dt / 0.3)) : szT;
     var sz = Math.round(drillSz * 1000) / 1000;
@@ -2762,6 +2770,7 @@
       el.style.strokeDasharray = r1(dpL) + " " + r1(b.total + 20);
       el.style.strokeWidth = r1((BHA.pipeW + (q ? 0 : 0.9)) * sz * 100) / 100;
     });
+    b.dpTube.forEach(function (el) { el.style.strokeDasharray = r1(dpL) + " " + r1(b.total + 20); });
     // the cones turn, and the bit shakes a little, while it cuts: faster
     // the faster it goes, slowing to a stop with it
     var pace = dt > 0 ? smooth(drillV / 45) : 0;
