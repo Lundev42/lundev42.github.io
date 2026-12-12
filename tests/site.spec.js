@@ -523,7 +523,7 @@ test.describe("Colour theme picker", () => {
     cambrian: { mode: "dark", bg: "rgb(12, 22, 18)", meta: "#0c1612" },
     devonian: { mode: "dark", bg: "rgb(23, 19, 14)", meta: "#17130e" },
     cretaceous: { mode: "dark", bg: "rgb(15, 17, 23)", meta: "#0f1117" },
-    quaternary: { mode: "light", bg: "rgb(232, 235, 240)", meta: "#e8ebf0" },
+    quaternary: { mode: "light", bg: "rgb(214, 218, 225)", meta: "#d6dae1" },
   };
 
   async function choose(page, theme) {
@@ -1561,6 +1561,138 @@ test.describe("About me mountain background", () => {
       expect(worst).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  // the owner: "The mountains in about me should slowly fade ... the
+  // foreground just gradually fades and disappears ... completely natural
+  // ... right before the background text"
+  for (const period of ["devonian", "quaternary"]) {
+    test(`the picture's foot fades slowly into the page's colour, with no line anywhere, and is gone where Bakgrunn begins, a little above its heading (${period})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1834, height: 1000 });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, period);
+      await page.goto(PAGE_URL);
+      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+      const m = await page.evaluate(() => {
+        const om = document.querySelector("#om-meg").getBoundingClientRect(), h2 = document.querySelector("#bakgrunn h2").getBoundingClientRect();
+        const svg = document.querySelector("#om-meg .about-scene").getBoundingClientRect(), cap = document.querySelector("#om-meg .scene-caption").getBoundingClientRect();
+        return { foot: om.bottom + scrollY, h2Top: h2.top + scrollY, picH: svg.height, capLeft: cap.left, page: getComputedStyle(document.body).backgroundColor };
+      });
+      expect(m.h2Top - m.foot, JSON.stringify(m)).toBeGreaterThan(30);
+      expect(m.h2Top - m.foot, JSON.stringify(m)).toBeLessThan(80);
+      await page.evaluate((y) => window.scrollTo(0, y - 700), m.foot);
+      await page.waitForTimeout(400);
+      const top = await page.evaluate(() => document.querySelector("#om-meg").getBoundingClientRect().bottom);
+      const shot = (await page.screenshot()).toString("base64");
+      const rows = await page.evaluate(async ({ shot, m, top }) => {
+        const pic = new Image();
+        pic.src = "data:image/png;base64," + shot;
+        await pic.decode();
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        ctx.canvas.width = pic.width;
+        ctx.canvas.height = pic.height;
+        ctx.drawImage(pic, 0, 0);
+        const bg = m.page.match(/[\d.]+/g).map(Number);
+        const w = Math.floor(m.capLeft) - 20;       // left of the caption
+        const fade = Math.round(m.picH * 0.3);
+        // for each row from the foot up: how far its colours are from the
+        // page's (mean over the row), and how far from the row under it
+        const out = [];
+        let under = null;
+        for (let up = 2; up <= Math.round(fade * 1.4); up++) {
+          const d = ctx.getImageData(0, Math.round(top) - up, w, 1).data;
+          let off = 0, step = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            off += Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
+            if (under) step += Math.abs(d[i] - under[i]) + Math.abs(d[i + 1] - under[i + 1]) + Math.abs(d[i + 2] - under[i + 2]);
+          }
+          out.push({ up, off: off / (3 * w), step: under ? step / (3 * w) : 0 });
+          under = d;
+        }
+        return { fade, out };
+      }, { shot, m, top });
+      const at = (f) => rows.out[Math.min(rows.out.length - 1, Math.max(0, Math.round(f * rows.fade) - 2))];
+      const where = JSON.stringify([at(0), at(0.1), at(0.25), at(0.5), at(0.75), at(1.3)]);
+      // at the foot the page's own colour, right across
+      expect(at(0).off, where).toBeLessThan(2.5);
+      // the picture comes in slowly, more and more of it going up
+      expect(at(0.1).off, where).toBeLessThan(at(0.5).off);
+      expect(at(0.25).off, where).toBeLessThan(at(0.75).off);
+      // and above the fade it is the picture itself
+      expect(at(1.3).off, where).toBeGreaterThan(12);
+      // no line across: each row much like the one under it
+      expect(Math.max(...rows.out.slice(0, rows.fade).map((r) => r.step)), where).toBeLessThan(4);
+    });
+  }
+});
+
+test.describe("Cursor spotlight", () => {
+  test("a soft pool of light follows the mouse pointer over the page, under the menu bar, lets every click through, and fades when the mouse leaves the window", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const spot = page.locator(".cursor-spot");
+    await expect(spot).toHaveCount(1);
+    await expect(spot).toHaveAttribute("aria-hidden", "true");
+    await expect(spot).toHaveCSS("pointer-events", "none");
+    await expect(spot).toHaveCSS("position", "fixed");
+    await page.mouse.move(300, 300);
+    await page.mouse.move(420, 360, { steps: 4 });
+    await expect(spot).toHaveClass(/is-on/);
+    await expect.poll(() => spot.evaluate((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + "," + Math.round(r.top + r.height / 2); })).toBe("420,360");
+    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    const z = await page.evaluate(() => [parseInt(getComputedStyle(document.querySelector(".cursor-spot")).zIndex, 10), parseInt(getComputedStyle(document.querySelector("nav")).zIndex, 10)]);
+    expect(z[0]).toBeLessThan(z[1]);
+    expect(await page.evaluate(() => document.elementFromPoint(420, 360).closest(".cursor-spot"))).toBeNull();
+    // a light, not a fog: faint at its middle and gone at its rim
+    expect(await spot.evaluate((e) => getComputedStyle(e).backgroundImage)).toMatch(/radial-gradient/);
+    await page.evaluate(() => document.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: null })));
+    await expect(spot).not.toHaveClass(/is-on/);
+  });
+
+  test("in the light theme the light lies behind the text: the letters under the pointer keep their colour while the page round them brightens", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "quaternary"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+    const at = await page.evaluate(() => {
+      const e = Array.from(document.querySelectorAll("#bakgrunn p")).find((q) => q.getBoundingClientRect().height > 60);
+      window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 300, behavior: "instant" });
+      const q = e.getBoundingClientRect();
+      return { x: Math.round(q.left + q.width / 2), y: Math.round(q.top + q.height / 2) };
+    });
+    await page.waitForTimeout(400);
+    const spot = page.locator(".cursor-spot");
+    await page.mouse.move(at.x - 40, at.y - 30);
+    await page.mouse.move(at.x, at.y, { steps: 4 });
+    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    const clip = { x: at.x - 60, y: at.y - 60, width: 120, height: 120 };
+    const on = (await page.screenshot({ clip })).toString("base64");
+    await page.evaluate(() => document.querySelector(".cursor-spot").classList.remove("is-on"));
+    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    const off = (await page.screenshot({ clip })).toString("base64");
+    const tones = await page.evaluate(async ([a, b]) => {
+      const load = async (src) => { const im = new Image(); im.src = "data:image/png;base64," + src; await im.decode(); return im; };
+      const [ia, ib] = await Promise.all([load(a), load(b)]);
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      ctx.canvas.width = ia.width; ctx.canvas.height = ia.height;
+      const lum = (im) => { ctx.drawImage(im, 0, 0); const d = ctx.getImageData(0, 0, im.width, im.height).data, out = []; for (let i = 0; i < d.length; i += 4) out.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); return out; };
+      const la = lum(ia), lb = lum(ib), sorted = lb.slice().sort((p, q) => p - q);
+      // the letters: the darkest pixels without the light; the page: the lightest
+      const ink = sorted[Math.floor(sorted.length * 0.03)], paper = sorted[Math.floor(sorted.length * 0.6)];
+      const mean = (l, keep) => { let s = 0, n = 0; l.forEach((v, i) => { if (keep(lb[i])) { s += v; n++; } }); return s / n; };
+      return { inkOn: mean(la, (v) => v <= ink), inkOff: mean(lb, (v) => v <= ink), paperOn: mean(la, (v) => v >= paper), paperOff: mean(lb, (v) => v >= paper) };
+    }, [on, off]);
+    const t = JSON.stringify(tones);
+    expect(Math.abs(tones.inkOn - tones.inkOff), t).toBeLessThan(3);
+    expect(tones.paperOn - tones.paperOff, t).toBeGreaterThan(8);
+  });
+
+  test("on a touch screen there is no spotlight", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto(PAGE_URL);
+    await page.waitForTimeout(300);
+    expect(await page.locator(".cursor-spot").count()).toBe(0);
+    await ctx.close();
+  });
 });
 
 test.describe("Academic background split into BSc and MSc", () => {
@@ -3081,15 +3213,18 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect((await state()).set).toEqual([true, true, true, true]);
   });
 
-  test("behind the bit a short string of tools, no wider than the bit, and chips of rock fly off it while it cuts, out to its sides and back up the hole", async ({ page }) => {
+  test("behind the bit the tools from the owner's picture, a motor, a stabilizer and a reamer, each with some length and no wider than the bit; chips of rock big enough to see fly off it while it cuts, out to its sides and back up the hole", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     await page.waitForTimeout(600);
     // the tools, from the bit up, as in the owner's picture: a motor, a
-    // stabilizer and a reamer, and a logging tool over them; each about as
-    // wide as the bit, and all of them together not long
+    // stabilizer and a reamer (no tubular, no fishing tool); each a good
+    // length of steel (not crammed together), its body a little over half
+    // as wide as the bit, the stabilizer's blades and the reamer's cutters
+    // out nearly as wide as the bit but never wider; all of them together
+    // about six times the bit's height
     const tools = await page.evaluate(() => {
       const bb = (e) => e.getBBox();
       const bit = bb(document.querySelector(".geo-bit .geo-bit-size"));
@@ -3099,19 +3234,23 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       };
     });
     const where = JSON.stringify(tools);
-    expect(tools.parts.map((p) => p.name), where).toEqual(["motor", "stab", "reamer", "lwd"]);
+    expect(tools.parts.map((p) => p.name), where).toEqual(["motor", "stab", "reamer"]);
     for (let k = 0; k < tools.parts.length; k++) {
       const pt = tools.parts[k];
       expect(pt.w, where).toBeLessThanOrEqual(tools.bitW + 0.5);
-      expect(pt.w, where).toBeGreaterThan(0.6 * tools.bitW);
+      expect(pt.w, where).toBeGreaterThan(0.55 * tools.bitW);
+      expect(pt.l, where).toBeGreaterThan(2.2 * tools.bitW);
       if (k) expect(pt.off, where).toBeCloseTo(tools.parts[k - 1].off + tools.parts[k - 1].l, 1);
     }
-    const top = tools.parts[3].off + tools.parts[3].l;
-    expect(top, where).toBeLessThan(4.5 * tools.bitH);
+    expect(tools.parts[1].w, where).toBeGreaterThan(0.85 * tools.bitW);
+    expect(tools.parts[2].w, where).toBeGreaterThan(0.85 * tools.bitW);
+    const top = tools.parts[2].off + tools.parts[2].l;
+    expect(top, where).toBeGreaterThan(5 * tools.bitH);
+    expect(top, where).toBeLessThan(7.5 * tools.bitH);
     // the bit cuts down into the rock: chips of it fly out to its sides and
-    // are carried back up the hole behind it, beside the well, some in
-    // front of the tools and some behind them; small grey fragments of
-    // stone (not the rock's bright yellow)
+    // back up the hole behind it, beside the well, some in front of the
+    // tools and some behind them; grey fragments of stone (not the rock's
+    // bright yellow), big enough to be seen on the page
     const seabed = await page.evaluate(() => document.querySelector(".geo-front .geo-legs").getBoundingClientRect().bottom + scrollY);
     await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), seabed + 400 - 0.62 * 900);
     const chips = () => page.evaluate(() => {
@@ -3127,6 +3266,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       const rgb = on.map((c) => getComputedStyle(c).fill.match(/[\d.]+/g).slice(0, 3).map(Number)).map((v) => (v.every((x) => x <= 1) ? v.map((x) => x * 255) : v));
       return {
         n: on.length, back: on.filter((c) => c.parentNode.classList.contains("is-back")).length,
+        size: on.length ? on.map((c) => c.getBoundingClientRect().width).sort((p, q) => p - q)[Math.floor(on.length / 2)] : 0,
         wide: Math.max(0, ...at.map((p) => Math.abs(p.x))), below: Math.max(-9, ...at.map((p) => p.y)), up: Math.min(9, ...at.map((p) => p.y)),
         sat: Math.max(0, ...rgb.map((v) => (Math.max(...v) - Math.min(...v)) / Math.max(1, Math.max(...v)))),
       };
@@ -3139,6 +3279,8 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       expect(flying.wide, w2).toBeLessThan(1.6);
       expect(flying.below, w2).toBeLessThan(0.4);
       expect(flying.sat, w2).toBeLessThan(0.25);
+      // (most of them a couple of pixels across or more)
+      if (flying.n > 4) expect(flying.size, w2).toBeGreaterThan(1.8);
       seen = { back: Math.max(seen.back, flying.back), up: Math.min(seen.up, flying.up) };
       await page.waitForTimeout(150);
     }

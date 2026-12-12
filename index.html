@@ -394,6 +394,25 @@
       pointer-events: none;
     }
 
+    /* The picture's foot fades away slowly into the page's own colour (the
+       colour Bakgrunn starts on), eased so that neither end of the fade
+       shows as a line: the land sinks into the dusk, or into the haze in the
+       light theme, and is gone just where Bakgrunn begins, a little above
+       its heading. It lies over the picture and under the caption. */
+    #om-meg::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: calc(max(var(--scene-h), var(--scene-min-h, 0px)) * 0.3);
+      background: var(--bg-primary);
+      -webkit-mask-image: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.028) 10%, rgba(0, 0, 0, 0.104) 20%, rgba(0, 0, 0, 0.216) 30%, rgba(0, 0, 0, 0.352) 40%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.648) 60%, rgba(0, 0, 0, 0.784) 70%, rgba(0, 0, 0, 0.896) 80%, rgba(0, 0, 0, 0.972) 90%, #000);
+      mask-image: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.028) 10%, rgba(0, 0, 0, 0.104) 20%, rgba(0, 0, 0, 0.216) 30%, rgba(0, 0, 0, 0.352) 40%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.648) 60%, rgba(0, 0, 0, 0.784) 70%, rgba(0, 0, 0, 0.896) 80%, rgba(0, 0, 0, 0.972) 90%, #000);
+      pointer-events: none;
+    }
+
     /* Mountain names over the picture. The ridge lines share the picture's
        geometry; the names are placed over the peaks by site.js (they keep
        their own text size, whatever the picture's scale). */
@@ -1877,6 +1896,8 @@
     #bakgrunn {
       position: relative;
       isolation: isolate;
+      /* its heading close under the faded foot of the About picture */
+      padding-top: 56px;
       --aurora-1: rgba(99, 132, 255, 0.23);
       --aurora-2: rgba(167, 139, 250, 0.17);
       --aurora-3: rgba(32, 178, 150, 0.15);
@@ -2126,6 +2147,7 @@
       --geo-bore: #12161d;
       --geo-hole: rgba(150, 120, 86, 0.55);
       --geo-bit-edge: rgba(8, 10, 16, 0.6);
+      --geo-bha-edge: rgba(20, 30, 52, 0.8);
       --geo-crane: #f2c230;
       --geo-fish: #b9d2e4;
       --geo-cod: #b9ad84;
@@ -2707,51 +2729,58 @@
     .geo-scene.is-drilling .geo-bha,
     .geo-scene.is-done .geo-bha { opacity: 1; }
     /* the drill string behind the bit: the drill pipe, then the tools at
-       its foot in round steel, lit from the upper left; and the chips of
-       rock the bit cuts, in the rock's own colour, lit (darker in the light
-       theme) */
+       its foot, drawn after the owner's picture of them: round steel, a
+       light blue grey lit from the left, outlined like a drawing; and the
+       chips of rock the bit cuts */
     .geo-dp, .geo-dp-edge { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
     .geo-dp { stroke: #a3acb6; }
     .geo-dp-edge { stroke: var(--geo-bit-edge); }
-    .geo-bha-e0 { stop-color: #5d6672; }
-    .geo-bha-e1 { stop-color: #aab3bd; }
-    .geo-bha-e2 { stop-color: #e8ecf0; }
-    .geo-bha-e3 { stop-color: #b8c0c9; }
-    .geo-bha-e4 { stop-color: #87919d; }
-    .geo-bha-e5 { stop-color: #56606b; }
-    .geo-bha-cyl { fill: url(#geo-bha-g); stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
-    .geo-bha-tint { fill: rgba(34, 50, 76, 0.22); }
-    .geo-bha-thread { fill: none; stroke: rgba(20, 26, 34, 0.42); stroke-width: 0.3; }
-    .geo-bha-blade { fill: #dde3e9; stroke: var(--geo-bit-edge); stroke-width: 0.3; stroke-linejoin: round; }
-    .geo-bha-blade.is-side { fill: #aeb7c1; }
-    .geo-bha-dots { fill: #4b5058; }
-    .geo-bha-port { fill: #2a3038; }
-    .geo-bha-groove { fill: none; stroke: rgba(20, 26, 34, 0.55); stroke-width: 0.45; }
-    .geo-bha-lobe { fill: rgba(28, 36, 46, 0.3); }
-    .geo-bha-ant { fill: #3b424c; }
-    .geo-bha-wire { fill: none; stroke: #b88d55; stroke-width: 0.3; }
-    .geo-bha-window { fill: #23292f; stroke: #7fd0e0; stroke-opacity: 0.55; stroke-width: 0.35; }
-    .geo-bha-pulse { fill: #c8953e; }
-    .geo-bha-cut { fill: #3a4048; stroke: #d3dae2; stroke-width: 0.28; }
-    /* the cuttings: small fragments of the rock the bit cuts, grey stone
-       with only a hint of their rock's colour in it (never its bright
-       map colour), some lighter and some darker, each with a dark edge */
-    .geo-chip { fill: #6b6966; stroke: rgba(14, 12, 10, 0.6); stroke-width: 0.3; stroke-linejoin: round; }
-    .geo-chip.is-lt { fill: #8e8b87; }
-    .geo-chip.is-dk { fill: #484644; }
+    .geo-bha-e0 { stop-color: #5b677a; }
+    .geo-bha-e1 { stop-color: #a9b5c4; }
+    .geo-bha-e2 { stop-color: #eaeff5; }
+    .geo-bha-e3 { stop-color: #c0c9d5; }
+    .geo-bha-e4 { stop-color: #8a96a9; }
+    .geo-bha-e5 { stop-color: #59657a; }
+    .geo-bha-cyl { fill: url(#geo-bha-g); stroke: var(--geo-bha-edge); stroke-width: 0.32; stroke-linejoin: round; }
+    .geo-bha-thread { fill: none; stroke: rgba(26, 36, 58, 0.5); stroke-width: 0.26; }
+    .geo-bha-line { fill: none; stroke: var(--geo-bha-edge); stroke-width: 0.3; }
+    .geo-bha-band { fill: rgba(255, 255, 255, 0.24); stroke: var(--geo-bha-edge); stroke-width: 0.3; stroke-linejoin: round; }
+    .geo-bha-slot { fill: #3d4859; stroke: var(--geo-bha-edge); stroke-width: 0.25; }
+    .geo-bha-port { fill: #222b38; stroke: rgba(236, 241, 247, 0.75); stroke-width: 0.2; }
+    .geo-bha-blade { fill: #d9e0e9; stroke: var(--geo-bha-edge); stroke-width: 0.3; stroke-linejoin: round; }
+    .geo-bha-blade.is-shade { fill: #8f9bad; }
+    .geo-bha-cage { fill: #556173; stroke: var(--geo-bha-edge); stroke-width: 0.3; }
+    .geo-bha-hl { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.35; stroke-linecap: round; }
+    .geo-bha-cut { fill: #e7ecf2; stroke: var(--geo-bha-edge); stroke-width: 0.22; }
+    /* the cuttings: fragments of the rock the bit cuts, grey stone with only
+       a hint of their rock's colour (never its bright map colour), some
+       lighter and some darker, each with a dark edge that keeps its width
+       however small the chip is drawn, so that they show at any size: light
+       stone against the dark rock, darker stone against the light rock */
+    .geo-chip { fill: #b9b5ae; stroke: rgba(12, 10, 8, 0.7); stroke-width: 0.7; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+    .geo-chip.is-lt { fill: #d9d5ce; }
+    .geo-chip.is-dk { fill: #8f8b84; }
+    [data-mode="light"] .geo-chip { fill: #77736c; stroke: rgba(20, 16, 12, 0.85); stroke-width: 0.9; }
+    [data-mode="light"] .geo-chip.is-lt { fill: #98938b; }
+    [data-mode="light"] .geo-chip.is-dk { fill: #55514b; }
     @supports (color: color-mix(in srgb, red 50%, blue)) {
-      .geo-chip { fill: color-mix(in srgb, var(--pc) 12%, #6b6966); }
-      .geo-chip.is-lt { fill: color-mix(in srgb, var(--pc) 12%, #8e8b87); }
-      .geo-chip.is-dk { fill: color-mix(in srgb, var(--pc) 8%, #484644); }
+      .geo-chip { fill: color-mix(in srgb, var(--pc) 10%, #b9b5ae); }
+      .geo-chip.is-lt { fill: color-mix(in srgb, var(--pc) 10%, #d9d5ce); }
+      .geo-chip.is-dk { fill: color-mix(in srgb, var(--pc) 8%, #8f8b84); }
+      [data-mode="light"] .geo-chip { fill: color-mix(in srgb, var(--pc) 10%, #77736c); }
+      [data-mode="light"] .geo-chip.is-lt { fill: color-mix(in srgb, var(--pc) 10%, #98938b); }
+      [data-mode="light"] .geo-chip.is-dk { fill: color-mix(in srgb, var(--pc) 8%, #55514b); }
     }
-    .geo-bit-steel { fill: #c3cbd4; stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
-    .geo-bit-thread { fill: none; stroke: var(--geo-bit-edge); stroke-width: 0.5; }
-    .geo-bit-shade { fill: rgba(0, 0, 0, 0.22); }
-    .geo-bit-nozzle { fill: #2a3038; }
-    .geo-bit-cone { fill: #c79a45; stroke: var(--geo-bit-edge); stroke-width: 0.35; }
-    .geo-bit-teeth { fill: #eef1f4; stroke: var(--geo-bit-edge); stroke-width: 0.25; stroke-linejoin: round; }
-    .geo-bit-row { fill: #eef1f4; }
-    .geo-bit-hub { fill: #3a3f46; }
+    /* the bit, in the same steel as the tools, its cones set with carbide
+       buttons */
+    .geo-bit-steel { fill: url(#geo-bha-g); stroke: var(--geo-bha-edge); stroke-width: 0.32; stroke-linejoin: round; }
+    .geo-bit-thread { fill: none; stroke: var(--geo-bha-edge); stroke-width: 0.4; }
+    .geo-bit-shade { fill: rgba(16, 24, 40, 0.18); }
+    .geo-bit-nozzle { fill: #222b38; }
+    .geo-bit-cone { fill: #a4b0c0; stroke: var(--geo-bha-edge); stroke-width: 0.32; }
+    .geo-bit-teeth { fill: #eef2f6; stroke: var(--geo-bha-edge); stroke-width: 0.22; }
+    .geo-bit-row { fill: #eef2f6; stroke: var(--geo-bha-edge); stroke-width: 0.16; }
+    .geo-bit-hub { fill: #3a4452; }
 
     /* the oil and gas, shown once the bit reaches the chalk: a small cap of
        gas, oil in the Ekofisk Fm that thins out towards the tight zone, and

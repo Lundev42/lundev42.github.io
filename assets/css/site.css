@@ -67,30 +67,33 @@
   --nav-height: 56px;
 }
 
-/* Kvartær (quaternary): light, a soft ice-grey rather than pure white */
+/* Kvartær (quaternary): light, a soft light grey, dimmed well below white
+   (the owner found the paler ice-grey too white) */
 [data-theme="quaternary"] {
   color-scheme: light;
-  --bg-primary: #e8ebf0;
-  --bg-secondary: #dde1e8;
+  --bg-primary: #d6dae1;
+  --bg-secondary: #cdd2da;
+  /* (its text a shade darker than on the old paler grey, to keep it as
+     easy to read) */
   --text-primary: #1f2329;
-  --text-secondary: #434956;
-  --text-muted: #4f5563;
+  --text-secondary: #3b404c;
+  --text-muted: #454b58;
   --text-heading: #111418;
-  --accent: #3b54c7;
-  --accent-strong: #2f45a8;
+  --accent: #334bbb;
+  --accent-strong: #2a3f9c;
   --accent-2: #7c6cf0;
   --accent-hover: rgba(59, 84, 199, 0.14);
   --accent-bg: rgba(59, 84, 199, 0.07);
   --accent-border: rgba(59, 84, 199, 0.28);
-  --accent-ink: #3349b8;
-  --nav-bg: rgba(232, 235, 240, 0.92);
+  --accent-ink: #2e43ab;
+  --nav-bg: rgba(214, 218, 225, 0.92);
   --nav-border: rgba(0, 0, 0, 0.09);
-  --card-bg: #f1f3f6;
+  --card-bg: #e0e3e8;
   --card-border: rgba(0, 0, 0, 0.1);
   --overlay-bg: rgba(0, 0, 0, 0.4);
   --input-bg: rgba(0, 0, 0, 0.03);
   --input-border: rgba(0, 0, 0, 0.15);
-  --focus-ring: #2f45a8;
+  --focus-ring: #2a3f9c;
 }
 
 /* Devon (devonian): the age of fishes and of the golden-red sandstone
@@ -693,6 +696,54 @@ footer .footer-sep {
     font-size: 1rem;
     padding: 12px 16px;
   }
+}
+
+/* ── Cursor spotlight (site.js): a wide, faint pool of light round the mouse
+   pointer. In the dark themes a warm light with a little of the theme's
+   accent in it; in the light theme a soft white. It lies over the page (not
+   the menu bar), lets every click through, and is not printed. ── */
+.cursor-spot {
+  --spot-1: rgba(255, 243, 220, 0.085);
+  --spot-2: rgba(255, 243, 220, 0.035);
+  --spot-3: rgba(255, 243, 220, 0.01);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--spot-1), var(--spot-2) 42%, var(--spot-3) 72%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  will-change: transform;
+}
+
+.cursor-spot.is-on { opacity: 1; }
+
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .cursor-spot {
+    --spot-1: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 10%, transparent);
+    --spot-2: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 4%, transparent);
+    --spot-3: color-mix(in srgb, color-mix(in srgb, var(--accent) 28%, #fff3dc) 1.2%, transparent);
+  }
+}
+
+/* In the light theme a light laid over the page would wash out the dark
+   letters under the pointer, so there it lies behind the text and cards,
+   on the page itself (the photos and the About section, which have a
+   ground of their own, cover it) */
+[data-mode="light"] .cursor-spot {
+  z-index: -1;
+  --spot-1: rgba(255, 255, 255, 0.6);
+  --spot-2: rgba(255, 255, 255, 0.24);
+  --spot-3: rgba(255, 255, 255, 0.07);
+}
+
+@media print {
+  .cursor-spot { display: none; }
 }
 
 /* ── Reduced motion ── */

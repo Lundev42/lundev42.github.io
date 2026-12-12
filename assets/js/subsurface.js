@@ -211,29 +211,28 @@
 
   /* ── the drill bit: a tricone bit, its tip at 0,0 and its pin (the thread
        that screws it to the drill string) up, about 26 units tall. Its three
-       cones are drawn as toothed wheels, and each turns on its own as the bit
+       steel cones are drawn as wheels set with round carbide buttons (as in
+       the owner's picture of one), and each turns on its own as the bit
        cuts ── */
-  var BIT_W = 18.3;   // its width across the cones' teeth
+  var BIT_W = 17.9;   // its width across the cones' buttons
   var CONES = [
     { x: -4.4, y: -5.9, r: 3.5, n: 9, dir: 1 },    // left
     { x: 4.4, y: -5.9, r: 3.5, n: 9, dir: -1 },    // right
     { x: 0, y: -4.4, r: 3.9, n: 10, dir: 1 }       // the one facing us
   ];
   function coneWheel(c) {
-    // the wheel round its own middle (0,0): a ring of carbide teeth, the
-    // cone, and the hub of its axle
-    var teeth = "", i, n = c.n, ro = c.r + 1.25, ri = c.r - 0.2;
+    // the wheel round its own middle (0,0): a ring of carbide buttons
+    // standing out round its rim, the cone with a row of smaller buttons set
+    // in it, and the hub of its axle
+    var teeth = "", i, n = c.n, ro = c.r + 0.35;
     for (i = 0; i < n; i++) {
-      var a = i / n * 2 * Math.PI, h = Math.PI / n * 0.42;
-      teeth += "M" + r1(Math.cos(a - h) * ri) + "," + r1(Math.sin(a - h) * ri) +
-        "L" + r1(Math.cos(a - h * 0.45) * ro) + "," + r1(Math.sin(a - h * 0.45) * ro) +
-        "L" + r1(Math.cos(a + h * 0.45) * ro) + "," + r1(Math.sin(a + h * 0.45) * ro) +
-        "L" + r1(Math.cos(a + h) * ri) + "," + r1(Math.sin(a + h) * ri) + "Z";
+      var a = i / n * 2 * Math.PI;
+      teeth += "M" + r1(Math.cos(a) * ro - 0.7) + "," + r1(Math.sin(a) * ro) + "a0.7,0.7 0 1 0 1.4,0a0.7,0.7 0 1 0 -1.4,0";
     }
     var row = "";
     for (i = 0; i < n; i++) {
       var a2 = (i + 0.5) / n * 2 * Math.PI, rr = c.r * 0.62;
-      row += "M" + r1(Math.cos(a2) * rr - 0.35) + "," + r1(Math.sin(a2) * rr) + "a0.35,0.35 0 1 0 0.7,0a0.35,0.35 0 1 0 -0.7,0";
+      row += "M" + r1(Math.cos(a2) * rr - 0.42) + "," + r1(Math.sin(a2) * rr) + "a0.42,0.42 0 1 0 0.84,0a0.42,0.42 0 1 0 -0.84,0";
     }
     return tag("path", { class: "geo-bit-teeth", d: teeth }) +
       tag("circle", { class: "geo-bit-cone", cx: 0, cy: 0, r: r1(c.r) }) +
@@ -257,95 +256,130 @@
       cones[2]);
   }
 
-  /* ── the tools behind the bit (the bottom-hole assembly): a short string
-       of them, as wide as the bit's body, in the bit's own units. From the
-       bit up: a near-bit stabilizer (spiral blades out to the hole's wall),
-       the mud motor that turns the bit (its bearing section, the bent
-       housing, the power section with its helical lobes showing through),
-       and the logging tool that measures as it drills (its antennas, a
-       window and the pulser that sends the readings up the mud). Each part
-       is drawn with its foot at 0,0 and the rest of it up the well (-y);
-       off is how far above the bit's tip its foot is. They are round steel,
-       shaded across their width (geo-bha-g); above them the drill pipe runs
-       on up to the rig. ── */
+  /* ── the tools behind the bit (the bottom-hole assembly), drawn after the
+       owner's picture of them. From the bit up: the mud motor that turns it
+       (its bearing section with a slot and ports, the bent housing's mark,
+       and the spiral wraps of its power section), a stabilizer (three spiral
+       blades, out nearly to the hole's wall) and a reamer (on its slim
+       mandrel a cage of bowed blades set with round cutters). Each is a
+       length of round steel with a threaded pin at its foot, screwed into
+       the plain neck at the top of the tool below. Each is drawn with its
+       foot at 0,0 and the rest of it up the well (-y), in the bit's own
+       units; off is how far above the bit's tip its foot is. Their bodies
+       are about 0.6 of the bit's width; the blades and the cutters reach
+       out nearly as wide as the bit. They are shaded across their width
+       (geo-bha-g), lit from the left, and outlined like a drawing; above
+       them the drill pipe runs on up to the rig. ── */
   var BHA = (function () {
     var parts = [], off = 21.4;
-    function rect(x0, y0, x1, y1, cls) { return tag("path", { class: cls, d: "M" + r1(x0) + "," + r1(y0) + " H" + r1(x1) + " V" + r1(y1) + " H" + r1(x0) + " Z" }); }
-    // a length of round steel from y0 up to y1, and a ring where two parts
-    // screw together (a touch wider), its thread showing as fine lines
-    function cyl(hw, y0, y1, cls) { return rect(-hw, y0, hw, y1, "geo-bha-cyl" + (cls ? " " + cls : "")); }
-    function ring(hw, y0, h, cls) {
-      var o = rect(-hw, y0, hw, y0 - h, "geo-bha-cyl is-ring" + (cls ? " " + cls : ""));
-      for (var q = 1; q < h / 0.9; q++) o += tag("path", { class: "geo-bha-thread", d: "M" + r1(-hw + 0.5) + "," + r1(y0 - q * 0.9) + " H" + r1(hw - 0.5) });
-      return o;
+    function r2(v) { return Math.round(v * 100) / 100; }
+    function rect(x0, y0, x1, y1, cls) { return tag("path", { class: cls, d: "M" + r2(x0) + "," + r2(y0) + " H" + r2(x1) + " V" + r2(y1) + " H" + r2(x0) + " Z" }); }
+    // a length of round steel from y0 up to y1, hw half-wide (tapering to
+    // hw2 at its top, when that is given)
+    function cyl(hw, y0, y1, hw2, cls) {
+      var c = "geo-bha-cyl" + (cls ? " " + cls : "");
+      if (hw2 == null || hw2 === hw) return rect(-hw, y0, hw, y1, c);
+      return tag("path", { class: c, d: "M" + r2(-hw) + "," + r2(y0) + " H" + r2(hw) + " L" + r2(hw2) + "," + r2(y1) + " H" + r2(-hw2) + " Z" });
     }
-    // a blade with tapered ends, from (xa, ya) to (xb, yb) and w wide
-    function blade(xa, ya, xb, yb, w, cls) {
-      return tag("path", { class: "geo-bha-blade" + (cls ? " " + cls : ""), d: "M" + r1(xa - w / 2) + "," + r1(ya) + " L" + r1(xb - w / 2) + "," + r1(yb + 1.4) + " L" + r1(xb) + "," + r1(yb) + " L" + r1(xb + w / 2) + "," + r1(yb + 1.4) +
-        " L" + r1(xa + w / 2) + "," + r1(ya) + " L" + r1(xa) + "," + r1(ya + 1.4) + " Z" });
+    // lines cut round it
+    function rings(hw, ys) { return tag("path", { class: "geo-bha-line", d: ys.map(function (y) { return "M" + r2(-hw) + "," + r2(y) + " H" + r2(hw); }).join(" ") }); }
+    // the threaded pin at a tool's foot, from 0 up to -h
+    function pin(hw, h) {
+      var d = "";
+      for (var y = -0.6; y > -h + 0.3; y -= 0.6) d += "M" + r2(-hw) + "," + r2(y) + " H" + r2(hw);
+      return cyl(hw, 0, -h, null, "is-pin") + tag("path", { class: "geo-bha-thread", d: d });
+    }
+    function circ(x, y, r) { return "M" + r2(x - r) + "," + r2(y) + " a" + r + "," + r + " 0 1 0 " + r2(2 * r) + ",0 a" + r + "," + r + " 0 1 0 " + r2(-2 * r) + ",0"; }
+    // ports: small round holes in the steel, their rims catching the light
+    function ports(list) { return tag("path", { class: "geo-bha-port", d: list.map(function (p) { return circ(p[0], p[1], p[2]); }).join(" ") }); }
+    // a point on a quadratic curve from a (t 0) by way of c to b (t 1)
+    function qpt(a, c, b, t) { var s = 1 - t; return [s * s * a[0] + 2 * s * t * c[0] + t * t * b[0], s * s * a[1] + 2 * s * t * c[1] + t * t * b[1]]; }
+    // a blade with chamfered ends, slanting from its foot (xa, ya) up to its
+    // top (xb, yb), w wide; with t, the side of it (its thickness) shows to
+    // its right, in shadow
+    function bar(xa, ya, xb, yb, w, t) {
+      function d(dx, dy) {
+        var h = w / 2;
+        return "M" + r2(xa - h + dx) + "," + r2(ya + dy) + " L" + r2(xb - h + dx) + "," + r2(yb + 1.4 + dy) + " L" + r2(xb + dx) + "," + r2(yb + dy) + " L" + r2(xb + h + dx) + "," + r2(yb + 1.4 + dy) +
+          " L" + r2(xa + h + dx) + "," + r2(ya + dy) + " L" + r2(xa + dx) + "," + r2(ya + 1.4 + dy) + " Z";
+      }
+      return (t ? tag("path", { class: "geo-bha-blade is-shade", d: d(t, 0.5) }) : "") + tag("path", { class: "geo-bha-blade", d: d(0, 0) });
     }
     function add(L, svg, name) { parts.push({ off: off, L: L, svg: svg, name: name }); off += L; }
 
-    // the mud motor, screwed straight into the bit
-    add(30, cyl(6.3, 0, -30) + ring(6.7, 0, 1.8) +
-      // two small ports in its bearing section
-      tag("path", { class: "geo-bha-port", d: "M-3.4,-4 h2 v-2.6 h-2 Z M1.6,-4 h2 v-2.6 h-2 Z" }) +
-      // the bent housing: a collar with a groove round it
-      ring(6.8, -8.6, 2.2, "is-bend") + tag("path", { class: "geo-bha-groove", d: "M-6.8,-9.7 H6.8" }) +
-      // the power section: its rotor's lobes wind round it
-      tag("path", { class: "geo-bha-lobe", d: (function () {
-        var d = "";
-        for (var y = -12.4; y > -26; y -= 3.3) d += "M-6.3," + r1(y) + " L6.3," + r1(y - 2.7) + " L6.3," + r1(y - 3.9) + " L-6.3," + r1(y - 1.2) + " Z";
-        return d;
-      })() }) +
-      ring(6.7, -28.2, 1.8), "motor");
-    // the stabilizer: three spiral blades, the one facing us across its
-    // middle and the other two standing out at its sides, each set with
-    // hard-facing
-    add(12, cyl(6.2, 0, -12) + ring(6.7, 0, 1.8) + ring(6.7, -10.2, 1.8) +
-      tag("path", { class: "geo-bha-blade is-side", d: "M-6.2,-2.6 L-8.9,-4.4 L-8.9,-8 L-6.2,-9.6 Z M6.2,-2.6 L8.9,-4.4 L8.9,-8 L6.2,-9.6 Z" }) +
-      blade(-2.4, -2.4, 2.4, -9.6, 3.4) +
-      tag("path", { class: "geo-bha-dots", d: "M-1.6,-4.4 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M-0.2,-6.2 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M1.2,-8 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0" }), "stab");
-    // the reamer: on its slim mandrel a cage of blades bowed out round it
-    // (the one facing us, and one standing out at each side), each studded
-    // with round cutters that ream the hole out to its full size
-    add(18, cyl(5.4, 0, -18) + ring(6.3, 0, 1.6) + ring(6.3, -16.4, 1.6) + rect(-6.4, -2.6, 6.4, -3.4, "geo-bha-cyl is-ring") + rect(-6.4, -14.6, 6.4, -15.4, "geo-bha-cyl is-ring") +
-      tag("path", { class: "geo-bha-blade is-side", d: "M-5.4,-3.4 Q-12,-9 -5.4,-14.6 Z M5.4,-3.4 Q12,-9 5.4,-14.6 Z" }) +
-      tag("path", { class: "geo-bha-blade", d: "M0,-3.2 Q4.6,-9 0,-14.8 Q-4.6,-9 0,-3.2 Z" }) +
-      tag("path", { class: "geo-bha-cut", d: (function () {
-        var d = "", t, x, y;
-        // along each side blade, a little in from its edge
-        [-1, 1].forEach(function (sd) {
-          for (t = 0.16; t < 0.9; t += 0.17) {
-            x = sd * ((1 - t) * (1 - t) * 5.4 + 2 * (1 - t) * t * 12 + t * t * 5.4) * 0.9; y = (1 - t) * (1 - t) * -3.4 + 2 * (1 - t) * t * -9 + t * t * -14.6;
-            d += "M" + r1((x - 0.55) * 10) / 10 + "," + r1(y * 10) / 10 + " a0.55,0.55 0 1 0 1.1,0 a0.55,0.55 0 1 0 -1.1,0";
-          }
-        });
-        // and two rows down the blade facing us
-        for (t = 0; t < 5; t++) {
-          y = -5 - t * 2.05; x = (t % 2 ? 0.8 : -0.8) * Math.sin(Math.PI * (t + 0.5) / 5);
-          d += "M" + r1((x - 0.55) * 10) / 10 + "," + r1(y * 10) / 10 + " a0.55,0.55 0 1 0 1.1,0 a0.55,0.55 0 1 0 -1.1,0";
-        }
-        return d;
-      })() }), "reamer");
-    // the logging tool, measuring while drilling
-    add(22, cyl(6.1, 0, -22) + rect(-6.1, 0, 6.1, -22, "geo-bha-tint") + ring(6.6, 0, 1.6) +
-      // two antennas: recessed bands wound with wire
-      rect(-6.1, -4.2, 6.1, -5.8, "geo-bha-ant") + tag("path", { class: "geo-bha-wire", d: "M-6.1,-4.75 H6.1 M-6.1,-5.3 H6.1" }) +
-      rect(-6.1, -13.4, 6.1, -15, "geo-bha-ant") + tag("path", { class: "geo-bha-wire", d: "M-6.1,-13.95 H6.1 M-6.1,-14.5 H6.1" }) +
-      // its window, and the sensor buttons beside it
-      tag("path", { class: "geo-bha-window", d: "M-1.6,-7.4 h3.2 v-4.4 h-3.2 Z" }) +
-      tag("path", { class: "geo-bha-dots", d: "M-4.2,-8.2 a0.5,0.5 0 1 0 1,0 a0.5,0.5 0 1 0 -1,0 M-4.2,-10.2 a0.5,0.5 0 1 0 1,0 a0.5,0.5 0 1 0 -1,0 M3.2,-9.2 a0.5,0.5 0 1 0 1,0 a0.5,0.5 0 1 0 -1,0" }) +
-      // the pulser's band
-      rect(-6.1, -17.4, 6.1, -18.6, "geo-bha-pulse") +
-      ring(6.6, -20.4, 1.6), "lwd");
+    // the mud motor, the bit screwed into its foot
+    var M = 5.8;
+    add(50,
+      cyl(4.5, 0.4, -3.4) + cyl(4.5, -3.4, -4.6, M) + cyl(M, -4.6, -42.2) +
+      // its bearing section: a slot cut in each side, ports, a button, and
+      // the mark of the bent housing
+      rings(M, [-7.4, -13.6, -15.9]) +
+      rect(-M, -16.9, -4.2, -18.8, "geo-bha-slot") + rect(5.1, -16.9, M, -18.8, "geo-bha-slot") +
+      tag("path", { class: "geo-bha-line", d: "M-5.8,-11 H0.6 L2.4,-10 H5.8" }) +
+      ports([[-3.4, -20.4, 0.45], [-3.1, -17.9, 0.42], [3, -15, 0.5], [3.4, -12.2, 0.5], [3.2, -8.8, 0.55]]) +
+      tag("path", { class: "geo-bha-cyl", d: circ(-5.5, -5.9, 0.6) }) +
+      // its power section: the spiral wraps round it
+      tag("path", { class: "geo-bha-band", d: [-42.2, -38.8, -35.4, -32].map(function (y) { return "M-5.8," + y + " L5.8," + r2(y + 3.4) + " V" + r2(y + 5.6) + " L-5.8," + r2(y + 2.2) + " Z"; }).join(" ") }) +
+      ports([[3.4, -40.3, 0.65], [3.5, -33.3, 0.65], [-4, -32.9, 0.38]]) +
+      // its top sub, with a port, then the shoulder and the neck that the
+      // stabilizer screws into
+      cyl(M, -42.2, -45.4) + ports([[3.6, -43.9, 0.45]]) +
+      cyl(M, -45.4, -46.4, 3.8) + cyl(3.8, -46.4, -50) + rings(3.8, [-48.2]),
+      "motor");
+
+    // the stabilizer: three spiral blades, the one facing us slanting across
+    // its middle and the other two standing out at its sides
+    var S = 5.3;
+    add(44,
+      pin(3.4, 3.4) + cyl(3.9, -3.4, -4.2) + cyl(3.9, -4.2, -5.2, S) + cyl(S, -5.2, -35.4) +
+      rings(S, [-7.4, -9.6, -10.2, -32, -32.8]) +
+      tag("path", { class: "geo-bha-blade", d: "M-5.3,-29.8 L-8.4,-27 L-8,-13.8 L-5.3,-11.6 Z" }) +
+      tag("path", { class: "geo-bha-blade is-shade", d: "M5.3,-29.4 L8.5,-26.6 L8.3,-13.6 L5.3,-11.4 Z" }) +
+      tag("path", { class: "geo-bha-hl", d: "M-7.7,-26.4 L-7.35,-14.4" }) +
+      bar(-2.6, -12, 2.6, -29.4, 2.8, 1.1) +
+      cyl(S, -35.4, -36.6, 3.9) + cyl(3.9, -36.6, -44),
+      "stab");
+
+    // the reamer: on its slim mandrel a cage of blades bowed out round it,
+    // the two at its sides and one facing us, set with round cutters that
+    // ream the hole out to its full size
+    var cage = (function () {
+      var lo = -4.4, hi = -21, mid = (lo + hi) / 2;
+      var A = [-3.7, lo], C = [-12, mid], B = [-4, hi], Ci = [-8, mid], Ai = [-3.3, lo - 0.6];
+      function side(sx) {
+        function p(q) { return r2(q[0] * sx) + "," + r2(q[1]); }
+        return "M" + p(A) + " Q" + p(C) + " " + p(B) + " Q" + p(Ci) + " " + p(Ai) + " Z";
+      }
+      var cut = [], t, q;
+      // along the outer edge of each side blade, standing out a little
+      for (t = 0.14; t < 0.92; t += 0.126) {
+        q = qpt(A, C, B, t);
+        cut.push(circ(r2(q[0] + 0.3), r2(q[1]), 0.8), circ(r2(-q[0] - 0.3), r2(q[1]), 0.8));
+      }
+      // and up the middle of the blade facing us
+      for (t = 0.12; t < 0.95; t += 0.19) {
+        q = qpt([-0.8, lo - 0.9], [-1.6, mid], [1.6, hi + 0.6], t);
+        cut.push(circ(r2(q[0]), r2(q[1]), 0.62));
+      }
+      return tag("path", { class: "geo-bha-cage", d: "M-3.7," + lo + " Q-12," + mid + " -4," + hi + " H4 Q12," + mid + " 3.7," + lo + " Z" }) +
+        tag("path", { class: "geo-bha-blade", d: side(1) }) + tag("path", { class: "geo-bha-blade is-shade", d: side(-1) }) +
+        tag("path", { class: "geo-bha-blade", d: "M-2.4,-5 Q-3.4,-13.2 0.6,-20.8 L2.6,-20.4 Q0.4,-12.4 0.8,-4.8 Z" }) +
+        tag("path", { class: "geo-bha-cut", d: cut.join(" ") });
+    })();
+    add(46,
+      pin(3.2, 3.2) + cyl(3.7, -3.2, -4.4) + cage + cyl(3.9, -3.9, -5.4) +
+      cyl(4, -19.6, -21.4) + ports([[-1.9, -20.5, 0.5], [1.7, -20.5, 0.5]]) +
+      cyl(4, -21.4, -22.4, 3.6) + cyl(3.6, -22.4, -30) +
+      cyl(3.6, -30, -31, 4.5) + cyl(4.5, -31, -42) + rings(4.5, [-32.4, -33.1, -33.8, -40, -40.6]) +
+      cyl(4.5, -42, -42.8, 3.7) + cyl(3.7, -42.8, -46),
+      "reamer");
     return { parts: parts, top: off, pipeW: 4.2 };
   })();
 
   /* ── cuttings: chips of rock break off where the bit cuts, fly out to
-       the sides of the hole and are carried back up it, past the bit and
-       its tools, tumbling and fading. A few small angular shapes, each
-       about 1 unit across, used over and over ── */
+       its sides and back up past it and its tools, tumbling and fading. A
+       few angular shapes, each about 2 units across (scaled up to the
+       chip's size), used over and over ── */
   var CHIPS = 44;
   var CHIP_D = (function () {
     var R = rng(909), out = [];
@@ -2794,13 +2828,13 @@
     return true;
   }
 
-  // a chip of rock breaking off at the bit: from its cutting face out to
-  // the side of the hole, where the mud takes it and carries it back up the
-  // hole, past the bit and the tools behind it, tumbling and fading as it
-  // goes, a small grey fragment of the rock it came from. Each chip
-  // keeps to the hole where it broke off (the bit's place and the way the
-  // hole ran there), so it streams away up behind the bit, which goes on
-  // down without it.
+  // a chip of rock breaking off at the bit: from under its cones it flies
+  // out to the side, past the hole's wall to where it can be seen, and back
+  // up behind the bit, slowing as it goes, tumbling and fading: a fragment
+  // of grey stone from the rock the bit is in. Each chip keeps to the place
+  // where it broke off (the bit's place and the way the hole ran there), so
+  // the bit goes on down and leaves them behind it, a spray out to both
+  // sides of it and its tools.
   var bitAt = [0, 0, 0];     // where the bit is now: x, y and its turn
   function spawnChip(b) {
     var c = null, q;
@@ -2812,16 +2846,16 @@
     chipNext = (b.chips.indexOf(c) + 1) % b.chips.length;
     var R = Math.random, sz = drillSz || b.bitSz[1], side = R() < 0.5 ? -1 : 1, k = sz / 0.45;
     c.ox = bitAt[0]; c.oy = bitAt[1]; c.an = bitAt[2] * Math.PI / 180;
-    // where it starts, in the bit's frame: on its cutting face; how it
-    // flies: out to the side, and a little back up the hole
-    c.x = side * (1 + R() * 6.5) * sz; c.y = (-0.4 - R() * 2.4) * sz;
-    c.vx = side * (20 + R() * 24) * k; c.vy = -(6 + R() * 16) * k;
-    // how far out it goes (to the side of the bit and its tools), and how
-    // fast the mud then carries it up
-    c.wall = (7.4 + R() * 3) * sz; c.up = (36 + R() * 36) * k;
-    c.r = (R() < 0.3 ? 0.95 + R() * 0.6 : 0.5 + R() * 0.45) * sz * 2;    // its size
-    c.a = R() * 360; c.va = (R() - 0.5) * 760;
-    c.t = 0; c.life = 0.55 + R() * 0.4;
+    // where it starts, in the bit's frame: under its cones; how far out it
+    // flies (out to between 0.6 and 1.2 of the bit's width from its middle,
+    // slowing all the way), and how fast it goes back up the hole
+    c.x = side * (1.5 + R() * 6) * sz; c.y = (-0.6 - R() * 2.6) * sz;
+    c.wall = (11 + R() * 11) * sz;
+    c.vx = side * (c.wall - Math.abs(c.x)) * (3.6 + R() * 1.2);
+    c.vy = -(16 + R() * 30) * k; c.up = (10 + R() * 16) * k;
+    c.r = (R() < 0.25 ? 4 + R() * 1.8 : 2.6 + R() * 1.6) * sz;    // its size
+    c.a = R() * 360; c.va = (R() - 0.5) * 900;
+    c.t = 0; c.life = 0.5 + R() * 0.4;
     var un = b.unitAt(bitAt[1], bitAt[0]), tone = R();
     c.el.setAttribute("class", "geo-chip geo-p-" + UNITS[clamp(un, 0, NU - 1)].id + (tone < 0.28 ? " is-lt" : tone < 0.56 ? " is-dk" : ""));
     c.el.style.display = "";
@@ -2832,10 +2866,10 @@
     var f = c.t / c.life, ca = Math.cos(c.an), sa = Math.sin(c.an);
     var x = c.ox + c.x * ca - c.y * sa, y = c.oy + c.x * sa + c.y * ca;
     c.el.setAttribute("transform", "translate(" + r1(x) + " " + r1(y) + ") rotate(" + Math.round(c.a) + ") scale(" + Math.round(c.r * 100) / 100 + ")");
-    c.el.style.opacity = f < 0.45 ? 1 : Math.max(0, 1 - (f - 0.45) / 0.55).toFixed(2);
+    c.el.style.opacity = f < 0.4 ? 1 : Math.max(0, 1 - (f - 0.4) / 0.6).toFixed(2);
   }
-  // the chips fly on: out to the hole's side, where its wall stops them,
-  // and the mud takes them up the hole, faster until they go with it
+  // the chips fly on: out to the side, slowing until they stop out there,
+  // and back up the hole, slowing to the pace of the mud that carries them
   function stepChips(dt) {
     var b = built;
     if (!b || !dt) return;
@@ -2845,9 +2879,9 @@
       c.t += dt;
       if (c.t >= c.life) { c.el.style.display = "none"; continue; }
       c.x += c.vx * dt;
-      if (Math.abs(c.x) > c.wall) { c.x = c.x < 0 ? -c.wall : c.wall; c.vx = -c.vx * 0.2; }
-      c.vx *= Math.exp(-dt * 5);
-      c.vy += (-c.up - c.vy) * (1 - Math.exp(-dt / 0.22));
+      if (Math.abs(c.x) > c.wall) { c.x = c.x < 0 ? -c.wall : c.wall; c.vx = 0; }
+      c.vx *= Math.exp(-dt * 4);
+      c.vy += (-c.up - c.vy) * (1 - Math.exp(-dt / 0.3));
       c.y += c.vy * dt;
       c.a += c.va * dt; c.va *= Math.exp(-dt * 0.8);
       drawChip(c);
