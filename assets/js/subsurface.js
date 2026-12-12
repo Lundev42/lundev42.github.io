@@ -286,14 +286,7 @@
     }
     function add(L, svg, name) { parts.push({ off: off, L: L, svg: svg, name: name }); off += L; }
 
-    // the near-bit stabilizer: three spiral blades, the one facing us
-    // across its middle and the other two standing out at its sides, each
-    // set with hard-facing
-    add(12, cyl(6.2, 0, -12) + ring(6.7, 0, 1.8) + ring(6.7, -10.2, 1.8) +
-      tag("path", { class: "geo-bha-blade is-side", d: "M-6.2,-2.6 L-8.9,-4.4 L-8.9,-8 L-6.2,-9.6 Z M6.2,-2.6 L8.9,-4.4 L8.9,-8 L6.2,-9.6 Z" }) +
-      blade(-2.4, -2.4, 2.4, -9.6, 3.4) +
-      tag("path", { class: "geo-bha-dots", d: "M-1.6,-4.4 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M-0.2,-6.2 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M1.2,-8 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0" }), "stab");
-    // the mud motor
+    // the mud motor, screwed straight into the bit
     add(30, cyl(6.3, 0, -30) + ring(6.7, 0, 1.8) +
       // two small ports in its bearing section
       tag("path", { class: "geo-bha-port", d: "M-3.4,-4 h2 v-2.6 h-2 Z M1.6,-4 h2 v-2.6 h-2 Z" }) +
@@ -306,6 +299,35 @@
         return d;
       })() }) +
       ring(6.7, -28.2, 1.8), "motor");
+    // the stabilizer: three spiral blades, the one facing us across its
+    // middle and the other two standing out at its sides, each set with
+    // hard-facing
+    add(12, cyl(6.2, 0, -12) + ring(6.7, 0, 1.8) + ring(6.7, -10.2, 1.8) +
+      tag("path", { class: "geo-bha-blade is-side", d: "M-6.2,-2.6 L-8.9,-4.4 L-8.9,-8 L-6.2,-9.6 Z M6.2,-2.6 L8.9,-4.4 L8.9,-8 L6.2,-9.6 Z" }) +
+      blade(-2.4, -2.4, 2.4, -9.6, 3.4) +
+      tag("path", { class: "geo-bha-dots", d: "M-1.6,-4.4 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M-0.2,-6.2 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0 M1.2,-8 a0.45,0.45 0 1 0 0.9,0 a0.45,0.45 0 1 0 -0.9,0" }), "stab");
+    // the reamer: on its slim mandrel a cage of blades bowed out round it
+    // (the one facing us, and one standing out at each side), each studded
+    // with round cutters that ream the hole out to its full size
+    add(18, cyl(5.4, 0, -18) + ring(6.3, 0, 1.6) + ring(6.3, -16.4, 1.6) + rect(-6.4, -2.6, 6.4, -3.4, "geo-bha-cyl is-ring") + rect(-6.4, -14.6, 6.4, -15.4, "geo-bha-cyl is-ring") +
+      tag("path", { class: "geo-bha-blade is-side", d: "M-5.4,-3.4 Q-12,-9 -5.4,-14.6 Z M5.4,-3.4 Q12,-9 5.4,-14.6 Z" }) +
+      tag("path", { class: "geo-bha-blade", d: "M0,-3.2 Q4.6,-9 0,-14.8 Q-4.6,-9 0,-3.2 Z" }) +
+      tag("path", { class: "geo-bha-cut", d: (function () {
+        var d = "", t, x, y;
+        // along each side blade, a little in from its edge
+        [-1, 1].forEach(function (sd) {
+          for (t = 0.16; t < 0.9; t += 0.17) {
+            x = sd * ((1 - t) * (1 - t) * 5.4 + 2 * (1 - t) * t * 12 + t * t * 5.4) * 0.9; y = (1 - t) * (1 - t) * -3.4 + 2 * (1 - t) * t * -9 + t * t * -14.6;
+            d += "M" + r1((x - 0.55) * 10) / 10 + "," + r1(y * 10) / 10 + " a0.55,0.55 0 1 0 1.1,0 a0.55,0.55 0 1 0 -1.1,0";
+          }
+        });
+        // and two rows down the blade facing us
+        for (t = 0; t < 5; t++) {
+          y = -5 - t * 2.05; x = (t % 2 ? 0.8 : -0.8) * Math.sin(Math.PI * (t + 0.5) / 5);
+          d += "M" + r1((x - 0.55) * 10) / 10 + "," + r1(y * 10) / 10 + " a0.55,0.55 0 1 0 1.1,0 a0.55,0.55 0 1 0 -1.1,0";
+        }
+        return d;
+      })() }), "reamer");
     // the logging tool, measuring while drilling
     add(22, cyl(6.1, 0, -22) + rect(-6.1, 0, 6.1, -22, "geo-bha-tint") + ring(6.6, 0, 1.6) +
       // two antennas: recessed bands wound with wire
@@ -320,10 +342,11 @@
     return { parts: parts, top: off, pipeW: 4.2 };
   })();
 
-  /* ── cuttings: chips of rock break off where the bit cuts, spray out a
-       little round it and tumble up the hole, fading. A few small shapes,
-       each about 1 unit across, used over and over ── */
-  var CHIPS = 26;
+  /* ── cuttings: chips of rock break off where the bit cuts, fly out to
+       the sides of the hole and are carried back up it, past the bit and
+       its tools, tumbling and fading. A few small angular shapes, each
+       about 1 unit across, used over and over ── */
+  var CHIPS = 44;
   var CHIP_D = (function () {
     var R = rng(909), out = [];
     for (var q = 0; q < 6; q++) {
@@ -1626,6 +1649,11 @@
     // drilled it
     var pw = [6 * u, 5 * u, 4.1 * u, 3.3 * u], PWMIN = [4.6, 3.9, 3.2, 2.6];
     for (i = 0; i < 4; i++) pw[i] = Math.max(pw[i], PWMIN[i]);
+    // (but not at the last casing point, just above the Balder Fm: from
+    // there down the well keeps its size, the bit and its tools too, and
+    // the liner is as wide as the casing it hangs from; the owner wants no
+    // step there)
+    pw[3] = pw[2];
     var hw2 = pw.map(function (w) { return w * 1.3 + 0.6; });
     var well = "";
     // open hole, drilled section by section behind the bit
@@ -1851,9 +1879,6 @@
       tag("stop", { offset: 0, class: "geo-cyl-0" }) + tag("stop", { offset: 0.3, class: "geo-cyl-1" }) + tag("stop", { offset: 0.58, class: "geo-cyl-2" }) + tag("stop", { offset: 1, class: "geo-cyl-3" })));
     fdefs.push(tag("linearGradient", { id: "geo-inner", x1: 0, y1: 0, x2: 0, y2: 1 },
       tag("stop", { offset: 0, class: "geo-inner-0" }) + tag("stop", { offset: 1, class: "geo-inner-1" })));
-    // (the rust on the platform, worst at the foot of each face)
-    fdefs.push(tag("linearGradient", { id: "geo-rust-g", x1: 0, y1: 0, x2: 0, y2: 1 },
-      tag("stop", { offset: 0, class: "geo-rg-0" }) + tag("stop", { offset: 0.55, class: "geo-rg-1" }) + tag("stop", { offset: 1, class: "geo-rg-2" })));
     fdefs.push(tag("radialGradient", { id: "geo-flare-glow" }, tag("stop", { offset: 0, class: "geo-glow-0" }) + tag("stop", { offset: 1, class: "geo-glow-1" })));
     fdefs.push(tag("radialGradient", { id: "geo-halo" },
       tag("stop", { offset: 0, class: "geo-halo-0" }) + tag("stop", { offset: 0.45, class: "geo-halo-1" }) + tag("stop", { offset: 1, class: "geo-halo-2" })));
@@ -2164,16 +2189,19 @@
     // foot, each laid along the well where it is (drawn over the bit's pin,
     // which screws into the first of them); none of it above the seabed,
     // where it goes on up out of sight. The chips of rock the bit cuts fly
-    // round it, in front.
+    // up round it, some behind it and some in front.
     var dpD = sub(0, total);
     var bhaSvg = tag("g", { class: "geo-bha", "clip-path": "url(#geo-bed-clip)" },
       tag("path", { class: "geo-dp-edge", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
       tag("path", { class: "geo-dp", d: dpD, style: "stroke-dasharray:0 " + r1(total + 20) }) +
       BHA.parts.map(function (pt) { return tag("g", { class: "geo-bha-part is-" + pt.name, "data-off": pt.off, "data-l": pt.L, style: "display:none" }, pt.svg); }).join(""));
-    var chipSvg = "";
-    for (k = 0; k < CHIPS; k++) chipSvg += tag("path", { class: "geo-chip", d: CHIP_D[k % CHIP_D.length], style: "display:none" });
-    front.push(tag("g", { class: "geo-well" }, well + tag("g", { class: "geo-bit" }, tag("g", { class: "geo-bit-size" }, bitSvg())) + bhaSvg +
-      tag("g", { class: "geo-chips", "clip-path": "url(#geo-bed-clip)" }, chipSvg)));
+    // (half of the chips pass behind the bit and its tools, half in front)
+    var chipSvg = ["", ""];
+    for (k = 0; k < CHIPS; k++) chipSvg[k % 2] += tag("path", { class: "geo-chip", d: CHIP_D[k % CHIP_D.length], style: "display:none" });
+    front.push(tag("g", { class: "geo-well" }, well +
+      tag("g", { class: "geo-chips is-back", "clip-path": "url(#geo-bed-clip)" }, chipSvg[1]) +
+      tag("g", { class: "geo-bit" }, tag("g", { class: "geo-bit-size" }, bitSvg())) + bhaSvg +
+      tag("g", { class: "geo-chips", "clip-path": "url(#geo-bed-clip)" }, chipSvg[0])));
     front.push(waterSvg);
     front.push(seabedSvg);
     front.push(heapsSvg);
@@ -2229,7 +2257,15 @@
       pipes: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-pipe")),
       bit: frontSvg.querySelector(".geo-bit"),
       bhaParts: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-bha-part")),
-      chips: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-chip")).map(function (el) { return { el: el, t: 1, life: 0 }; }),
+      // (the chips taken in turn from the layer in front and the one behind)
+      chips: (function () {
+        var fr = frontSvg.querySelectorAll(".geo-chips:not(.is-back) .geo-chip"), bk = frontSvg.querySelectorAll(".geo-chips.is-back .geo-chip"), o = [];
+        for (var q = 0; q < Math.max(fr.length, bk.length); q++) {
+          if (fr[q]) o.push({ el: fr[q], t: 1, life: 0 });
+          if (bk[q]) o.push({ el: bk[q], t: 1, life: 0 });
+        }
+        return o;
+      })(),
       dps: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp, .geo-dp-edge")),
       bitSize: frontSvg.querySelector(".geo-bit-size"),
       bitShake: frontSvg.querySelector(".geo-bit-shake"),
@@ -2294,26 +2330,6 @@
     var dr = drafter(xp, sy, s), X = dr.X, Yv = dr.Y, P = dr.P, box = dr.box, cyl = dr.cyl, q;
     var lamps = [];
     function lamp(uu, vv, z, kind) { lamps.push({ x: xp + (uu + DEP[0] * z) * s, y: sy + (vv + DEP[1] * z) * s, kind: kind }); }
-    // rust: a blot of it, an uneven rounded patch about 2r across at (cu, cv)
-    // on a face z into the picture, and a tear of it run down from a point
-    function blot(cu, cv, z, r, R) {
-      var n = 7, pts = [], t, mm;
-      for (t = 0; t < n; t++) {
-        var an = (t + R() * 0.6) / n * 2 * Math.PI, rr = r * (0.55 + R() * 0.6);
-        pts.push([cu + Math.cos(an) * rr, cv + Math.sin(an) * rr * 0.75]);
-      }
-      mm = [(pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2];
-      var d = "M" + P(mm[0], mm[1], z);
-      for (t = 0; t < n; t++) {
-        var p2 = pts[(t + 1) % n];
-        mm = [(pts[t][0] + p2[0]) / 2, (pts[t][1] + p2[1]) / 2];
-        d += " Q" + P(pts[t][0], pts[t][1], z) + " " + P(mm[0], mm[1], z);
-      }
-      return d + "Z";
-    }
-    function tear(cu, cv, z, w, len) {
-      return "M" + P(cu - w / 2, cv, z) + " L" + P(cu + w / 2, cv, z) + " L" + P(cu + w * 0.12, cv + len, z) + " L" + P(cu - w * 0.12, cv + len * 0.9, z) + "Z";
-    }
 
     // the legs, the far pair first; each down into the seabed, with two
     // orange bands round it in the splash zone
@@ -2333,21 +2349,9 @@
         rust += "M" + X(ru) + "," + Yv(rv) + " v" + r1(rl * s);
       }
       var growth = "M" + xa + "," + Yv(-2.6 + dv) + " h" + w + " V" + Yv(3.4 + dv) + " h" + r1(-2 * LEG_R * s) + "Z";
-      // (and decades of it: the paint gone rusty, worst just above the
-      // water, where the spray never lets it dry, and in blots round the
-      // bands and under the deck, some of them eaten deep)
-      var lb = "", ld = "", lt = "";
-      for (rq = 0; rq < (lg[1] ? 4 : 7); rq++) {
-        var bu = c - LEG_R * 0.72 + RL() * LEG_R * 1.44, bv = [-22.5, -16, -7, -3.5][rq % 4] + (RL() - 0.4) * 2.4 + dv, br = 1.2 + RL() * 1.6;
-        lb += blot(bu, bv, 0, br, RL);
-        if (RL() < 0.5) ld += blot(bu + (RL() - 0.5) * br * 0.4, bv, 0, br * 0.45, RL);
-        if (RL() < 0.6) lt += tear(bu, bv, 0, Math.min(1, br * 0.6), 2.5 + RL() * 4);
-      }
       var one = tag("g", { class: "geo-leg" + (lg[1] ? " is-far" : "") },
         tag("rect", { class: "geo-leg-body", x: xa, y: r1(yT), width: w, height: r1(yB - yT) }) +
-        tag("rect", { class: "geo-rusty", x: xa, y: r1(yT), width: w, height: r1(sy + (0.5 + dv) * s - yT) }) +
         tag("path", { class: "geo-leg-band", d: band }) +
-        tag("path", { class: "geo-rust-tear", d: lt }) + tag("path", { class: "geo-rust-blot", d: lb }) + tag("path", { class: "geo-rust-blot is-deep", d: ld }) +
         tag("path", { class: "geo-leg-growth", d: growth }) +
         tag("path", { class: "geo-rust", d: rust, "stroke-width": r1(Math.max(0.6, 0.7 * s)) }) +
         tag("rect", { class: "geo-cyl-shade", x: xa, y: r1(yT), width: w, height: r1(yB - yT) }));
@@ -2375,40 +2379,9 @@
     // the conductors down the middle, the well's own in front
     var cond = "";
     [-2, 4, 10].forEach(function (cu) { cond += " M" + P(cu, -30, 12) + " L" + X(cu + DEP[0] * 12) + "," + r1(seabedAt(xp + cu * s) + 2); });
-    // the risers: two pipes up the jacket's near face from the seabed into
-    // the cellar deck, clamped at each level of braces; and beside the near
-    // left leg a caisson hanging down into the sea, the sea water drawn up it
-    var lvTop = 9, uB = 28 - LEG_R * 0.7;
-    var lvBot = (Math.min(seabedAt(xp - uB * s), seabedAt(xp + uB * s)) - sy) / s - 7;
-    var nl = Math.max(2, Math.round((lvBot - lvTop) / 38)), lvs = [-14];
-    for (q = 0; q <= nl; q++) lvs.push(lvTop + (lvBot - lvTop) * q / nl);
-    var risers = "";
-    [[16.6, 0.9], [19.1, 0.7], [-18.3, 1.3, 30]].forEach(function (rp) {
-      var xa2 = xp + (rp[0] - rp[1]) * s, xb2 = xp + (rp[0] + rp[1]) * s, yTop = sy - 24 * s;
-      var yEnd = rp[2] != null ? sy + rp[2] * s : Math.max(seabedAt(xa2), seabedAt(xb2)) + 0.6;
-      var wR = r1(2 * rp[1] * s), cw = 2 * rp[1] + 1.4, cl = "";
-      lvs.forEach(function (lv) { if (sy + (lv + 2) * s < yEnd) cl += "M" + X(rp[0] - cw / 2) + "," + Yv(lv - 0.7) + " h" + r1(cw * s) + " v" + r1(1.4 * s) + " h" + r1(-cw * s) + "Z"; });
-      if (rp[2] != null) cl += "M" + X(rp[0] - rp[1] - 0.5) + "," + r1(yEnd - 1.3 * s) + " h" + r1((2 * rp[1] + 1) * s) + " v" + r1(1.3 * s) + " h" + r1(-(2 * rp[1] + 1) * s) + "Z";
-      risers += tag("rect", { class: "geo-riser", x: r1(xa2), y: r1(yTop), width: wR, height: r1(yEnd - yTop) }) +
-        tag("rect", { class: "geo-rusty is-pipe", x: r1(xa2), y: r1(yTop), width: wR, height: r1(sy + 0.5 * s - yTop) }) +
-        tag("rect", { class: "geo-cyl-shade", x: r1(xa2), y: r1(yTop), width: wR, height: r1(yEnd - yTop) }) +
-        tag("path", { class: "geo-clamp", d: cl });
-    });
-    // the boat landing on the near right leg, just above the water, with its
-    // rail, its fenders down into the sea, and a ladder up from it to the
-    // cellar deck
-    var ladder = "M" + P(36, -24) + " L" + P(36, -4.4) + " M" + P(37.5, -24) + " L" + P(37.5, -4.4);
-    for (var lv2 = -22.6; lv2 < -5; lv2 += 1.6) ladder += " M" + P(36, lv2) + " L" + P(37.5, lv2);
-    var fend = "", rail = "M" + P(33.2, -7, -3) + " L" + P(42.4, -7, -3);
-    [34, 38.2, 42.4].forEach(function (ru2) { rail += " M" + P(ru2, -7, -3) + " L" + P(ru2, -4.6, -3); });
-    [37.2, 41.2].forEach(function (fu) { fend += "M" + P(fu - 0.55, -8.2, -3.6) + " h" + r1(1.1 * s) + " V" + Yv(7 - 3.6 * DEP[1]) + " h" + r1(-1.1 * s) + "Z"; });
-    var landing = tag("path", { class: "geo-ladder", d: ladder, "stroke-width": r1(Math.max(0.45, 0.5 * s)) }) +
-      box("is-landing", 33, -4.6, 42.6, -3.3, 7, -3) +
-      tag("path", { class: "geo-steel is-thin geo-hand", d: rail }) +
-      tag("path", { class: "geo-fender", d: fend });
     var legs = tag("path", { class: "geo-brace is-far", d: braces(24), "stroke-width": bw }) + legsFar +
       tag("path", { class: "geo-conductor", d: cond }) +
-      tag("path", { class: "geo-brace", d: braces(0), "stroke-width": bw }) + risers + legsNear + landing;
+      tag("path", { class: "geo-brace", d: braces(0), "stroke-width": bw }) + legsNear;
 
     var top = "";
     // the flare boom, out to the left, a lattice of two chords
@@ -2420,14 +2393,6 @@
       boomF += " M" + P(fu0 + (ftu - fu0) * fz, fv0 + (ftv - fv0) * fz) + " L" + P(fu0 + 2 * (1 - fz2) + (ftu - fu0) * fz2, fv0 - 5 * (1 - fz2) + (ftv - 1.2 - fv0) * fz2);
     }
     top += tag("path", { class: "geo-flare-boom", d: boomF });
-    // (rusted in places, and blackened by the flame towards its tip)
-    var RB = rng(4242), boomR = "", boomS = "";
-    for (q = 0; q < 7; q++) {
-      var bt = 0.08 + RB() * 0.7, bt2 = bt + 0.04 + RB() * 0.05, up = RB() < 0.5 ? 0 : 1;
-      boomR += "M" + P(fu0 + 2 * up * (1 - bt) + (ftu - fu0) * bt, fv0 - 5 * up * (1 - bt) + (ftv - 1.2 * up - fv0) * bt) + " L" + P(fu0 + 2 * up * (1 - bt2) + (ftu - fu0) * bt2, fv0 - 5 * up * (1 - bt2) + (ftv - 1.2 * up - fv0) * bt2);
-    }
-    boomS = "M" + P(fu0 + (ftu - fu0) * 0.84, fv0 + (ftv - fv0) * 0.84) + " L" + P(ftu, ftv) + " M" + P(fu0 + 2 * 0.16 + (ftu - fu0) * 0.84, fv0 - 5 * 0.16 + (ftv - 1.2 - fv0) * 0.84) + " L" + P(ftu, ftv - 1.2);
-    top += tag("path", { class: "geo-rust-line", d: boomR, "stroke-width": 1.1 }) + tag("path", { class: "geo-soot", d: boomS, "stroke-width": 1.3 });
     // the cellar deck; between it and the main deck the plant, lit from
     // inside, behind posts and cross-braces
     top += box("is-deck2", -44, -30, 44, -24, 30);
@@ -2461,18 +2426,6 @@
     top += box("is-proc", -46, -58, -24, -42, 18, 3);
     top += tag("path", { class: "geo-pipes", d: "M" + P(-46, -47.4, 3) + " L" + P(-24, -47.4, 3) + " M" + P(-46, -45.4, 3) + " L" + P(-24, -45.4, 3), "stroke-width": r1(Math.max(0.7, 0.9 * s)) });
     top += box("is-mod", -24, -51, -11, -42, 15, 6);
-    // the radio mast on the process module's roof: a slim lattice with two
-    // dish aerials and a whip on top, and a red light
-    var mu = -43, mz = 10, mb = -58, mt = -97, mast = "M" + P(mu - 1.3, mb, mz) + " L" + P(mu - 0.6, mt, mz) + " M" + P(mu + 1.3, mb, mz) + " L" + P(mu + 0.6, mt, mz);
-    for (q = 0; q < 13; q++) {
-      var m0 = q / 13, m1 = (q + 1) / 13, w0 = 1.3 - 0.7 * m0, w1 = 1.3 - 0.7 * m1;
-      mast += " M" + P(mu + (q % 2 ? w0 : -w0), mb + (mt - mb) * m0, mz) + " L" + P(mu + (q % 2 ? -w1 : w1), mb + (mt - mb) * m1, mz);
-    }
-    mast += " M" + P(mu - 1.6, -80, mz) + " L" + P(mu + 1.6, -80, mz) + " M" + P(mu, mt, mz) + " L" + P(mu, mt - 9, mz) + " M" + P(mu - 0.9, -84, mz) + " L" + P(mu - 1.8, -84, mz) + " M" + P(mu + 0.8, -91, mz) + " L" + P(mu + 1.6, -91, mz);
-    top += tag("path", { class: "geo-mast", d: mast, "stroke-width": r1(Math.max(0.5, 0.55 * s) * 100) / 100 });
-    top += tag("ellipse", { class: "geo-dish", cx: X(mu - 2.2 + DEP[0] * mz), cy: Yv(-84 + DEP[1] * mz), rx: r1(0.6 * s), ry: r1(2 * s) }) +
-      tag("ellipse", { class: "geo-dish", cx: X(mu + 2 + DEP[0] * mz), cy: Yv(-91 + DEP[1] * mz), rx: r1(0.5 * s), ry: r1(1.6 * s) });
-    lamp(mu, mt - 0.4, mz, "red");
     // the drill floor on its substructure, and the derrick over the well:
     // a tapering lattice, its far side faint behind
     top += box("is-floor", -9, -55, 17, -42, 18, 5);
@@ -2488,12 +2441,6 @@
     }
     top += tag("path", { class: "geo-derrick is-far", d: "M" + P(cu - h0, b0, dz + 9) + " L" + P(cu - h1, b1, dz + 5) + " M" + P(cu + h0, b0, dz + 9) + " L" + P(cu + h1, b1, dz + 5) + derFar });
     top += tag("path", { class: "geo-derrick", d: der });
-    var RD = rng(3131), derR = "";
-    for (q = 0; q < 8; q++) {
-      var dt0 = RD() * 0.55, dt1 = dt0 + 0.03 + RD() * 0.05, sg = q % 2 ? 1 : -1;
-      derR += "M" + P(cu + sg * (h0 - (h0 - h1) * dt0), b0 + (b1 - b0) * dt0, dz) + " L" + P(cu + sg * (h0 - (h0 - h1) * dt1), b0 + (b1 - b0) * dt1, dz);
-    }
-    top += tag("path", { class: "geo-rust-line", d: derR, "stroke-width": 1.1 });
     // the travelling block on its lines, hanging from the crown
     top += tag("path", { class: "geo-steel is-thin", d: "M" + P(cu - 0.5, b1, dz) + " L" + P(cu - 0.5, -84, dz) + " M" + P(cu + 0.5, b1, dz) + " L" + P(cu + 0.5, -84, dz) + " M" + P(cu, -79, dz) + " L" + P(cu, -64, dz) });
     top += box("is-floor", cu - 1.6, -84, cu + 1.6, -79, 2, dz);
@@ -2522,12 +2469,6 @@
       ring.push(P(hc[0] + 7.4 * Math.cos(an), hc[1], 13 + 7.4 * Math.sin(an) * 1.55));
     }
     top += tag("path", { class: "geo-heli-ring", d: "M" + ring.join(" L") + "Z", "stroke-width": r1(1.1 * s) });
-    top += tag("path", { class: "geo-heli-h", "stroke-width": r1(0.9 * s), d:
-      "M" + P(hc[0] - 2, hc[1], 13 - 4.2) + " L" + P(hc[0] - 2, hc[1], 13 + 4.2) + " M" + P(hc[0] + 2, hc[1], 13 - 4.2) + " L" + P(hc[0] + 2, hc[1], 13 + 4.2) + " M" + P(hc[0] - 2, hc[1], 13) + " L" + P(hc[0] + 2, hc[1], 13) });
-    // (and its wind sock, at the corner)
-    top += tag("path", { class: "geo-steel is-thin", d: "M" + P(13.8, -77.4, 1) + " L" + P(13.8, -84, 1) });
-    top += tag("path", { class: "geo-sock", d: "M" + P(13.8, -84, 1) + " L" + P(18.6, -83.1, 1) + " L" + P(18.6, -82.3, 1) + " L" + P(13.8, -82.2, 1) + "Z" }) +
-      tag("path", { class: "geo-sock-band", d: "M" + P(15.4, -83.7, 1) + " L" + P(17, -83.4, 1) + " L" + P(17, -82.25, 1) + " L" + P(15.4, -82.2, 1) + "Z" });
     lamp(13.5, -77.6, 0, "dot"); lamp(48.5, -77.6, 0, "dot");
 
     // years of use: the modules' cladding in panels, grime gathered at
@@ -2551,76 +2492,9 @@
     rustT += runs(-48, 48, -39, 13, 2.6, 0) + runs(-44, 44, -24, 11, 3.4, 0) + runs(18, 44, -69.6, 5, 4, 3) + runs(-46, -24, -58, 4, 3, 3) + runs(-9, 17, -55, 4, 2.4, 5);
     var hand = "M" + P(-48, -44.2) + " L" + P(48, -44.2);
     for (q = -48; q <= 48; q += 4) hand += " M" + P(q, -44.2) + " L" + P(q, -42);
-    // and decades more: the paint faded, and rusting at the foot of every
-    // face, where the rain runs down and stands; rust in blots, some eaten
-    // deep, and in tears run down from them, from under the windows and
-    // from the decks' edges; and here and there a panel put in new since,
-    // a shade off the rest
-    var RU = rng(9191), rb = "", rdp = "", rtr = "", rgr = "", rbd = "", pL = "", pD = "";
-    function rustFace(u0, u1, v0, v1, z, n, rmax, tearTo, keep) {
-      var t, cu, cv, r;
-      rgr += tag("rect", { class: "geo-rusty", x: X(u0 + DEP[0] * z), y: Yv(v0 + DEP[1] * z), width: r1((u1 - u0) * s), height: r1((v1 - v0) * s) });
-      // a ragged band of it creeping up from the foot
-      var steps = Math.max(4, Math.round((u1 - u0) / 1.4)), hh = rmax * 0.3, band2 = "M" + P(u0, v1, z);
-      for (t = 0; t <= steps; t++) {
-        hh = clamp(hh * 0.55 + (RU() - 0.3) * rmax * 0.8, 0.12, Math.min(rmax * 0.85, (v1 - v0) * 0.45));
-        band2 += " L" + P(u0 + (u1 - u0) * t / steps, v1 - hh, z);
-      }
-      rbd += band2 + " L" + P(u1, v1, z) + "Z";
-      // blots of it where the water stands: under the top edge, at the
-      // corners and the foot, few out in the open face
-      for (t = 0; t < n; t++) {
-        r = rmax * (0.35 + RU() * 0.45);
-        var where = RU(), side = RU();
-        cu = side < 0.22 ? u0 + r * 0.8 + RU() * 1.5 : side < 0.44 ? u1 - r * 0.8 - RU() * 1.5 : u0 + r + (u1 - u0 - 2 * r) * RU();
-        cv = where < 0.38 ? v0 + r * (0.35 + RU() * 0.4) : where < 0.8 ? v1 - r * (0.4 + RU() * 0.6) : v0 + (v1 - v0) * (0.3 + RU() * 0.4);
-        if (keep && !keep(cu)) continue;
-        rb += blot(cu, cv, z, r, RU);
-        if (RU() < 0.4) rdp += blot(cu + (RU() - 0.5) * r * 0.5, cv + (RU() - 0.5) * r * 0.3, z, r * 0.42, RU);
-        if (tearTo != null && tearTo > cv + 1 && RU() < 0.65) rtr += tear(cu, cv, z, Math.min(r * 0.55, 0.8), (tearTo - cv) * (0.35 + RU() * 0.6));
-      }
-      // and tears of it run down from the top edge
-      for (t = 0; t < Math.round(n * 0.7); t++) {
-        cu = u0 + 0.6 + RU() * (u1 - u0 - 1.2);
-        if (keep && !keep(cu)) continue;
-        rtr += tear(cu, v0 + 0.05, z, 0.3 + RU() * 0.35, (v1 - v0) * (0.15 + RU() * 0.45));
-      }
-    }
-    function patch(u0, v0, u1, v1, z, light) {
-      var d = "M" + P(u0, v0, z) + " L" + P(u1, v0, z) + " L" + P(u1, v1, z) + " L" + P(u0, v1, z) + "Z";
-      if (light) pL += d; else pD += d;
-    }
-    rustFace(-48, 48, -42, -39, 0, 18, 1.6, -36.5, function (cu2) { return cu2 < 22 || cu2 > 42; });
-    rustFace(-44, 44, -30, -24, 0, 16, 2.3, -24);
-    rustFace(-46, -24, -58, -42, 3, 8, 2.4, -42);
-    rustFace(-24, -11, -51, -42, 6, 5, 2, -42);
-    rustFace(-9, 17, -55, -42, 5, 8, 2.3, -42);
-    rustFace(-6, 14, -61, -55, 7, 4, 1.5, -55);
-    rustFace(18, 44, -72, -42, 3, 7, 2.1, -42);
-    rustFace(13, 49, -77.4, -75.8, 0, 6, 0.8, -75.8);
-    rustFace(42.6, 51.4, -59.5, -53, 0, 3, 1.4, -53);
-    // (rust run down from under the quarters' windows)
-    var RW2 = rng(2626);
-    [-66, -61, -56, -51, -46.5].forEach(function (wy) {
-      for (var wx = 20.4; wx < 42; wx += 3.3) if (RW2() < 0.42) rtr += tear(wx + 0.5 + RW2() * 0.9, wy + 1.7, 3, 0.55 + RW2() * 0.3, 1.1 + RW2() * 1.8);
-    });
-    // (from the tanks' lids, and soot round the stacks' tops)
-    [[-40, -66, 3.4, 16], [-31, -63, 3, 18]].forEach(function (tk) {
-      for (var t = 0; t < 3; t++) rtr += tear(tk[0] - tk[2] * 0.7 + RU() * tk[2] * 1.4, tk[1] + 0.6, tk[3], 0.7, 2 + RU() * 5);
-    });
-    // (panels put in new: a few on each module)
-    [[-46, -24, -58, -48.6, 3, 2.35, 0], [-24, -11, -51, -42, 6, 0, 3.2], [-9, 17, -55, -42, 5, 0, 4.3]].forEach(function (f) {
-      for (var t = 0; t < 3; t++) {
-        if (f[5]) { var rv0 = f[2] + f[5] * Math.floor(RU() * Math.round((f[3] - f[2]) / f[5])), pu0 = f[0] + RU() * (f[1] - f[0]) * 0.6, pw = 3.5 + RU() * 6; patch(pu0, rv0, Math.min(f[1], pu0 + pw), rv0 + f[5], f[4], RU() < 0.5); }
-        else { var cu0 = f[0] + f[6] * Math.floor(RU() * Math.round((f[1] - f[0]) / f[6])), pv0 = f[2] + RU() * (f[3] - f[2]) * 0.5, ph = 3 + RU() * 6; patch(cu0, pv0, Math.min(f[1], cu0 + f[6]), Math.min(f[3], pv0 + ph), f[4], RU() < 0.5); }
-      }
-    });
-    top += tag("path", { class: "geo-grime", d: grime }) + tag("path", { class: "geo-patch", d: pL }) + tag("path", { class: "geo-patch is-dark", d: pD }) +
-      tag("path", { class: "geo-clad", d: clad }) + rgr +
-      tag("path", { class: "geo-rust-band", d: rbd }) + tag("path", { class: "geo-rust-tear", d: rtr }) + tag("path", { class: "geo-rust-blot", d: rb }) + tag("path", { class: "geo-rust-blot is-deep", d: rdp }) +
+    top += tag("path", { class: "geo-grime", d: grime }) + tag("path", { class: "geo-clad", d: clad }) +
       tag("path", { class: "geo-rust", d: rustT, "stroke-width": r1(Math.max(0.6, 0.75 * s)) }) +
       tag("path", { class: "geo-steel is-thin geo-hand", d: hand });
-    top += tag("path", { class: "geo-soot", "stroke-width": r1(3.2 * s), d: "M" + P(-16, -77.6, 22) + " L" + P(-16, -75.4, 22) + " M" + P(-10.5, -73.6, 22) + " L" + P(-10.5, -71.4, 22) });
 
     // the crane at the near corner, on its pedestal, its boom up and out
     // over the supply boat
@@ -2638,12 +2512,6 @@
       boom += " M" + P(ca[0], ca[1]) + " L" + P(cb[0], cb[1]);
     }
     top += tag("path", { class: "geo-crane", d: boom });
-    var RC = rng(6464), craneR = "";
-    for (q = 0; q < 9; q++) {
-      var ct = RC() * 0.9, sd2 = RC() < 0.5 ? -1 : 1, e0 = chord(ct, sd2), e1 = chord(ct + 0.025 + RC() * 0.04, sd2);
-      craneR += "M" + P(e0[0], e0[1]) + " L" + P(e1[0], e1[1]);
-    }
-    top += tag("path", { class: "geo-rust-line", d: craneR, "stroke-width": 1.1 });
     // (the A-frame on the crane house, and the pendants from it to the tip)
     var af = [c0u - 2.4, c0v - 13];
     top += tag("path", { class: "geo-crane is-thin", d: "M" + P(c0u - 4.2, -59.5) + " L" + P(af[0], af[1]) + " L" + P(c0u + 1.2, -59.5) });
@@ -2926,36 +2794,48 @@
     return true;
   }
 
-  // a chip of rock breaking off at the bit: from under its cones, out to
-  // one side or the other and a little back up the hole, turning over as
-  // it goes, in the colour of the rock it came from (lit a little: fresh
-  // rock). The chips keep to the bit's own frame, so they stay round its
-  // cutting face as it goes down rather than trailing behind it.
+  // a chip of rock breaking off at the bit: from its cutting face out to
+  // the side of the hole, where the mud takes it and carries it back up the
+  // hole, past the bit and the tools behind it, tumbling and fading as it
+  // goes, a small grey fragment of the rock it came from. Each chip
+  // keeps to the hole where it broke off (the bit's place and the way the
+  // hole ran there), so it streams away up behind the bit, which goes on
+  // down without it.
   var bitAt = [0, 0, 0];     // where the bit is now: x, y and its turn
   function spawnChip(b) {
     var c = null, q;
-    for (q = 0; q < b.chips.length; q++) if (b.chips[q].t >= b.chips[q].life) { c = b.chips[q]; break; }
+    for (q = 0; q < b.chips.length; q++) {
+      var cq = b.chips[(q + chipNext) % b.chips.length];
+      if (cq.t >= cq.life) { c = cq; break; }
+    }
     if (!c) { c = b.chips[0]; for (q = 1; q < b.chips.length; q++) if (b.chips[q].t / b.chips[q].life > c.t / c.life) c = b.chips[q]; }
+    chipNext = (b.chips.indexOf(c) + 1) % b.chips.length;
     var R = Math.random, sz = drillSz || b.bitSz[1], side = R() < 0.5 ? -1 : 1, k = sz / 0.45;
-    // where it starts, in the bit's own frame: along its cutting face; and
-    // how it flies: out to the side and a little up the hole
-    c.x = side * (4 + R() * 5.5) * sz; c.y = (-0.5 - R() * 3.5) * sz;
-    c.vx = side * (9 + R() * 16) * k; c.vy = -(4 + R() * 12) * k;
-    c.r = (0.55 + R() * 0.75) * sz * 2;    // its size
-    c.a = R() * 360; c.va = (R() - 0.5) * 900;
-    c.t = 0; c.life = 0.35 + R() * 0.4;
-    var un = b.unitAt(bitAt[1], bitAt[0]);
-    c.el.setAttribute("class", "geo-chip geo-p-" + UNITS[clamp(un, 0, NU - 1)].id);
+    c.ox = bitAt[0]; c.oy = bitAt[1]; c.an = bitAt[2] * Math.PI / 180;
+    // where it starts, in the bit's frame: on its cutting face; how it
+    // flies: out to the side, and a little back up the hole
+    c.x = side * (1 + R() * 6.5) * sz; c.y = (-0.4 - R() * 2.4) * sz;
+    c.vx = side * (20 + R() * 24) * k; c.vy = -(6 + R() * 16) * k;
+    // how far out it goes (to the side of the bit and its tools), and how
+    // fast the mud then carries it up
+    c.wall = (7.4 + R() * 3) * sz; c.up = (36 + R() * 36) * k;
+    c.r = (R() < 0.3 ? 0.95 + R() * 0.6 : 0.5 + R() * 0.45) * sz * 2;    // its size
+    c.a = R() * 360; c.va = (R() - 0.5) * 760;
+    c.t = 0; c.life = 0.55 + R() * 0.4;
+    var un = b.unitAt(bitAt[1], bitAt[0]), tone = R();
+    c.el.setAttribute("class", "geo-chip geo-p-" + UNITS[clamp(un, 0, NU - 1)].id + (tone < 0.28 ? " is-lt" : tone < 0.56 ? " is-dk" : ""));
     c.el.style.display = "";
     drawChip(c);
   }
+  var chipNext = 0;
   function drawChip(c) {
-    var f = c.t / c.life, an = bitAt[2] * Math.PI / 180, ca = Math.cos(an), sa = Math.sin(an);
-    var x = bitAt[0] + c.x * ca - c.y * sa, y = bitAt[1] + c.x * sa + c.y * ca;
+    var f = c.t / c.life, ca = Math.cos(c.an), sa = Math.sin(c.an);
+    var x = c.ox + c.x * ca - c.y * sa, y = c.oy + c.x * sa + c.y * ca;
     c.el.setAttribute("transform", "translate(" + r1(x) + " " + r1(y) + ") rotate(" + Math.round(c.a) + ") scale(" + Math.round(c.r * 100) / 100 + ")");
     c.el.style.opacity = f < 0.45 ? 1 : Math.max(0, 1 - (f - 0.45) / 0.55).toFixed(2);
   }
-  // the chips fly on: slowed by the mud, which carries them up the hole
+  // the chips fly on: out to the hole's side, where its wall stops them,
+  // and the mud takes them up the hole, faster until they go with it
   function stepChips(dt) {
     var b = built;
     if (!b || !dt) return;
@@ -2964,11 +2844,12 @@
       if (c.t >= c.life) continue;
       c.t += dt;
       if (c.t >= c.life) { c.el.style.display = "none"; continue; }
-      var drag = Math.exp(-dt * 5);
-      c.vx *= drag;
-      c.vy = c.vy * drag - 12 * dt;
-      c.x += c.vx * dt; c.y += c.vy * dt;
-      c.a += c.va * dt; c.va *= drag;
+      c.x += c.vx * dt;
+      if (Math.abs(c.x) > c.wall) { c.x = c.x < 0 ? -c.wall : c.wall; c.vx = -c.vx * 0.2; }
+      c.vx *= Math.exp(-dt * 5);
+      c.vy += (-c.up - c.vy) * (1 - Math.exp(-dt / 0.22));
+      c.y += c.vy * dt;
+      c.a += c.va * dt; c.va *= Math.exp(-dt * 0.8);
       drawChip(c);
     }
   }

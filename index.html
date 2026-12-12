@@ -322,7 +322,15 @@
       margin-top: 24px;
       font-size: 0.8rem;
       color: rgba(255, 255, 255, 0.75);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       padding: 8px 16px;
+      animation: scroll-bounce 2.4s linear infinite;
+    }
+
+    @keyframes scroll-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(2px); }
     }
 
     /* ── About ── */
@@ -2360,8 +2368,8 @@
        drawing, assets/img/north-sea/boat.svg.) */
     .geo-scene {
       --geo-sea: #2f8fca;          /* the sea line's colour (.ocean's --ocean) */
-      --geo-leg: #7c7d7a;
-      --geo-leg-band: #a5613a;
+      --geo-leg: #7f8791;
+      --geo-leg-band: #b8682f;
       --geo-heap: #66604b;
       --geo-heap-hi: #8b856b;
       --geo-heap-lo: #39352a;
@@ -2373,7 +2381,7 @@
     }
     [data-mode="light"] .geo-scene {
       --geo-sea: #1b5c99;
-      --geo-leg: #7f8287;
+      --geo-leg: #7d8896;
       --geo-heap: #a99d7c;
       --geo-heap-hi: #cbc2a3;
       --geo-heap-lo: #7f7457;
@@ -2392,23 +2400,21 @@
       .geo-cyl .t { fill: color-mix(in srgb, var(--bc) 70%, #fff); }
     }
     [data-mode="light"] .geo-box path { stroke: rgba(30, 36, 48, 0.42); stroke-width: 0.5; stroke-linejoin: round; }
-    /* (the platform old and worn by decades at sea: its paint faded and
-       gone dull and brownish, its whites stained, its yellows dirty) */
-    .geo-box.is-deck { --bc: #85837b; }
-    .geo-box.is-deck2 { --bc: #605e59; }
-    .geo-box.is-proc { --bc: #978c79; }
-    .geo-box.is-mod { --bc: #8b8d8b; }
-    .geo-box.is-floor { --bc: #73716b; }
-    .geo-box.is-dfloor { --bc: #8a4d3a; }
-    .geo-box.is-lq { --bc: #b8af9e; }
-    .geo-box.is-heli { --bc: #4d5249; }
-    .geo-box.is-crane { --bc: #ad8a3f; }
-    .geo-box.is-landing { --bc: #6d675d; }
+    /* (the platform weathered and a little dimmed by years at sea) */
+    .geo-box.is-deck { --bc: #8b9299; }
+    .geo-box.is-deck2 { --bc: #656c74; }
+    .geo-box.is-proc { --bc: #a29a8b; }
+    .geo-box.is-mod { --bc: #979da3; }
+    .geo-box.is-floor { --bc: #78808a; }
+    .geo-box.is-dfloor { --bc: #9f5440; }
+    .geo-box.is-lq { --bc: #c9c6be; }
+    .geo-box.is-heli { --bc: #4b5a4f; }
+    .geo-box.is-crane { --bc: #c9a13c; }
     .geo-cyl .f, .geo-cyl .t { fill: var(--bc); }
-    .geo-cyl.is-tank { --bc: #a6a197; }
-    .geo-cyl.is-stack { --bc: #3a3d40; }
+    .geo-cyl.is-tank { --bc: #b2b6b9; }
+    .geo-cyl.is-stack { --bc: #3d434c; }
     .geo-cyl.is-stack .t { fill: #15181d; }
-    .geo-cyl.is-crane { --bc: #ad8a3f; }
+    .geo-cyl.is-crane { --bc: #c9a13c; }
     .geo-cyl-shade { fill: url(#geo-cyl); }
     .geo-cyl-0 { stop-color: #000; stop-opacity: 0.3; }
     .geo-cyl-1 { stop-color: #fff; stop-opacity: 0.24; }
@@ -2457,51 +2463,21 @@
     .geo-inner-kit { fill: var(--geo-kit); }
     .geo-truss { fill: none; stroke: var(--geo-steel); stroke-width: 0.8; stroke-opacity: 0.85; stroke-linecap: round; }
     .geo-pipes { fill: none; stroke: rgba(46, 50, 56, 0.62); }
-    .geo-lq-band { fill: #8c4739; }
+    .geo-lq-band { fill: #a54a3c; }
     .geo-windows { fill: #f4cf86; fill-opacity: 0.85; }
     .geo-windows.is-dark { fill: #2a3038; fill-opacity: 0.85; }
     [data-mode="light"] .geo-windows { fill: #3e4a5c; fill-opacity: 0.75; }
-    .geo-heli-ring { fill: none; stroke: #b39543; }
-    .geo-heli-h { fill: none; stroke: #ddd6c6; stroke-opacity: 0.75; stroke-linecap: square; }
-    .geo-lifeboat { fill: #c26c35; }
-    .geo-derrick { fill: none; stroke: #b5b3ab; stroke-width: 0.9; stroke-linecap: round; }
+    .geo-heli-ring { fill: none; stroke: #c9a43c; }
+    .geo-lifeboat { fill: #d4762f; }
+    .geo-derrick { fill: none; stroke: #bcc3ca; stroke-width: 0.9; stroke-linecap: round; }
     .geo-ship-windows { fill: #1c2633; }
-    /* wear: panel seams, panels put in new since, grime at the modules'
-       feet, rust (a wash of it at the foot of each face, blots of it, some
-       eaten deep, and tears of it run down), soot at the flare's tip and
-       the stacks' tops, and weed and barnacles on the legs round the splash
-       zone */
-    .geo-scene { --geo-rust: #8f4c25; --geo-rust-deep: #4f2a16; }
-    [data-mode="light"] .geo-scene { --geo-rust: #96511f; --geo-rust-deep: #5a2e14; }
-    .geo-rig { --geo-steel: #a3a6a8; --geo-crane: #ad8a3f; }
+    /* wear: panel seams, grime at the modules' feet, rust run down from
+       edges, and weed and barnacles on the legs round the splash zone */
+    .geo-rig { --geo-steel: #a7afb8; --geo-crane: #c9a13c; }
     [data-mode="light"] .geo-rig { --geo-steel: #56637a; }
     .geo-clad { fill: none; stroke: rgba(20, 16, 12, 0.22); stroke-width: 0.5; }
-    .geo-grime { fill: rgba(28, 20, 12, 0.3); }
-    .geo-patch { fill: #fff; fill-opacity: 0.07; }
-    .geo-patch.is-dark { fill: #000; fill-opacity: 0.1; }
-    .geo-rust { fill: none; stroke: var(--geo-rust); stroke-opacity: 0.55; stroke-linecap: round; }
-    .geo-rusty { fill: url(#geo-rust-g); }
-    .geo-rg-0 { stop-color: var(--geo-rust); stop-opacity: 0; }
-    .geo-rg-1 { stop-color: var(--geo-rust); stop-opacity: 0.16; }
-    .geo-rg-2 { stop-color: var(--geo-rust); stop-opacity: 0.5; }
-    .geo-rust-band { fill: var(--geo-rust); fill-opacity: 0.42; }
-    .geo-rust-blot { fill: var(--geo-rust); fill-opacity: 0.6; }
-    .geo-rust-blot.is-deep { fill: var(--geo-rust-deep); fill-opacity: 0.55; }
-    .geo-rust-tear { fill: var(--geo-rust); fill-opacity: 0.5; }
-    .geo-rust-line { fill: none; stroke: var(--geo-rust); stroke-opacity: 0.7; stroke-linecap: round; }
-    .geo-soot { fill: none; stroke: #1b1612; stroke-opacity: 0.6; stroke-linecap: round; }
-    /* the risers and the caisson, the boat landing's ladder and fenders,
-       the radio mast and its dishes, and the helideck's wind sock */
-    .geo-riser { fill: color-mix(in srgb, var(--geo-leg) 88%, #000); }
-    .geo-clamp { fill: color-mix(in srgb, var(--geo-leg) 70%, #000); }
-    .geo-ladder { fill: none; stroke: var(--geo-steel); stroke-opacity: 0.8; stroke-linecap: round; }
-    .geo-fender { fill: #a88a3c; }
-    .geo-legs.is-wet .geo-fender { fill: #4f5a4a; }
-    .geo-mast { fill: none; stroke: var(--geo-steel); stroke-linecap: round; stroke-linejoin: round; }
-    .geo-dish { fill: #cfcac0; }
-    [data-mode="light"] .geo-dish { fill: #e4e0d6; stroke: rgba(30, 36, 48, 0.5); stroke-width: 0.4; }
-    .geo-sock { fill: #cf6a2e; }
-    .geo-sock-band { fill: #e6dfd2; }
+    .geo-grime { fill: rgba(28, 20, 12, 0.24); }
+    .geo-rust { fill: none; stroke: #7a4526; stroke-opacity: 0.5; stroke-linecap: round; }
     .geo-hand { stroke-opacity: 0.55; }
     .geo-leg-growth { fill: #2f3b2a; fill-opacity: 0.55; }
     .geo-derrick.is-far { stroke-opacity: 0.4; }
@@ -2756,10 +2732,17 @@
     .geo-bha-wire { fill: none; stroke: #b88d55; stroke-width: 0.3; }
     .geo-bha-window { fill: #23292f; stroke: #7fd0e0; stroke-opacity: 0.55; stroke-width: 0.35; }
     .geo-bha-pulse { fill: #c8953e; }
-    .geo-chip { fill: var(--pc); stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.22; stroke-linejoin: round; }
+    .geo-bha-cut { fill: #3a4048; stroke: #d3dae2; stroke-width: 0.28; }
+    /* the cuttings: small fragments of the rock the bit cuts, grey stone
+       with only a hint of their rock's colour in it (never its bright
+       map colour), some lighter and some darker, each with a dark edge */
+    .geo-chip { fill: #6b6966; stroke: rgba(14, 12, 10, 0.6); stroke-width: 0.3; stroke-linejoin: round; }
+    .geo-chip.is-lt { fill: #8e8b87; }
+    .geo-chip.is-dk { fill: #484644; }
     @supports (color: color-mix(in srgb, red 50%, blue)) {
-      .geo-chip { fill: color-mix(in srgb, var(--pc) 72%, #fff); }
-      [data-mode="light"] .geo-chip { fill: color-mix(in srgb, var(--pc) 66%, #2b241c); }
+      .geo-chip { fill: color-mix(in srgb, var(--pc) 12%, #6b6966); }
+      .geo-chip.is-lt { fill: color-mix(in srgb, var(--pc) 12%, #8e8b87); }
+      .geo-chip.is-dk { fill: color-mix(in srgb, var(--pc) 8%, #484644); }
     }
     .geo-bit-steel { fill: #c3cbd4; stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
     .geo-bit-thread { fill: none; stroke: var(--geo-bit-edge); stroke-width: 0.5; }

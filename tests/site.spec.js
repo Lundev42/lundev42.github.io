@@ -1592,10 +1592,16 @@ test.describe("Academic background split into BSc and MSc", () => {
 });
 
 test.describe("Hero and About cleanup", () => {
-  test("scroll hint is plain text, not a link", async ({ page }) => {
+  test("scroll hint is plain text, not a link, in spaced capitals that bob gently up and down", async ({ page }) => {
     await page.goto(PAGE_URL);
     await expect(page.locator("#hjem .scroll-hint")).toBeVisible();
     await expect(page.locator("#hjem a.scroll-hint")).toHaveCount(0);
+    // in spaced capitals, bobbing gently up and down
+    const hint = await page.locator("#hjem .scroll-hint").evaluate((el) => { const cs = getComputedStyle(el); return { tt: cs.textTransform, ls: parseFloat(cs.letterSpacing), anim: cs.animationName, it: cs.animationIterationCount }; });
+    expect(hint.tt, JSON.stringify(hint)).toBe("uppercase");
+    expect(hint.ls, JSON.stringify(hint)).toBeGreaterThan(0.5);
+    expect(hint.anim, JSON.stringify(hint)).toBe("scroll-bounce");
+    expect(hint.it, JSON.stringify(hint)).toBe("infinite");
   });
 
   test("hero photo caption sits bottom left and switches language", async ({ page }) => {
@@ -3075,14 +3081,15 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect((await state()).set).toEqual([true, true, true, true]);
   });
 
-  test("behind the bit a short string of tools, no wider than the bit, and chips of rock fly off it while it cuts", async ({ page }) => {
+  test("behind the bit a short string of tools, no wider than the bit, and chips of rock fly off it while it cuts, out to its sides and back up the hole", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     await page.waitForTimeout(600);
-    // the tools, from the bit up: a stabilizer, a motor and a logging tool,
-    // each about as wide as the bit and all of them together short
+    // the tools, from the bit up, as in the owner's picture: a motor, a
+    // stabilizer and a reamer, and a logging tool over them; each about as
+    // wide as the bit, and all of them together not long
     const tools = await page.evaluate(() => {
       const bb = (e) => e.getBBox();
       const bit = bb(document.querySelector(".geo-bit .geo-bit-size"));
@@ -3092,30 +3099,71 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       };
     });
     const where = JSON.stringify(tools);
-    expect(tools.parts.map((p) => p.name), where).toEqual(["stab", "motor", "lwd"]);
+    expect(tools.parts.map((p) => p.name), where).toEqual(["motor", "stab", "reamer", "lwd"]);
     for (let k = 0; k < tools.parts.length; k++) {
       const pt = tools.parts[k];
       expect(pt.w, where).toBeLessThanOrEqual(tools.bitW + 0.5);
       expect(pt.w, where).toBeGreaterThan(0.6 * tools.bitW);
       if (k) expect(pt.off, where).toBeCloseTo(tools.parts[k - 1].off + tools.parts[k - 1].l, 1);
     }
-    const top = tools.parts[2].off + tools.parts[2].l;
-    expect(top, where).toBeLessThan(4 * tools.bitH);
-    // the bit cuts down into the rock: chips of it fly round the bit
+    const top = tools.parts[3].off + tools.parts[3].l;
+    expect(top, where).toBeLessThan(4.5 * tools.bitH);
+    // the bit cuts down into the rock: chips of it fly out to its sides and
+    // are carried back up the hole behind it, beside the well, some in
+    // front of the tools and some behind them; small grey fragments of
+    // stone (not the rock's bright yellow)
     const seabed = await page.evaluate(() => document.querySelector(".geo-front .geo-legs").getBoundingClientRect().bottom + scrollY);
     await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), seabed + 400 - 0.62 * 900);
     const chips = () => page.evaluate(() => {
-      const bit = document.querySelector(".geo-bit .geo-bit-size").getBoundingClientRect(), cx = (bit.left + bit.right) / 2, cy = (bit.top + bit.bottom) / 2;
+      const bitG = document.querySelector(".geo-bit"), m = /translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+)\)/.exec(bitG.getAttribute("transform"));
+      const bx = +m[1], by = +m[2], an = +m[3] * Math.PI / 180, ca = Math.cos(an), sa = Math.sin(an);
+      const bw = document.querySelector(".geo-bit .geo-bit-size").getBBox().width * parseFloat(/scale\(([\d.]+)/.exec(document.querySelector(".geo-bit .geo-bit-size").getAttribute("transform"))[1]);
       const on = Array.from(document.querySelectorAll(".geo-scene .geo-chip")).filter((c) => c.style.display !== "none");
-      return { n: on.length, far: Math.max(0, ...on.map((c) => { const q = c.getBoundingClientRect(); return Math.hypot((q.left + q.right) / 2 - cx, (q.top + q.bottom) / 2 - cy) / bit.width; })) };
+      // each chip in the bit's frame: across the well, and up it (-y)
+      const at = on.map((c) => {
+        const t = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(c.getAttribute("transform")), dx = +t[1] - bx, dy = +t[2] - by;
+        return { x: (dx * ca + dy * sa) / bw, y: (-dx * sa + dy * ca) / bw };
+      });
+      const rgb = on.map((c) => getComputedStyle(c).fill.match(/[\d.]+/g).slice(0, 3).map(Number)).map((v) => (v.every((x) => x <= 1) ? v.map((x) => x * 255) : v));
+      return {
+        n: on.length, back: on.filter((c) => c.parentNode.classList.contains("is-back")).length,
+        wide: Math.max(0, ...at.map((p) => Math.abs(p.x))), below: Math.max(-9, ...at.map((p) => p.y)), up: Math.min(9, ...at.map((p) => p.y)),
+        sat: Math.max(0, ...rgb.map((v) => (Math.max(...v) - Math.min(...v)) / Math.max(1, Math.max(...v)))),
+      };
     });
-    await expect.poll(async () => (await chips()).n, { timeout: 5000 }).toBeGreaterThan(3);
-    const flying = await chips();
-    expect(flying.far, JSON.stringify(flying)).toBeLessThan(3);
+    await expect.poll(async () => (await chips()).n, { timeout: 5000 }).toBeGreaterThan(6);
+    let seen = { back: 0, up: 0 };
+    for (let k = 0; k < 6; k++) {
+      const flying = await chips(), w2 = JSON.stringify(flying);
+      // beside the well (never far out to the side), never ahead of the bit
+      expect(flying.wide, w2).toBeLessThan(1.6);
+      expect(flying.below, w2).toBeLessThan(0.4);
+      expect(flying.sat, w2).toBeLessThan(0.25);
+      seen = { back: Math.max(seen.back, flying.back), up: Math.min(seen.up, flying.up) };
+      await page.waitForTimeout(150);
+    }
+    // some behind the tools, and some carried well back up the hole
+    expect(seen.back, JSON.stringify(seen)).toBeGreaterThan(0);
+    expect(seen.up, JSON.stringify(seen)).toBeLessThan(-1.5);
     // once it stops the chips settle and are gone, and the tools have gone
     // down the hole behind it, all of them under the seabed now
     await expect.poll(async () => (await chips()).n, { timeout: 15000 }).toBe(0);
     expect(await page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene .geo-bha-part")).every((e) => e.style.display !== "none"))).toBe(true);
+  });
+
+  test("the well keeps its size from the last casing point, just above the Balder Fm, on down: no step in its width there, nor in the bit's", async ({ page }) => {
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    await page.goto(PAGE_URL);
+    await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
+    const r = await page.evaluate(() => {
+      const w = (s) => parseFloat(document.querySelector(s).getAttribute("stroke-width"));
+      return { p1: w(".geo-pipe.p1 .geo-pipe-wall"), p2: w(".geo-pipe.p2 .geo-pipe-wall"), p3: w(".geo-pipe.p3 .geo-pipe-wall"), h2: w(".geo-hole.h2"), h3: w(".geo-hole.h3") };
+    });
+    const where = JSON.stringify(r);
+    // (it still narrows at the casing point in the Hordaland Gp)
+    expect(r.p1, where).toBeGreaterThan(r.p2);
+    expect(r.p3, where).toBe(r.p2);
+    expect(r.h3, where).toBe(r.h2);
   });
 
   // where the boat lies, where the water line is under it, how deep its hull
@@ -3611,24 +3659,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         grime: subs(document.querySelector(".geo-front .geo-rig .geo-grime")),
         hand: subs(document.querySelector(".geo-front .geo-rig .geo-hand")),
         legRust: document.querySelectorAll(".geo-front .geo-legs .geo-leg .geo-rust").length,
-        // and decades of it: rust in a wash at the foot of each face, in
-        // ragged bands, blots and tears; the legs rusty above the water
-        wash: document.querySelectorAll(".geo-front .geo-rig .geo-rusty").length,
-        bands: subs(document.querySelector(".geo-front .geo-rig .geo-rust-band")),
-        blots: subs(document.querySelector(".geo-front .geo-rig .geo-rust-blot:not(.is-deep)")),
-        tears: subs(document.querySelector(".geo-front .geo-rig .geo-rust-tear")),
-        legBlots: document.querySelectorAll(".geo-front .geo-legs:not(.is-wet) .geo-leg .geo-rust-blot:not(.is-deep)").length,
-        // what an old platform has: risers and a caisson, a boat landing with
-        // its fenders and ladder, a radio mast with its dishes, a wind sock
-        // and the H on the helideck
-        risers: document.querySelectorAll(".geo-front .geo-legs.is-wet .geo-riser").length,
-        landing: document.querySelectorAll(".geo-front .geo-legs:not(.is-wet) .geo-box.is-landing").length,
-        fenders: subs(document.querySelector(".geo-front .geo-legs:not(.is-wet) .geo-fender")),
-        ladder: subs(document.querySelector(".geo-front .geo-legs:not(.is-wet) .geo-ladder")),
-        mast: subs(document.querySelector(".geo-front .geo-rig .geo-mast")),
-        dishes: document.querySelectorAll(".geo-front .geo-rig .geo-dish").length,
-        sock: document.querySelectorAll(".geo-front .geo-rig .geo-sock").length,
-        heliH: subs(document.querySelector(".geo-front .geo-rig .geo-heli-h")),
         legs,
         order: { back: !!(wet.compareDocumentPosition(before[0]) & Node.DOCUMENT_POSITION_PRECEDING), front: !!(haze.compareDocumentPosition(humps) & Node.DOCUMENT_POSITION_FOLLOWING) },
       };
@@ -3648,19 +3678,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(r.grime, where).toBeGreaterThanOrEqual(4);
     expect(r.hand, where).toBeGreaterThanOrEqual(20);
     expect(r.legRust, where).toBeGreaterThanOrEqual(4);
-    expect(r.wash, where).toBeGreaterThanOrEqual(9);
-    expect(r.bands, where).toBeGreaterThanOrEqual(9);
-    expect(r.blots, where).toBeGreaterThanOrEqual(40);
-    expect(r.tears, where).toBeGreaterThanOrEqual(60);
-    expect(r.legBlots, where).toBe(4);
-    expect(r.risers, where).toBe(3);
-    expect(r.landing, where).toBe(1);
-    expect(r.fenders, where).toBe(2);
-    expect(r.ladder, where).toBeGreaterThanOrEqual(12);
-    expect(r.mast, where).toBeGreaterThanOrEqual(15);
-    expect(r.dishes, where).toBe(2);
-    expect(r.sock, where).toBe(1);
-    expect(r.heliH, where).toBe(3);
     // under the water the legs are braced, and stand on the seabed
     expect(r.braces, where).toBeGreaterThanOrEqual(5);
     expect(r.legs, where).toHaveLength(2);
