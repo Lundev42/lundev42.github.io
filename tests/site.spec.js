@@ -1663,6 +1663,29 @@ test.describe("Cursor spotlight", () => {
     await expect(spot).not.toHaveClass(/is-on/);
   });
 
+  test("the light takes the colour of the period picked in the palette menu", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    await page.mouse.move(300, 300);
+    await page.mouse.move(420, 360, { steps: 3 });
+    await expect(page.locator(".cursor-spot")).toHaveClass(/is-on/);
+    // the colour at the middle of the light, as red, green, blue (0-1)
+    const tint = (theme) => page.evaluate((t) => {
+      document.documentElement.setAttribute("data-theme", t);
+      document.documentElement.setAttribute("data-mode", "dark");
+      const bg = getComputedStyle(document.querySelector(".cursor-spot")).backgroundImage;
+      const m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(bg) || /rgba?\((\d+), (\d+), (\d+)/.exec(bg);
+      const v = m.slice(1, 4).map(Number);
+      return v.some((x) => x > 1) ? v.map((x) => x / 255) : v;
+    }, theme);
+    const hadean = await tint("hadean"), cambrian = await tint("cambrian"), devonian = await tint("devonian"), cretaceous = await tint("cretaceous");
+    // magma orange, Cambrian green, Devonian gold, Cretaceous blue
+    expect(hadean[0], JSON.stringify(hadean)).toBeGreaterThan(hadean[2] + 0.3);
+    expect(cambrian[1], JSON.stringify(cambrian)).toBeGreaterThan(Math.max(cambrian[0], cambrian[2]) + 0.15);
+    expect(devonian[0], JSON.stringify(devonian)).toBeGreaterThan(devonian[2] + 0.3);
+    expect(devonian[1], JSON.stringify(devonian)).toBeGreaterThan(hadean[1]);
+    expect(cretaceous[2], JSON.stringify(cretaceous)).toBeGreaterThan(cretaceous[0] + 0.3);
+  });
+
   test("in the light theme the light lies behind the text: the letters under the pointer keep their colour while the page round them brightens", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });

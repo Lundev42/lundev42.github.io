@@ -726,26 +726,40 @@ footer .footer-sep {
 
 .cursor-spot.is-on { opacity: 1; }
 
+/* the light takes the colour of the period picked in the palette menu:
+   its main colour (the theme's accent: magma orange, Cambrian green,
+   Devonian gold, Cretaceous blue), lifted a little towards white */
 @supports (color: color-mix(in srgb, red 50%, transparent)) {
   .cursor-spot {
-    --spot-c: color-mix(in srgb, var(--accent) 28%, #fff3dc);
-    --spot-0: color-mix(in srgb, var(--spot-c) 13%, transparent);
-    --spot-1: color-mix(in srgb, var(--spot-c) 10.7%, transparent);
-    --spot-2: color-mix(in srgb, var(--spot-c) 6.1%, transparent);
-    --spot-3: color-mix(in srgb, var(--spot-c) 2.3%, transparent);
+    --spot-c: color-mix(in srgb, var(--accent) 72%, #fff);
+    --spot-0: color-mix(in srgb, var(--spot-c) 14%, transparent);
+    --spot-1: color-mix(in srgb, var(--spot-c) 11.5%, transparent);
+    --spot-2: color-mix(in srgb, var(--spot-c) 6.6%, transparent);
+    --spot-3: color-mix(in srgb, var(--spot-c) 2.5%, transparent);
   }
 }
 
 /* In the light theme a light laid over the page would wash out the dark
    letters under the pointer, so there it lies behind the text and cards,
    on the page itself (the photos and the About section, which have a
-   ground of their own, cover it) */
+   ground of their own, cover it); an icy blue from the Quaternary's own
+   accent, kept paler than the page so it still reads as light */
 [data-mode="light"] .cursor-spot {
   z-index: -1;
-  --spot-0: rgba(255, 255, 255, 0.7);
-  --spot-1: rgba(255, 255, 255, 0.58);
-  --spot-2: rgba(255, 255, 255, 0.33);
-  --spot-3: rgba(255, 255, 255, 0.12);
+  --spot-0: rgba(232, 236, 250, 0.8);
+  --spot-1: rgba(232, 236, 250, 0.66);
+  --spot-2: rgba(232, 236, 250, 0.38);
+  --spot-3: rgba(232, 236, 250, 0.14);
+}
+
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  [data-mode="light"] .cursor-spot {
+    --spot-c: color-mix(in srgb, var(--accent) 12%, #fff);
+    --spot-0: color-mix(in srgb, var(--spot-c) 80%, transparent);
+    --spot-1: color-mix(in srgb, var(--spot-c) 66%, transparent);
+    --spot-2: color-mix(in srgb, var(--spot-c) 38%, transparent);
+    --spot-3: color-mix(in srgb, var(--spot-c) 14%, transparent);
+  }
 }
 
 @media print {
