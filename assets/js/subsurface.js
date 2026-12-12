@@ -211,9 +211,9 @@
 
   /* ── the drill bit: a tricone bit, its tip at 0,0 and its pin (the thread
        that screws it to the drill string) up, about 26 units tall. Its three
-       steel cones are drawn as wheels set with round carbide buttons (as in
-       the owner's picture of one), and each turns on its own as the bit
-       cuts ── */
+       cones are drawn as wheels set with round carbide buttons (as in the
+       owner's picture of one), gold as the owner asked (index.html,
+       .geo-bit-cone), and each turns on its own as the bit cuts ── */
   var BIT_W = 17.9;   // its width across the cones' buttons
   var CONES = [
     { x: -4.4, y: -5.9, r: 3.5, n: 9, dir: 1 },    // left

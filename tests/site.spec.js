@@ -3247,6 +3247,19 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(await page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene .geo-bha-part")).every((e) => e.style.display !== "none"))).toBe(true);
   });
 
+  test("the bit's cones are gold, as before, and only they: its body stays steel and its buttons white", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await page.waitForFunction(() => document.querySelectorAll(".geo-scene .geo-bit-cone").length === 3);
+    const fills = await page.evaluate(() => {
+      const fill = (s) => Array.from(document.querySelectorAll(".geo-scene .geo-bit " + s)).map((e) => getComputedStyle(e).fill);
+      return { cones: fill(".geo-bit-cone"), buttons: fill(".geo-bit-teeth").concat(fill(".geo-bit-row")), steel: fill(".geo-bit-steel") };
+    });
+    for (const f of fills.cones) expect(f).toBe("rgb(199, 154, 69)");
+    for (const f of fills.buttons) expect(f).not.toBe("rgb(199, 154, 69)");
+    for (const f of fills.steel) expect(f).not.toBe("rgb(199, 154, 69)");
+  });
+
   test("below the conductor the well keeps one size all the way down into the reservoir: no step in its width at the casing points in the Hordaland Gp or above the Balder Fm, nor in the bit's", async ({ page }) => {
     await page.setViewportSize({ width: 1834, height: 1000 });
     await page.goto(PAGE_URL);
