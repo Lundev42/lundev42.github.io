@@ -7,7 +7,6 @@
  *   - active section highlighting in the navigation
  *   - short explanations for glossary terms (bacheloroppgave.html)
  *   - mobile (hamburger) menu
- *   - a soft spotlight that follows the mouse
  *
  * Plain ES5, no dependencies, no inline event handlers (keeps the
  * Content-Security-Policy strict: script-src 'self').
@@ -1005,32 +1004,5 @@
       if (desktop.addEventListener) desktop.addEventListener("change", onChange);
       else if (desktop.addListener) desktop.addListener(onChange);
     }
-  })();
-
-  /* ── Cursor spotlight: a small, soft pool of light round the mouse
-     pointer, in the theme's colours (site.css, .cursor-spot). Only with a
-     mouse (not on touch screens); it comes up when the mouse moves over the
-     page and fades when it leaves the window. It follows the pointer
-     straight away, with no lag. ── */
-  (function () {
-    if (!window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    var spot = document.createElement("div");
-    spot.className = "cursor-spot";
-    spot.setAttribute("aria-hidden", "true");
-    document.body.appendChild(spot);
-    var x = 0, y = 0, queued = false;
-    function place() {
-      queued = false;
-      spot.style.transform = "translate3d(" + x + "px, " + y + "px, 0)";
-    }
-    document.addEventListener("pointermove", function (e) {
-      if (e.pointerType && e.pointerType !== "mouse") return;
-      x = e.clientX; y = e.clientY;
-      if (!queued) { queued = true; window.requestAnimationFrame(place); }
-      if (!spot.classList.contains("is-on")) spot.classList.add("is-on");
-    }, { passive: true });
-    function off() { spot.classList.remove("is-on"); }
-    document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) off(); });
-    window.addEventListener("blur", off);
   })();
 })();

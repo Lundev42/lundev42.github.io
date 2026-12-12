@@ -1639,99 +1639,13 @@ test.describe("About me mountain background", () => {
   }
 });
 
-test.describe("Cursor spotlight", () => {
-  test("a soft pool of light follows the mouse pointer over the page, under the menu bar, lets every click through, and fades when the mouse leaves the window", async ({ page }) => {
+test.describe("No cursor spotlight", () => {
+  test("no pool of light follows the mouse pointer (the owner had it taken out)", async ({ page }) => {
     await page.goto(PAGE_URL);
-    const spot = page.locator(".cursor-spot");
-    await expect(spot).toHaveCount(1);
-    await expect(spot).toHaveAttribute("aria-hidden", "true");
-    await expect(spot).toHaveCSS("pointer-events", "none");
-    await expect(spot).toHaveCSS("position", "fixed");
     await page.mouse.move(300, 300);
     await page.mouse.move(420, 360, { steps: 4 });
-    await expect(spot).toHaveClass(/is-on/);
-    await expect.poll(() => spot.evaluate((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + "," + Math.round(r.top + r.height / 2); })).toBe("420,360");
-    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-    const z = await page.evaluate(() => [parseInt(getComputedStyle(document.querySelector(".cursor-spot")).zIndex, 10), parseInt(getComputedStyle(document.querySelector("nav")).zIndex, 10)]);
-    expect(z[0]).toBeLessThan(z[1]);
-    expect(await page.evaluate(() => document.elementFromPoint(420, 360).closest(".cursor-spot"))).toBeNull();
-    // a light, not a fog: faint at its middle and gone at its rim, and a
-    // small pool round the pointer (the owner found the first one very big)
-    expect(await spot.evaluate((e) => getComputedStyle(e).backgroundImage)).toMatch(/radial-gradient/);
-    expect(await spot.evaluate((e) => e.getBoundingClientRect().width)).toBeLessThanOrEqual(320);
-    await page.evaluate(() => document.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: null })));
-    await expect(spot).not.toHaveClass(/is-on/);
-  });
-
-  test("the light takes the colour of the period picked in the palette menu", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    await page.mouse.move(300, 300);
-    await page.mouse.move(420, 360, { steps: 3 });
-    await expect(page.locator(".cursor-spot")).toHaveClass(/is-on/);
-    // the colour at the middle of the light, as red, green, blue (0-1)
-    const tint = (theme) => page.evaluate((t) => {
-      document.documentElement.setAttribute("data-theme", t);
-      document.documentElement.setAttribute("data-mode", "dark");
-      const bg = getComputedStyle(document.querySelector(".cursor-spot")).backgroundImage;
-      const m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(bg) || /rgba?\((\d+), (\d+), (\d+)/.exec(bg);
-      const v = m.slice(1, 4).map(Number);
-      return v.some((x) => x > 1) ? v.map((x) => x / 255) : v;
-    }, theme);
-    const hadean = await tint("hadean"), cambrian = await tint("cambrian"), devonian = await tint("devonian"), cretaceous = await tint("cretaceous");
-    // magma orange, Cambrian green, Devonian gold, Cretaceous blue
-    expect(hadean[0], JSON.stringify(hadean)).toBeGreaterThan(hadean[2] + 0.3);
-    expect(cambrian[1], JSON.stringify(cambrian)).toBeGreaterThan(Math.max(cambrian[0], cambrian[2]) + 0.15);
-    expect(devonian[0], JSON.stringify(devonian)).toBeGreaterThan(devonian[2] + 0.3);
-    expect(devonian[1], JSON.stringify(devonian)).toBeGreaterThan(hadean[1]);
-    expect(cretaceous[2], JSON.stringify(cretaceous)).toBeGreaterThan(cretaceous[0] + 0.3);
-  });
-
-  test("in the light theme the light lies behind the text: the letters under the pointer keep their colour while the page round them brightens", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.addInitScript(() => { try { localStorage.setItem("theme", "quaternary"); } catch (e) {} });
-    await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
-    const at = await page.evaluate(() => {
-      const e = Array.from(document.querySelectorAll("#bakgrunn p")).find((q) => q.getBoundingClientRect().height > 60);
-      window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 300, behavior: "instant" });
-      const q = e.getBoundingClientRect();
-      return { x: Math.round(q.left + q.width / 2), y: Math.round(q.top + q.height / 2) };
-    });
-    await page.waitForTimeout(400);
-    const spot = page.locator(".cursor-spot");
-    await page.mouse.move(at.x - 40, at.y - 30);
-    await page.mouse.move(at.x, at.y, { steps: 4 });
-    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-    const clip = { x: at.x - 60, y: at.y - 60, width: 120, height: 120 };
-    const on = (await page.screenshot({ clip })).toString("base64");
-    await page.evaluate(() => document.querySelector(".cursor-spot").classList.remove("is-on"));
-    await expect.poll(() => spot.evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
-    const off = (await page.screenshot({ clip })).toString("base64");
-    const tones = await page.evaluate(async ([a, b]) => {
-      const load = async (src) => { const im = new Image(); im.src = "data:image/png;base64," + src; await im.decode(); return im; };
-      const [ia, ib] = await Promise.all([load(a), load(b)]);
-      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-      ctx.canvas.width = ia.width; ctx.canvas.height = ia.height;
-      const lum = (im) => { ctx.drawImage(im, 0, 0); const d = ctx.getImageData(0, 0, im.width, im.height).data, out = []; for (let i = 0; i < d.length; i += 4) out.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); return out; };
-      const la = lum(ia), lb = lum(ib), sorted = lb.slice().sort((p, q) => p - q);
-      // the letters: the darkest pixels without the light; the page: the lightest
-      const ink = sorted[Math.floor(sorted.length * 0.03)], paper = sorted[Math.floor(sorted.length * 0.6)];
-      const mean = (l, keep) => { let s = 0, n = 0; l.forEach((v, i) => { if (keep(lb[i])) { s += v; n++; } }); return s / n; };
-      return { inkOn: mean(la, (v) => v <= ink), inkOff: mean(lb, (v) => v <= ink), paperOn: mean(la, (v) => v >= paper), paperOff: mean(lb, (v) => v >= paper) };
-    }, [on, off]);
-    const t = JSON.stringify(tones);
-    expect(Math.abs(tones.inkOn - tones.inkOff), t).toBeLessThan(3);
-    expect(tones.paperOn - tones.paperOff, t).toBeGreaterThan(8);
-  });
-
-  test("on a touch screen there is no spotlight", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    const page = await ctx.newPage();
-    await page.goto(PAGE_URL);
     await page.waitForTimeout(300);
     expect(await page.locator(".cursor-spot").count()).toBe(0);
-    await ctx.close();
   });
 });
 
