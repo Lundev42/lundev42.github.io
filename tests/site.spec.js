@@ -1076,7 +1076,8 @@ test.describe("ConocoPhillips 2025 page", () => {
 
   test("contains ConocoPhillips 2025 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(body).toContainText("ConocoPhillips 2025");
+    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
+    await expect(page.locator("h1")).toContainText("2025");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -1100,7 +1101,8 @@ test.describe("ConocoPhillips 2024 page", () => {
 
   test("contains ConocoPhillips 2024 content", async ({ page }) => {
     const body = page.locator("body");
-    await expect(body).toContainText("ConocoPhillips 2024");
+    await expect(page.locator(".info-cards")).toContainText("ConocoPhillips");
+    await expect(page.locator("h1")).toContainText("2024");
   });
 
   test("has an h1 element", async ({ page }) => {
@@ -2069,7 +2071,7 @@ test.describe("Fixes from the December 2026 bug sweep", () => {
 
   // Small text in the accent colour on an accent-tinted pill or card
   const PILLS = {
-    "/geologi.html": ["nav a.nav-active", ".toc a", ".section-label"],
+    "/geologi.html": ["nav a.nav-active", ".toc a"],
     "/bacheloroppgave.html": [".callout--key .callout-label", ".age-group--main .age-name"],
   };
 
@@ -2975,78 +2977,18 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(lum.quaternary, JSON.stringify(lum)).toBeGreaterThan(lum.devonian + 30);
   });
 
-  test("the fossils are few and spread out, shaded and casting soft shadows, some lying along the layers and some tipped over, none of them round shaded discs, with white-line ammonites deep on the left and no reptile skeletons", async ({ page }) => {
-    await openScene(page, { width: 1440, theme: "cretaceous" });
-    const r = await page.evaluate(() => {
-      const text = [];
-      document.querySelectorAll("#bakgrunn .work-experience .timeline-content, #bakgrunn .work-experience .timeline-date").forEach((el) => text.push(el.getBoundingClientRect()));
-      const fossils = Array.from(document.querySelectorAll(".geo-rock .geo-fossils > g")).map((f) => {
-        const b = f.getBoundingClientRect();
-        const turn = /rotate\((-?[\d.]+)\)/.exec(f.getAttribute("transform"));
-        return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, l: b.left, r: b.right, t: b.top, b: b.bottom, turn: turn ? parseFloat(turn[1]) : 0 };
-      });
-      return {
-        fossils, text, skeletons: document.querySelectorAll(".geo-rock .geo-bones > *").length,
-        shells: Array.from(document.querySelectorAll(".geo-rock .geo-fos-b")).map((b) => [getComputedStyle(b).fill, getComputedStyle(b).stroke]),
-        shadows: document.querySelectorAll(".geo-rock .geo-fos-sh path").length,
-        // shells whose body is one round disc (an ammonite or a sea urchin
-        // seen from above): the owner found them ugly
-        discs: Array.from(document.querySelectorAll(".geo-rock .geo-fossils .geo-fos-b")).filter((b) => { const d = b.getAttribute("d"); return (d.match(/M/g) || []).length === 1 && /a[\d.]/.test(d); }).length,
-        // the line drawings: where each lies, and its lines
-        lines: Array.from(document.querySelectorAll(".geo-rock .geo-lfos path")).map((f) => {
-          const b = f.getBoundingClientRect(), cs = getComputedStyle(f);
-          return { kind: f.getAttribute("class"), x: (b.left + b.right) / 2, l: b.left, r: b.right, t: b.top, b: b.bottom, fill: cs.fill, stroke: cs.stroke };
-        }),
-        page: document.documentElement.clientWidth,
-        tor: Math.max(...Array.from(document.querySelectorAll(".geo-rock .geo-u-tor")).map((e) => e.getBoundingClientRect().top)),
-      };
-    });
-    // a few ammonites, drawn in white lines only, in the deeper layers (below
-    // the chalk's top, above the salt), on the left; no plesiosaur any more
-    const plesio = r.lines.filter((f) => f.kind === "geo-lfos-sk"), ammos = r.lines.filter((f) => f.kind === "geo-lfos-am");
-    expect(plesio).toHaveLength(0);
-    expect(ammos.length).toBeGreaterThanOrEqual(2);
-    for (const f of ammos) expect(f.x).toBeLessThan(0.5 * r.page);
-    // and none of them, nor any other fossil, where the layers are cleared
-    // away left of the text
-    const textLeft = Math.min(...r.text.map((T) => T.left));
-    for (const f of r.lines.concat(r.fossils)) expect(f.l, JSON.stringify(f)).toBeGreaterThan(textLeft - 14);
-    for (const f of r.lines) {
-      expect(f.fill).toBe("none");
-      expect(Math.min(...f.stroke.match(/\d+/g).slice(0, 3).map(Number)), f.stroke).toBeGreaterThan(200);
-      expect(f.t, JSON.stringify(f)).toBeGreaterThan(r.tor);
-      for (const T of r.text) expect(f.l < T.right && f.r > T.left && f.t < T.bottom && f.b > T.top, JSON.stringify(f)).toBe(false);
+  test("the layers hold no fossils at all", async ({ page }) => {
+    // the owner had them all taken out (2026-12-12): no shells, no line
+    // drawings, no skeletons, and nothing left behind for them
+    for (const theme of ["cretaceous", "quaternary"]) {
+      await openScene(page, { width: 1440, theme });
+      const r = await page.evaluate(() => ({
+        any: document.querySelectorAll(".geo-scene [class*='geo-fos'], .geo-scene [class*='geo-lfos'], .geo-scene .geo-fossils, .geo-scene .geo-bones").length,
+        filters: document.querySelectorAll(".geo-scene #geo-fos-blur, .geo-scene #geo-fos-shade").length,
+      }));
+      expect(r.any, theme).toBe(0);
+      expect(r.filters, theme).toBe(0);
     }
-    expect(r.discs).toBe(0);
-    expect(r.fossils.length).toBeGreaterThanOrEqual(8);
-    expect(r.fossils.length).toBeLessThanOrEqual(24);
-    // never in a row: each keeps some room around it
-    for (let i = 0; i < r.fossils.length; i++) {
-      for (let j = i + 1; j < r.fossils.length; j++) {
-        const a = r.fossils[i], b = r.fossils[j];
-        expect(Math.hypot(a.x - b.x, a.y - b.y), JSON.stringify([a, b])).toBeGreaterThan(30);
-      }
-    }
-    // some lie along the bedding, others are tipped well over
-    const tilt = (f) => Math.abs(((f.turn % 180) + 270) % 180 - 90);
-    expect(r.fossils.filter((f) => tilt(f) < 15).length).toBeGreaterThanOrEqual(3);
-    expect(r.fossils.filter((f) => tilt(f) > 25).length).toBeGreaterThanOrEqual(3);
-    // none of them behind the text
-    for (const f of r.fossils) for (const T of r.text) expect(f.l < T.right && f.r > T.left && f.t < T.bottom && f.b > T.top, JSON.stringify(f)).toBe(false);
-    // no shaded skeletons either: the mosasaur is gone too
-    expect(r.skeletons).toBe(0);
-    // each shaded as if lit from the upper left, with a dark edge, not a pale
-    // outline, and casting a soft shadow
-    expect(r.shells.length).toBe(r.fossils.length);
-    for (const [fill, stroke] of r.shells) {
-      expect(fill).toContain("url(");
-      expect(Math.max(...stroke.match(/\d+/g).slice(0, 3).map(Number)), stroke).toBeLessThan(90);
-    }
-    expect(r.shadows).toBe(r.fossils.length);
-    // in the light theme the line drawings are in dark ink instead
-    await openScene(page, { width: 1440, theme: "quaternary" });
-    const ink = await page.evaluate(() => getComputedStyle(document.querySelector(".geo-rock .geo-lfos path")).stroke);
-    expect(Math.max(...ink.match(/\d+/g).slice(0, 3).map(Number)), ink).toBeLessThan(90);
   });
 
   test("with reduced motion the well is already drilled and nothing moves", async ({ page }) => {
@@ -3107,8 +3049,9 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await expect(page.locator(".geo-bit")).toHaveCSS("opacity", "1", { timeout: 2000 });
     // the bit's cones turn as it cuts
     await expect.poll(async () => (await state()).wheels !== before.wheels, { timeout: 3000 }).toBe(true);
-    // it stops when the reader stops, at that line, without drilling on
-    await expect.poll(async () => { const a = await state(); await page.waitForTimeout(400); return a.bit === (await state()).bit; }, { timeout: 6000 }).toBe(true);
+    // it stops when the reader stops, at that line, without drilling on (it
+    // slows gently as it comes to it, so it takes a few seconds)
+    await expect.poll(async () => { const a = await state(); await page.waitForTimeout(400); return a.bit === (await state()).bit; }, { timeout: 12000 }).toBe(true);
     const held = await state();
     expect(Math.abs(held.bitY - 0.62 * 900), JSON.stringify(held)).toBeLessThan(40);
     expect(held.set[3]).toBe(false);
@@ -3130,6 +3073,49 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.waitForTimeout(500);
     await expect(scene).toHaveClass(/is-done/);
     expect((await state()).set).toEqual([true, true, true, true]);
+  });
+
+  test("behind the bit a short string of tools, no wider than the bit, and chips of rock fly off it while it cuts", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+    await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
+    await page.waitForTimeout(600);
+    // the tools, from the bit up: a stabilizer, a motor and a logging tool,
+    // each about as wide as the bit and all of them together short
+    const tools = await page.evaluate(() => {
+      const bb = (e) => e.getBBox();
+      const bit = bb(document.querySelector(".geo-bit .geo-bit-size"));
+      return {
+        bitW: bit.width, bitH: bit.height,
+        parts: Array.from(document.querySelectorAll(".geo-scene .geo-bha-part")).map((e) => ({ name: e.getAttribute("class").replace(/.*is-/, ""), off: parseFloat(e.getAttribute("data-off")), l: parseFloat(e.getAttribute("data-l")), w: bb(e).width })),
+      };
+    });
+    const where = JSON.stringify(tools);
+    expect(tools.parts.map((p) => p.name), where).toEqual(["stab", "motor", "lwd"]);
+    for (let k = 0; k < tools.parts.length; k++) {
+      const pt = tools.parts[k];
+      expect(pt.w, where).toBeLessThanOrEqual(tools.bitW + 0.5);
+      expect(pt.w, where).toBeGreaterThan(0.6 * tools.bitW);
+      if (k) expect(pt.off, where).toBeCloseTo(tools.parts[k - 1].off + tools.parts[k - 1].l, 1);
+    }
+    const top = tools.parts[2].off + tools.parts[2].l;
+    expect(top, where).toBeLessThan(4 * tools.bitH);
+    // the bit cuts down into the rock: chips of it fly round the bit
+    const seabed = await page.evaluate(() => document.querySelector(".geo-front .geo-legs").getBoundingClientRect().bottom + scrollY);
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), seabed + 400 - 0.62 * 900);
+    const chips = () => page.evaluate(() => {
+      const bit = document.querySelector(".geo-bit .geo-bit-size").getBoundingClientRect(), cx = (bit.left + bit.right) / 2, cy = (bit.top + bit.bottom) / 2;
+      const on = Array.from(document.querySelectorAll(".geo-scene .geo-chip")).filter((c) => c.style.display !== "none");
+      return { n: on.length, far: Math.max(0, ...on.map((c) => { const q = c.getBoundingClientRect(); return Math.hypot((q.left + q.right) / 2 - cx, (q.top + q.bottom) / 2 - cy) / bit.width; })) };
+    });
+    await expect.poll(async () => (await chips()).n, { timeout: 5000 }).toBeGreaterThan(3);
+    const flying = await chips();
+    expect(flying.far, JSON.stringify(flying)).toBeLessThan(3);
+    // once it stops the chips settle and are gone, and the tools have gone
+    // down the hole behind it, all of them under the seabed now
+    await expect.poll(async () => (await chips()).n, { timeout: 15000 }).toBe(0);
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll(".geo-scene .geo-bha-part")).every((e) => e.style.display !== "none"))).toBe(true);
   });
 
   // where the boat lies, where the water line is under it, how deep its hull
@@ -3625,6 +3611,24 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         grime: subs(document.querySelector(".geo-front .geo-rig .geo-grime")),
         hand: subs(document.querySelector(".geo-front .geo-rig .geo-hand")),
         legRust: document.querySelectorAll(".geo-front .geo-legs .geo-leg .geo-rust").length,
+        // and decades of it: rust in a wash at the foot of each face, in
+        // ragged bands, blots and tears; the legs rusty above the water
+        wash: document.querySelectorAll(".geo-front .geo-rig .geo-rusty").length,
+        bands: subs(document.querySelector(".geo-front .geo-rig .geo-rust-band")),
+        blots: subs(document.querySelector(".geo-front .geo-rig .geo-rust-blot:not(.is-deep)")),
+        tears: subs(document.querySelector(".geo-front .geo-rig .geo-rust-tear")),
+        legBlots: document.querySelectorAll(".geo-front .geo-legs:not(.is-wet) .geo-leg .geo-rust-blot:not(.is-deep)").length,
+        // what an old platform has: risers and a caisson, a boat landing with
+        // its fenders and ladder, a radio mast with its dishes, a wind sock
+        // and the H on the helideck
+        risers: document.querySelectorAll(".geo-front .geo-legs.is-wet .geo-riser").length,
+        landing: document.querySelectorAll(".geo-front .geo-legs:not(.is-wet) .geo-box.is-landing").length,
+        fenders: subs(document.querySelector(".geo-front .geo-legs:not(.is-wet) .geo-fender")),
+        ladder: subs(document.querySelector(".geo-front .geo-legs:not(.is-wet) .geo-ladder")),
+        mast: subs(document.querySelector(".geo-front .geo-rig .geo-mast")),
+        dishes: document.querySelectorAll(".geo-front .geo-rig .geo-dish").length,
+        sock: document.querySelectorAll(".geo-front .geo-rig .geo-sock").length,
+        heliH: subs(document.querySelector(".geo-front .geo-rig .geo-heli-h")),
         legs,
         order: { back: !!(wet.compareDocumentPosition(before[0]) & Node.DOCUMENT_POSITION_PRECEDING), front: !!(haze.compareDocumentPosition(humps) & Node.DOCUMENT_POSITION_FOLLOWING) },
       };
@@ -3644,6 +3648,19 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(r.grime, where).toBeGreaterThanOrEqual(4);
     expect(r.hand, where).toBeGreaterThanOrEqual(20);
     expect(r.legRust, where).toBeGreaterThanOrEqual(4);
+    expect(r.wash, where).toBeGreaterThanOrEqual(9);
+    expect(r.bands, where).toBeGreaterThanOrEqual(9);
+    expect(r.blots, where).toBeGreaterThanOrEqual(40);
+    expect(r.tears, where).toBeGreaterThanOrEqual(60);
+    expect(r.legBlots, where).toBe(4);
+    expect(r.risers, where).toBe(3);
+    expect(r.landing, where).toBe(1);
+    expect(r.fenders, where).toBe(2);
+    expect(r.ladder, where).toBeGreaterThanOrEqual(12);
+    expect(r.mast, where).toBeGreaterThanOrEqual(15);
+    expect(r.dishes, where).toBe(2);
+    expect(r.sock, where).toBe(1);
+    expect(r.heliH, where).toBe(3);
     // under the water the legs are braced, and stand on the seabed
     expect(r.braces, where).toBeGreaterThanOrEqual(5);
     expect(r.legs, where).toHaveLength(2);
@@ -3698,6 +3715,43 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         for (let k = 1; k < col.length; k++) expect(diff(col[k], col[k - 1]), where3).toBeLessThan(4);
       }
     }
+  });
+
+  test("the salt's top is a smooth line, with no grey rim or fractures: its drawing fills it right up to the layer over it", async ({ page }) => {
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    await page.goto(PAGE_URL);
+    await page.waitForFunction(() => document.querySelector(".geo-rock .geo-zs path") !== null);
+    const r = await page.evaluate(() => {
+      // the outline of its top, as the drawing gives it: how sharply it
+      // turns from one point to the next
+      const t = window.GEO_ZECHSTEIN.top, turns = [];
+      for (let i = 2; i + 3 < t.length; i += 2) {
+        const a1 = Math.atan2(t[i + 1] - t[i - 1], t[i] - t[i - 2]), a2 = Math.atan2(t[i + 3] - t[i + 1], t[i + 2] - t[i]);
+        let d = Math.abs(a2 - a1) * 180 / Math.PI;
+        turns.push(d > 180 ? 360 - d : d);
+      }
+      // down through the salt from its top, a little way: its drawing there
+      // everywhere, no gap in it showing the unit under it
+      const unit = document.querySelector(".geo-rock .geo-u-salt"), shapes = Array.from(document.querySelectorAll(".geo-rock .geo-zs path"));
+      const vb = document.querySelector(".geo-rock").viewBox.baseVal, P = (x, y) => new DOMPoint(x, y), gaps = [];
+      let n = 0;
+      for (let x = Math.round(vb.width * 0.55); x <= vb.width * 0.97; x += 4) {
+        let top = null;
+        for (let y = 0; y < vb.height; y += 0.5) if (unit.isPointInFill(P(x, y))) { top = y; break; }
+        if (top === null) continue;
+        let bot = top;
+        while (bot < vb.height && unit.isPointInFill(P(x, bot + 0.5))) bot += 0.5;
+        n++;
+        for (const dy of [1.5, 4]) if (bot - top > dy + 1 && !shapes.some((sh) => sh.isPointInFill(P(x, top + dy)))) gaps.push([x, dy]);
+      }
+      return { turns, max: Math.max(...turns), sharp: turns.filter((d) => d > 15).length, n, gaps };
+    });
+    const where = JSON.stringify({ max: r.max, sharp: r.sharp, n: r.n, gaps: r.gaps.slice(0, 10) });
+    expect(r.turns.length, where).toBeGreaterThan(60);
+    expect(r.max, where).toBeLessThan(30);
+    expect(r.sharp, where).toBeLessThanOrEqual(6);
+    expect(r.n, where).toBeGreaterThan(100);
+    expect(r.gaps, where).toEqual([]);
   });
 
   test("the layers are shaded through their thickness and finely striated, sparsely under the chalk, the salt is the owner's drawing of a steep-sided dome, the basement is faceted, and the names' side is kept calm", async ({ page }) => {

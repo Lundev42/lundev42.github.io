@@ -423,10 +423,8 @@ nav a.nav-active {
 .theme-menu-title {
   display: block;
   padding: 6px 10px 8px;
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 

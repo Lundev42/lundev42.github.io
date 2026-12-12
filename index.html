@@ -53,20 +53,6 @@
       flex: 1 1 50%;
     }
 
-    .section-label {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 14px;
-    }
-
     .text-col h2 {
       font-size: 2.4rem;
       font-weight: 700;
@@ -74,16 +60,6 @@
       line-height: 1.2;
       letter-spacing: -0.02em;
       margin-bottom: 28px;
-    }
-
-    .text-col h2::after {
-      content: '';
-      display: block;
-      width: 48px;
-      height: 3px;
-      margin-top: 16px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
     }
 
     .text-col h3 {
@@ -346,15 +322,7 @@
       margin-top: 24px;
       font-size: 0.8rem;
       color: rgba(255, 255, 255, 0.75);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
       padding: 8px 16px;
-      animation: scroll-bounce 2.4s linear infinite;
-    }
-
-    @keyframes scroll-bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(2px); }
     }
 
     /* ── About ── */
@@ -2142,17 +2110,6 @@
       --geo-frac: rgba(8, 6, 4, 0.45);
       --geo-pat-a: 0.28;
       --geo-label: rgba(238, 232, 222, 0.82);
-      /* fossils, shaded as if lit from the upper left: pale, mid and deep
-         tones, their ink lines, dark parts and highlights */
-      --geo-fos-light: #efe2c4;
-      --geo-fos-mid: #b29a72;
-      --geo-fos-deep: #574631;
-      --geo-fos-ink: rgba(34, 25, 14, 0.8);
-      --geo-fos-dark: rgba(38, 28, 16, 0.85);
-      --geo-fos-hi: rgba(255, 248, 230, 0.55);
-      --geo-fos-a: 0.78;
-      --geo-fos-shadow: rgba(0, 0, 0, 0.5);
-      --geo-lfos: rgba(242, 238, 228, 0.6);
       --geo-sand: #d9be7c;
       --geo-carb: #c9d6ea;
       --geo-flint: rgba(10, 12, 18, 0.45);
@@ -2225,15 +2182,6 @@
       --geo-frac: rgba(30, 36, 48, 0.42);
       --geo-pat-a: 0.4;
       --geo-label: rgba(22, 28, 40, 0.86);
-      --geo-fos-light: #fbf3df;
-      --geo-fos-mid: #c6ad84;
-      --geo-fos-deep: #6a5538;
-      --geo-fos-ink: rgba(52, 38, 20, 0.8);
-      --geo-fos-dark: rgba(60, 44, 24, 0.8);
-      --geo-fos-hi: rgba(255, 255, 255, 0.85);
-      --geo-fos-a: 0.85;
-      --geo-fos-shadow: rgba(46, 32, 12, 0.32);
-      --geo-lfos: rgba(30, 36, 50, 0.55);
       --geo-sand: #9c7a3c;
       --geo-carb: #7f95b5;
       --geo-flint: rgba(30, 34, 44, 0.38);
@@ -2329,12 +2277,10 @@
     .geo-carb { fill: var(--geo-carb); fill-opacity: 0.08; }
 
     /* the salt: the owner's own drawing of it, in the colours of their
-       picture (each shape's own, in --zc), paler in the light theme; its
-       fault marks stay dark */
+       picture (each shape's own, in --zc), paler in the light theme */
     .geo-zs path { fill: var(--zc); }
     @supports (color: color-mix(in srgb, red 50%, blue)) {
       [data-mode="light"] .geo-zs path { fill: color-mix(in srgb, var(--zc) 60%, #fff); }
-      [data-mode="light"] .geo-zs path.is-f { fill: color-mix(in srgb, var(--zc) 85%, #fff); }
     }
     /* low-poly facets in the basement's blocks, lit from
        the upper left */
@@ -2379,20 +2325,6 @@
       stroke-linejoin: round;
     }
 
-    /* fossils: a few in each layer, shaded so they look rounded, like
-       real shells and bones in the rock */
-    .geo-fos { opacity: var(--geo-fos-a); }
-    .geo-fos-sh path { fill: var(--geo-fos-shadow); }
-    .geo-fos-b { fill: url(#geo-fos-shade); stroke: var(--geo-fos-ink); stroke-width: 0.5; stroke-linejoin: round; }
-    .geo-fos-d { fill: var(--geo-fos-dark); }
-    .geo-fos-l { fill: none; stroke: var(--geo-fos-ink); stroke-width: 0.42; stroke-linecap: round; stroke-linejoin: round; }
-    .geo-fos-h { fill: none; stroke: var(--geo-fos-hi); stroke-width: 0.6; stroke-linecap: round; stroke-linejoin: round; }
-    .geo-fos-0 { stop-color: var(--geo-fos-light); }
-    .geo-fos-1 { stop-color: var(--geo-fos-mid); }
-    .geo-fos-2 { stop-color: var(--geo-fos-deep); }
-    /* white-line ammonites (dark ink in the light theme) */
-    .geo-lfos path { fill: none; stroke: var(--geo-lfos); stroke-width: 0.9; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-
     /* faults (a fine dark line tapering out at both ends, no arrows) and the
        small fractures over the crest */
     .geo-fault { fill: var(--geo-fault); }
@@ -2428,8 +2360,8 @@
        drawing, assets/img/north-sea/boat.svg.) */
     .geo-scene {
       --geo-sea: #2f8fca;          /* the sea line's colour (.ocean's --ocean) */
-      --geo-leg: #7f8791;
-      --geo-leg-band: #b8682f;
+      --geo-leg: #7c7d7a;
+      --geo-leg-band: #a5613a;
       --geo-heap: #66604b;
       --geo-heap-hi: #8b856b;
       --geo-heap-lo: #39352a;
@@ -2441,7 +2373,7 @@
     }
     [data-mode="light"] .geo-scene {
       --geo-sea: #1b5c99;
-      --geo-leg: #7d8896;
+      --geo-leg: #7f8287;
       --geo-heap: #a99d7c;
       --geo-heap-hi: #cbc2a3;
       --geo-heap-lo: #7f7457;
@@ -2460,21 +2392,23 @@
       .geo-cyl .t { fill: color-mix(in srgb, var(--bc) 70%, #fff); }
     }
     [data-mode="light"] .geo-box path { stroke: rgba(30, 36, 48, 0.42); stroke-width: 0.5; stroke-linejoin: round; }
-    /* (the platform weathered and a little dimmed by years at sea) */
-    .geo-box.is-deck { --bc: #8b9299; }
-    .geo-box.is-deck2 { --bc: #656c74; }
-    .geo-box.is-proc { --bc: #a29a8b; }
-    .geo-box.is-mod { --bc: #979da3; }
-    .geo-box.is-floor { --bc: #78808a; }
-    .geo-box.is-dfloor { --bc: #9f5440; }
-    .geo-box.is-lq { --bc: #c9c6be; }
-    .geo-box.is-heli { --bc: #4b5a4f; }
-    .geo-box.is-crane { --bc: #c9a13c; }
+    /* (the platform old and worn by decades at sea: its paint faded and
+       gone dull and brownish, its whites stained, its yellows dirty) */
+    .geo-box.is-deck { --bc: #85837b; }
+    .geo-box.is-deck2 { --bc: #605e59; }
+    .geo-box.is-proc { --bc: #978c79; }
+    .geo-box.is-mod { --bc: #8b8d8b; }
+    .geo-box.is-floor { --bc: #73716b; }
+    .geo-box.is-dfloor { --bc: #8a4d3a; }
+    .geo-box.is-lq { --bc: #b8af9e; }
+    .geo-box.is-heli { --bc: #4d5249; }
+    .geo-box.is-crane { --bc: #ad8a3f; }
+    .geo-box.is-landing { --bc: #6d675d; }
     .geo-cyl .f, .geo-cyl .t { fill: var(--bc); }
-    .geo-cyl.is-tank { --bc: #b2b6b9; }
-    .geo-cyl.is-stack { --bc: #3d434c; }
+    .geo-cyl.is-tank { --bc: #a6a197; }
+    .geo-cyl.is-stack { --bc: #3a3d40; }
     .geo-cyl.is-stack .t { fill: #15181d; }
-    .geo-cyl.is-crane { --bc: #c9a13c; }
+    .geo-cyl.is-crane { --bc: #ad8a3f; }
     .geo-cyl-shade { fill: url(#geo-cyl); }
     .geo-cyl-0 { stop-color: #000; stop-opacity: 0.3; }
     .geo-cyl-1 { stop-color: #fff; stop-opacity: 0.24; }
@@ -2523,21 +2457,51 @@
     .geo-inner-kit { fill: var(--geo-kit); }
     .geo-truss { fill: none; stroke: var(--geo-steel); stroke-width: 0.8; stroke-opacity: 0.85; stroke-linecap: round; }
     .geo-pipes { fill: none; stroke: rgba(46, 50, 56, 0.62); }
-    .geo-lq-band { fill: #a54a3c; }
+    .geo-lq-band { fill: #8c4739; }
     .geo-windows { fill: #f4cf86; fill-opacity: 0.85; }
     .geo-windows.is-dark { fill: #2a3038; fill-opacity: 0.85; }
     [data-mode="light"] .geo-windows { fill: #3e4a5c; fill-opacity: 0.75; }
-    .geo-heli-ring { fill: none; stroke: #c9a43c; }
-    .geo-lifeboat { fill: #d4762f; }
-    .geo-derrick { fill: none; stroke: #bcc3ca; stroke-width: 0.9; stroke-linecap: round; }
+    .geo-heli-ring { fill: none; stroke: #b39543; }
+    .geo-heli-h { fill: none; stroke: #ddd6c6; stroke-opacity: 0.75; stroke-linecap: square; }
+    .geo-lifeboat { fill: #c26c35; }
+    .geo-derrick { fill: none; stroke: #b5b3ab; stroke-width: 0.9; stroke-linecap: round; }
     .geo-ship-windows { fill: #1c2633; }
-    /* wear: panel seams, grime at the modules' feet, rust run down from
-       edges, and weed and barnacles on the legs round the splash zone */
-    .geo-rig { --geo-steel: #a7afb8; --geo-crane: #c9a13c; }
+    /* wear: panel seams, panels put in new since, grime at the modules'
+       feet, rust (a wash of it at the foot of each face, blots of it, some
+       eaten deep, and tears of it run down), soot at the flare's tip and
+       the stacks' tops, and weed and barnacles on the legs round the splash
+       zone */
+    .geo-scene { --geo-rust: #8f4c25; --geo-rust-deep: #4f2a16; }
+    [data-mode="light"] .geo-scene { --geo-rust: #96511f; --geo-rust-deep: #5a2e14; }
+    .geo-rig { --geo-steel: #a3a6a8; --geo-crane: #ad8a3f; }
     [data-mode="light"] .geo-rig { --geo-steel: #56637a; }
     .geo-clad { fill: none; stroke: rgba(20, 16, 12, 0.22); stroke-width: 0.5; }
-    .geo-grime { fill: rgba(28, 20, 12, 0.24); }
-    .geo-rust { fill: none; stroke: #7a4526; stroke-opacity: 0.5; stroke-linecap: round; }
+    .geo-grime { fill: rgba(28, 20, 12, 0.3); }
+    .geo-patch { fill: #fff; fill-opacity: 0.07; }
+    .geo-patch.is-dark { fill: #000; fill-opacity: 0.1; }
+    .geo-rust { fill: none; stroke: var(--geo-rust); stroke-opacity: 0.55; stroke-linecap: round; }
+    .geo-rusty { fill: url(#geo-rust-g); }
+    .geo-rg-0 { stop-color: var(--geo-rust); stop-opacity: 0; }
+    .geo-rg-1 { stop-color: var(--geo-rust); stop-opacity: 0.16; }
+    .geo-rg-2 { stop-color: var(--geo-rust); stop-opacity: 0.5; }
+    .geo-rust-band { fill: var(--geo-rust); fill-opacity: 0.42; }
+    .geo-rust-blot { fill: var(--geo-rust); fill-opacity: 0.6; }
+    .geo-rust-blot.is-deep { fill: var(--geo-rust-deep); fill-opacity: 0.55; }
+    .geo-rust-tear { fill: var(--geo-rust); fill-opacity: 0.5; }
+    .geo-rust-line { fill: none; stroke: var(--geo-rust); stroke-opacity: 0.7; stroke-linecap: round; }
+    .geo-soot { fill: none; stroke: #1b1612; stroke-opacity: 0.6; stroke-linecap: round; }
+    /* the risers and the caisson, the boat landing's ladder and fenders,
+       the radio mast and its dishes, and the helideck's wind sock */
+    .geo-riser { fill: color-mix(in srgb, var(--geo-leg) 88%, #000); }
+    .geo-clamp { fill: color-mix(in srgb, var(--geo-leg) 70%, #000); }
+    .geo-ladder { fill: none; stroke: var(--geo-steel); stroke-opacity: 0.8; stroke-linecap: round; }
+    .geo-fender { fill: #a88a3c; }
+    .geo-legs.is-wet .geo-fender { fill: #4f5a4a; }
+    .geo-mast { fill: none; stroke: var(--geo-steel); stroke-linecap: round; stroke-linejoin: round; }
+    .geo-dish { fill: #cfcac0; }
+    [data-mode="light"] .geo-dish { fill: #e4e0d6; stroke: rgba(30, 36, 48, 0.5); stroke-width: 0.4; }
+    .geo-sock { fill: #cf6a2e; }
+    .geo-sock-band { fill: #e6dfd2; }
     .geo-hand { stroke-opacity: 0.55; }
     .geo-leg-growth { fill: #2f3b2a; fill-opacity: 0.55; }
     .geo-derrick.is-far { stroke-opacity: 0.4; }
@@ -2761,9 +2725,42 @@
     .geo-shoe { fill: var(--geo-steel); opacity: 0; }
     .geo-pipe.is-set .geo-shoe { opacity: 1; }
     .geo-scene.is-drilling .geo-shoe { transition: opacity 0.3s ease 0.7s; }
-    .geo-bit { opacity: 0; transition: opacity 0.4s ease; }
+    .geo-bit, .geo-bha { opacity: 0; transition: opacity 0.4s ease; }
     .geo-scene.is-drilling .geo-bit,
-    .geo-scene.is-done .geo-bit { opacity: 1; }
+    .geo-scene.is-done .geo-bit,
+    .geo-scene.is-drilling .geo-bha,
+    .geo-scene.is-done .geo-bha { opacity: 1; }
+    /* the drill string behind the bit: the drill pipe, then the tools at
+       its foot in round steel, lit from the upper left; and the chips of
+       rock the bit cuts, in the rock's own colour, lit (darker in the light
+       theme) */
+    .geo-dp, .geo-dp-edge { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .geo-dp { stroke: #a3acb6; }
+    .geo-dp-edge { stroke: var(--geo-bit-edge); }
+    .geo-bha-e0 { stop-color: #5d6672; }
+    .geo-bha-e1 { stop-color: #aab3bd; }
+    .geo-bha-e2 { stop-color: #e8ecf0; }
+    .geo-bha-e3 { stop-color: #b8c0c9; }
+    .geo-bha-e4 { stop-color: #87919d; }
+    .geo-bha-e5 { stop-color: #56606b; }
+    .geo-bha-cyl { fill: url(#geo-bha-g); stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
+    .geo-bha-tint { fill: rgba(34, 50, 76, 0.22); }
+    .geo-bha-thread { fill: none; stroke: rgba(20, 26, 34, 0.42); stroke-width: 0.3; }
+    .geo-bha-blade { fill: #dde3e9; stroke: var(--geo-bit-edge); stroke-width: 0.3; stroke-linejoin: round; }
+    .geo-bha-blade.is-side { fill: #aeb7c1; }
+    .geo-bha-dots { fill: #4b5058; }
+    .geo-bha-port { fill: #2a3038; }
+    .geo-bha-groove { fill: none; stroke: rgba(20, 26, 34, 0.55); stroke-width: 0.45; }
+    .geo-bha-lobe { fill: rgba(28, 36, 46, 0.3); }
+    .geo-bha-ant { fill: #3b424c; }
+    .geo-bha-wire { fill: none; stroke: #b88d55; stroke-width: 0.3; }
+    .geo-bha-window { fill: #23292f; stroke: #7fd0e0; stroke-opacity: 0.55; stroke-width: 0.35; }
+    .geo-bha-pulse { fill: #c8953e; }
+    .geo-chip { fill: var(--pc); stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.22; stroke-linejoin: round; }
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      .geo-chip { fill: color-mix(in srgb, var(--pc) 72%, #fff); }
+      [data-mode="light"] .geo-chip { fill: color-mix(in srgb, var(--pc) 66%, #2b241c); }
+    }
     .geo-bit-steel { fill: #c3cbd4; stroke: var(--geo-bit-edge); stroke-width: 0.35; stroke-linejoin: round; }
     .geo-bit-thread { fill: none; stroke: var(--geo-bit-edge); stroke-width: 0.5; }
     .geo-bit-shade { fill: rgba(0, 0, 0, 0.22); }
@@ -2946,11 +2943,6 @@
     }
 
     /* ── Contact / Footer ── */
-    #kontakt .text-col h2::after {
-      margin-left: auto;
-      margin-right: auto;
-    }
-
     /* Ta kontakt stands on a pane of frosted glass in a thin earth-gold
        frame: the gneiss drawn behind it shows through only as a soft blur,
        tinted with the theme's own page colour, and the words stand sharp on
@@ -5413,7 +5405,7 @@
       <div class="section-inner reveal">
         <div class="text-col">
           <h2 data-i18n="contact.title">Ta kontakt</h2>
-          <p data-i18n="contact.text">Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!</p>
+          <p data-i18n="contact.text">Har du spørsmål, eller vil du ta kontakt? Send meg en e-post.</p>
           <div class="contact-links">
             <a href="mailto:vetleoyvind@yahoo.com" class="contact-link-btn" aria-label="Send e-post" data-i18n-aria-label="contact.email.aria">
               <svg class="icon icon-envelope" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3.5 4h17A1.5 1.5 0 0 1 22 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5v-13A1.5 1.5 0 0 1 3.5 4Zm.9 2L12 11.45 19.6 6H4.4ZM20 7.6l-7.42 5.33a1 1 0 0 1-1.16 0L4 7.6V18h16V7.6Z"/></svg>
@@ -5492,7 +5484,7 @@
         "study.accordion.title": "Oppnådd faglig kompetanse",
         "study.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Emnekode<\/th><th scope=\"col\">Emnenavn<\/th><th scope=\"col\">Studiepoeng<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>MA414<\/td><td>Matematikk naturfag<\/td><td>10 sp<\/td><\/tr><tr><td>GE406<\/td><td>Geologi grunnkurs<\/td><td>10 sp<\/td><\/tr><tr><td>GE413<\/td><td>Kartlære og GIS<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td>FY400<\/td><td>Innføring i fysikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE408<\/td><td>Mineralogi og petrografi<\/td><td>10 sp<\/td><\/tr><tr><td>GE436<\/td><td>Sedimentologi<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 3<\/th><\/tr><tr><td>GE414<\/td><td>Strukturgeologi og tektonikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE407<\/td><td>Anvendt geofysikk<\/td><td>10 sp<\/td><\/tr><tr><td>GE486<\/td><td>Glasialgeologi<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 4<\/th><\/tr><tr><td>GE483<\/td><td>Climate Change<\/td><td>10 sp<\/td><\/tr><tr><td>GE484<\/td><td>Geofare og skredkartlegging<\/td><td>10 sp<\/td><\/tr><tr><td>GE481<\/td><td>Ingeniørgeologi, geoteknikk og overvåkning av ustabile fjellsider<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 5<\/th><\/tr><tr><td>GE482<\/td><td>Hydrogeologi<\/td><td>10 sp<\/td><\/tr><tr><td>ING202<\/td><td>Programmering for ingeniører<\/td><td>5 sp<\/td><\/tr><tr><td>ME420<\/td><td>Statistikk<\/td><td>10 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 6<\/th><\/tr><tr><td>GE448<\/td><td>Snø og snøskred<\/td><td>10 sp<\/td><\/tr><tr><td>ING301<\/td><td>Datateknologi og videregående programmering for ingeniører<\/td><td>5 sp<\/td><\/tr><tr><td>GE491<\/td><td>Bacheloroppgave i geologi<\/td><td>20 sp<\/td><\/tr><\/tbody><\/table>",
         "contact.title": "Ta kontakt",
-        "contact.text": "Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!",
+        "contact.text": "Har du spørsmål, eller vil du ta kontakt? Send meg en e-post.",
         "contact.email": "E-post",
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",
@@ -5576,7 +5568,7 @@
         "study.accordion.title": "Achieved Academic Competence",
         "study.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Course Code<\/th><th scope=\"col\">Course Name<\/th><th scope=\"col\">Credits<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>MA414<\/td><td>Mathematics for Natural Sciences<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE406<\/td><td>Basic Geology<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE413<\/td><td>Cartography and GIS<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td>FY400<\/td><td>Introduction to Physics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE408<\/td><td>Mineralogy and Petrography<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE436<\/td><td>Sedimentology<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 3<\/th><\/tr><tr><td>GE414<\/td><td>Structural Geology and Tectonics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE407<\/td><td>Applied Geophysics<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE486<\/td><td>Glacial Geology<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 4<\/th><\/tr><tr><td>GE483<\/td><td>Climate Change<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE484<\/td><td>Geohazards and Landslide Mapping<\/td><td>10 ECTS<\/td><\/tr><tr><td>GE481<\/td><td>Engineering Geology, Geotechnics and Monitoring of Unstable Rock Slopes<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 5<\/th><\/tr><tr><td>GE482<\/td><td>Hydrogeology<\/td><td>10 ECTS<\/td><\/tr><tr><td>ING202<\/td><td>Programming for Engineers<\/td><td>5 ECTS<\/td><\/tr><tr><td>ME420<\/td><td>Statistics<\/td><td>10 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 6<\/th><\/tr><tr><td>GE448<\/td><td>Snow and Avalanches<\/td><td>10 ECTS<\/td><\/tr><tr><td>ING301<\/td><td>Data Technology and Advanced Programming for Engineers<\/td><td>5 ECTS<\/td><\/tr><tr><td>GE491<\/td><td>Bachelor Thesis in Geology<\/td><td>20 ECTS<\/td><\/tr><\/tbody><\/table>",
         "contact.title": "Get in touch",
-        "contact.text": "Do you have any questions or want to get in touch? Don’t hesitate to send me an email!",
+        "contact.text": "Questions, or want to get in touch? Send me an email.",
         "contact.email": "Email",
         "contact.github": "GitHub",
         "contact.linkedin": "LinkedIn",

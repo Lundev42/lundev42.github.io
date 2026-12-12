@@ -14,8 +14,16 @@ for assets/js/subsurface.js, which draws it into the scene:
     picture's oil colour (#755546) is left out of the ramp, as it is not a
     colour of salt; the dark purple fault marks get one deep mauve; the
     core keeps the picture's own salt colour;
-  * its outline over the top, which the scene uses as the top of the salt
-    (the layers above bend over it).
+  * without the dark fault marks (the owner did not want them, 2026-12-12)
+    and without the outline drawn round its top (thin bands along the edge,
+    dark round the dome and pale on its western tail), which read as a
+    grey rim between the salt and the beds over it. What they leave (the
+    slots of the marks, the rim's strip and small notches) is filled by
+    growing each neighbouring shape into it, the nearest shape winning,
+    drawn under everything so the joins are seamless;
+  * its outline over the top, smoothed (a gaussian along its length), which
+    the scene uses as the top of the salt (the layers above bend over it)
+    and cuts the shapes to: the salt meets the beds above on a clean line.
 
 How it lies in the scene: fitted by eye and by measurement to the dome the
 scene drew before (1834 px wide: x = A/3 (rx - 2) + B, height = A/3 (F - ry)),
@@ -32,7 +40,9 @@ import os
 import re
 import sys
 
-from shapely.geometry import LineString, Polygon
+from shapely import voronoi_polygons
+from shapely.geometry import LineString, MultiPoint, Polygon
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +51,10 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "assets", "
 
 TOL = 0.6       # how far a simplified outline may stray (raw px)
 MINA = 30       # specks smaller than this are dropped (raw px^2)
+SIG = 10        # how much the outline over the top is smoothed (raw px)
+CLOSE = 12      # notches in the outline narrower than twice this are filled
+RIMW = 12       # the drawn outline: shapes lying within this of the top...
+RIMT = 4.6      # ...and this thin (area over length, raw px) are left out
 A, B, F = 0.835, 302.0, 730.3   # the fit at 1834 px (see above)
 
 # --- reading SVG paths: each one a list of subpaths of (x, y) points ---------
@@ -274,21 +288,28 @@ def main():
         q = list(LineString(sp + [sp[0]]).simplify(TOL, preserve_topology=False).coords)[:-1]
         return q if len(q) >= 3 else sp
 
-    kept = []
-    for c, subs in shapes:
-        ss = [[(round(x), round(y)) for x, y in simplify(sp)] for sp in subs if len(sp) >= 3 and abs(area(sp)) >= MINA]
-        if ss:
-            kept.append((c, ss))
+    def geom(subs):
+        # the shape as drawn (nonzero): its largest subpath, with the subpaths
+        # turning the other way cut out of it as holes
+        sps = [sp for sp in subs if len(sp) >= 3 and abs(area(sp)) > 4]
+        if not sps:
+            return None
+        big = max(sps, key=lambda sp: abs(area(sp)))
+        g = Polygon(big).buffer(0)
+        for sp in sps:
+            if sp is big:
+                continue
+            h = Polygon(sp).buffer(0)
+            g = g.difference(h) if (area(sp) > 0) != (area(big) > 0) else g.union(h)
+        return g
 
-    # the outline: every shape together, small gaps closed, and its top from
-    # the top of its left edge to the top of its right edge
-    polys = []
-    for c, subs in shapes:
-        for sp in subs:
-            if len(sp) >= 3 and abs(area(sp)) > 4:
-                pg = Polygon(sp)
-                polys.append(pg if pg.is_valid else pg.buffer(0))
-    U = unary_union(polys).buffer(2.5, join_style="mitre").buffer(-2.5, join_style="mitre")
+    geoms = [geom(subs) for c, subs in shapes]
+
+    # the outline: every shape together (the fault marks too, so the slots
+    # they leave are inside it), gaps and notches up to CLOSE px across
+    # closed (the pocket under the lip at the western fault among them), and
+    # its top from the top of its left edge to the top of its right edge
+    U = unary_union([g for g in geoms if g is not None]).buffer(CLOSE, join_style="round").buffer(-CLOSE, join_style="round")
     if U.geom_type == "MultiPolygon":
         U = max(U.geoms, key=lambda g: g.area)
     ring = list(U.exterior.coords)[:-1]
@@ -301,7 +322,98 @@ def main():
     arc1 = [ring[(iL + j) % n] for j in range(((iR - iL) % n) + 1)]
     arc2 = [ring[(iR + j) % n] for j in range(((iL - iR) % n) + 1)][::-1]
     top = arc1 if sum(p[1] for p in arc1) / len(arc1) < sum(p[1] for p in arc2) / len(arc2) else arc2
-    top = [(round(x, 1), round(y, 1)) for x, y in LineString(top).simplify(0.8).coords]
+
+    # the drawn outline round the top: thin shapes lying along it
+    band = LineString(top).buffer(RIMW)
+    rim = [g is not None and g.area > 0 and g.intersection(band).area / g.area >= 0.6 and g.area / g.length <= RIMT
+           for g in geoms]
+    # the fault marks, and the small dark bits drawn along them (their
+    # shadows and ticks), go too
+    marks = unary_union([g for (c, _), g in zip(shapes, geoms) if g is not None and is_fault(c)])
+    for i, ((c, _), g) in enumerate(zip(shapes, geoms)):
+        if g is not None and (is_fault(c) or (g.area < 400 and g.distance(marks) < 20)):
+            rim[i] = True
+
+    # the top smoothed: resampled every 2 px along its length, each point the
+    # gaussian mean of its neighbours, the ends kept where they are
+    L = LineString(top)
+    m = max(2, int(L.length / 2))
+    pts = [L.interpolate(i / m, normalized=True).coords[0] for i in range(m + 1)]
+    rad = int(3 * SIG / 2)
+    wts = [math.exp(-0.5 * (k * 2 / SIG) ** 2) for k in range(-rad, rad + 1)]
+    sm = []
+    for i in range(len(pts)):
+        sx = sy = sw = 0
+        for k in range(-rad, rad + 1):
+            x, y = pts[min(len(pts) - 1, max(0, i + k))]
+            sx += wts[k + rad] * x
+            sy += wts[k + rad] * y
+            sw += wts[k + rad]
+        sm.append((sx / sw, sy / sw))
+    sm[0], sm[-1] = pts[0], pts[-1]
+    top = list(LineString(sm).simplify(0.4).coords)
+
+    # the salt inside that line, and what in it no kept shape covers
+    P = Polygon(top + [(top[-1][0], 760), (top[0][0], 760)]).buffer(0)
+    inner = [i for i, g in enumerate(geoms) if g is not None and not rim[i]]
+    G = P.difference(unary_union([geoms[i] for i in inner]))
+    # each kept shape grows into it: seeds along the edge each shape shows
+    # (the part not hidden under the shapes drawn after it) near the gap,
+    # and each bit of the gap goes to the nearest seed's shape
+    near = G.buffer(30)
+    seeds, owner, seen = [], [], set()
+    above = None
+    for i in reversed(inner):
+        vis = geoms[i] if above is None else geoms[i].difference(above)
+        above = geoms[i] if above is None else above.union(geoms[i])
+        if vis.is_empty:
+            continue
+        edge = vis.boundary.intersection(near)
+        if edge.is_empty:
+            continue
+        for ln in getattr(edge, "geoms", [edge]):
+            if ln.length <= 0:
+                continue
+            k = max(1, int(ln.length / 3))
+            for j in range(k + 1):
+                q = ln.interpolate(j / k, normalized=True)
+                key = (round(q.x, 2), round(q.y, 2))
+                if key in seen:     # (a point two edges share: the one
+                    continue        # drawn on top keeps it)
+                seen.add(key)
+                seeds.append(q)
+                owner.append(i)
+    cells = voronoi_polygons(MultiPoint(seeds), extend_to=P.buffer(60), ordered=True)
+    grow = {}
+    for cell, i in zip(cells.geoms, owner):
+        grow.setdefault(i, []).append(cell)
+    fills = []
+    for i in inner:
+        if i not in grow:
+            continue
+        g = unary_union(grow[i]).intersection(G)
+        if g.area < 2:
+            continue
+        # a little over its own shape's edge, which is drawn over it
+        g = g.buffer(0.8, join_style="mitre").intersection(P.buffer(1.5))
+        polys = [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area >= 6]
+        subs = []
+        for q in polys:
+            q = orient(q.simplify(1.5), 1.0)   # (mostly hidden: a coarser line will do)
+            subs.append([(round(x), round(y)) for x, y in list(q.exterior.coords)[:-1]])
+            subs += [[(round(x), round(y)) for x, y in list(h.coords)[:-1]] for h in q.interiors]
+        subs = [sp for sp in subs if len(sp) >= 3]
+        if subs:
+            fills.append((shapes[i][0], subs))
+
+    kept = list(fills)
+    for i, (c, subs) in enumerate(shapes):
+        if rim[i]:
+            continue
+        ss = [[(round(x), round(y)) for x, y in simplify(sp)] for sp in subs if len(sp) >= 3 and abs(area(sp)) >= MINA]
+        if ss:
+            kept.append((c, ss))
+    top = [(round(x, 1), round(y, 1)) for x, y in top]
 
     # the data, each shape as "colour:x,y,dx,dy,...;..." (first point, then steps)
     def share(rx):
@@ -311,7 +423,7 @@ def main():
     ky = A / 3 / (1834 / 1600)
     cols, idx, enc = [], {}, []
     for c, subs in kept:
-        key = recolour(c) + ("f" if is_fault(c) else "")
+        key = recolour(c)
         if key not in idx:
             idx[key] = len(cols)
             cols.append(key)
@@ -327,15 +439,17 @@ def main():
         flat += [x, y]
     js = """/* The Zechstein salt under the North Sea drawing: the owner's own vector
    drawing of it (zechstein_vector_wrongcolor.svg), without the names traced
-   into it and the limestone band under it, in the colours of their colour
-   picture (its oil colour left out). Made by tools/zechstein-data.py; read
-   by subsurface.js.
+   into it, the limestone band under it, its fault marks and the outline
+   drawn round its top, in the colours of their colour picture (its oil
+   colour left out). Made by tools/zechstein-data.py; read by
+   subsurface.js.
    xmap: raw x -> share of the page's width (piecewise linear: the drawing at
    its own scale in the middle, its first and last few px stretched out past
    the page's edges); foot: the raw y of the salt's foot; ky: u (1/1600 of
-   the width) per raw px. colours: by index, "f" marking the fault marks.
-   shapes: "colour:x,y,dx,dy,...;x,y,..." per shape, "|" between shapes,
-   drawn in this order. top: its outline over the top, raw x,y pairs. */
+   the width) per raw px. colours: by index. shapes:
+   "colour:x,y,dx,dy,...;x,y,..." per shape, "|" between shapes, drawn in
+   this order (the fills where the outline and the fault marks were left
+   out come first). top: its outline over the top, smoothed, raw x,y pairs. */
 window.GEO_ZECHSTEIN = {
   xmap: %s,
   foot: %s, ky: %s,
