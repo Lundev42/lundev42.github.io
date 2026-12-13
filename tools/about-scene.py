@@ -206,12 +206,34 @@ ZENITH_Y = -430
 ATMOSPHERE = 2.3
 LIFT = 536
 ZENITH = {
-    "devonian": "#191d2b",      # dusk blue above the sunset
+    "devonian": "#151b34",      # deep dusk blue above the sunset
     "cretaceous": "#0f121a",
     "hadean": "#170b08",
     "cambrian": "#0a1619",      # teal night
     "quaternary": "#c9d2de",    # light theme: a cool, slightly darker blue-grey
 }
+# Periods whose dusk turns through rose and violet on its way up (vivid_mix):
+# how much more colourful their glow is, and how much colour the band
+# between glow and night gains
+VIVID = {"devonian": (1.08, 0.022)}
+
+# The light of the dusk (the owner's reference pictures of 2026-12-13: "a
+# vibrant atmosphere with more dynamic lighting"). The sun has just gone down
+# in the gap between Seceda and the Tre Cime (SUN, scene units), where the
+# pictures' sky glows most and towards which their lit faces turn. Behind the
+# land: a glow round it and soft rays fanning up from it (RAYS: angle in
+# degrees from straight up, positive to the right, width in degrees, length
+# in units, strength). Over the land: the ridges near it lit from behind (a soft rim
+# along the skyline, RIM units wide), a haze of its light over the far
+# mountains, and mist low in the valleys (MIST: centre, half width, half
+# height, strength). Each colour and strength is set per period in the page's
+# CSS (--atmo-*), so the light takes every period's own tint.
+SUN = (-80, 600)
+RAYS = [(-64, 5.0, 1050, 0.55), (-47, 3.0, 1200, 0.85), (-33, 6.5, 1300, 0.7), (-18, 3.5, 1150, 1.0),
+        (-5, 7.5, 1350, 0.75), (9, 3.0, 1200, 1.0), (21, 6.0, 1300, 0.7), (35, 3.0, 1100, 0.9),
+        (49, 5.0, 1200, 0.65), (63, 3.5, 1000, 0.55)]
+RIM = 7
+MIST = [(-650, 770, 650, 50, 0.9), (420, 815, 800, 55, 1.0), (1500, 860, 600, 50, 0.8)]
 
 
 # ── colour ────────────────────────────────────────────────────────────────
@@ -469,6 +491,28 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
+def vivid_mix(sky, zen, s, glow, bump):
+    """The dusk sky of a period, vivid (the owner's reference pictures): from
+    the glow over the horizon up to the night colour the hue turns through
+    rose and violet instead of fading through grey, as at a real dusk. The
+    glow is GLOW times as colourful; the band in between gets BUMP more
+    chroma at its middle. sky: OKLab field, zen: OKLab, s: 0 at the
+    horizon, 1 at the zenith."""
+    L1, a1, b1 = sky[..., 0], sky[..., 1], sky[..., 2]
+    C1, h1 = np.hypot(a1, b1) * glow, np.degrees(np.arctan2(b1, a1))
+    L2, C2 = zen[0], float(np.hypot(zen[1], zen[2]))
+    h2 = float(np.degrees(np.arctan2(zen[2], zen[1])))
+    # warm hues (orange, red) go down through rose and magenta to the blue;
+    # hues already close to it take the short way
+    d = (h2 - h1) % 360 - 360
+    d = np.where(d < -220, d + 360, d)
+    t = smoothstep(s)
+    L = L1 * (1 - t) + L2 * t
+    C = C1 * (1 - t) + C2 * t + bump * np.sin(np.pi * t)
+    h = np.radians(h1 + d * t)
+    return np.stack([L, C * np.cos(h), C * np.sin(h)], -1)
+
+
 def sky_images(field):
     x0, x1 = X0, W - SHIFT
     y0, y1 = TOP - EXT, H
@@ -491,7 +535,10 @@ def sky_images(field):
     out = {}
     for th in THEMES:
         sky = sky_map(th, base)
-        img = sky * (1 - s) + hex_lab(ZENITH[th]) * s
+        if th in VIVID:
+            img = vivid_mix(sky, hex_lab(ZENITH[th]), s[..., 0], *VIVID[th])
+        else:
+            img = sky * (1 - s) + hex_lab(ZENITH[th]) * s
         rgb = np.clip(np.round(oklab_to_srgb(img.reshape(-1, 3))), 0, 255).reshape(fh, fw, 3).astype(np.uint8)
         _, png = cv2.imencode(".png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 9])
         out[th] = base64.b64encode(png.tobytes()).decode()
@@ -739,6 +786,65 @@ def build():
     return parts, colours, skies, box
 
 
+def atmosphere():
+    """The dusk's light (SUN, RAYS, RIM, MIST): its gradients and filters,
+    the layers drawn behind the land, and the layers drawn over it."""
+    sx, sy = SUN
+    stops = lambda name, n: "".join(f'<stop class="{name}-{i}" offset="{o}"/>' for i, o in enumerate(n))
+    defs = [
+        # the glow round the sun: a bright core, a wide warm bloom
+        f'<radialGradient id="about-sun" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1500" '
+        f'gradientTransform="translate({sx} {sy}) scale(1 0.5) translate({-sx} {-sy})">'
+        + stops("sun", (0, 0.07, 0.2, 0.42, 0.7, 1)) + "</radialGradient>",
+        # the rays fade out away from the sun
+        f'<radialGradient id="about-ray" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1350">'
+        + stops("ray", (0, 0.25, 0.6, 1)) + "</radialGradient>",
+        # how strongly the land near the sun takes its light: most at the
+        # sun, nothing far off to the sides or down in the foreground
+        f'<radialGradient id="about-near" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="2300" '
+        f'gradientTransform="translate({sx} {sy}) scale(1 0.24) translate({-sx} {-sy})">'
+        '<stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.7"/>'
+        '<stop offset="0.62" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        "</radialGradient>",
+        f'<mask id="about-near-mask" maskUnits="userSpaceOnUse" x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}">'
+        f'<rect x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}" fill="url(#about-near)"/></mask>',
+        # the haze of the sun's light over the far mountains
+        f'<radialGradient id="about-haze" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy + 90}" r="1700" '
+        f'gradientTransform="translate({sx} {sy + 90}) scale(1 0.3) translate({-sx} {-sy - 90})">'
+        + stops("haze", (0, 0.35, 1)) + "</radialGradient>",
+        # mist: a soft band, densest in its middle
+        '<radialGradient id="about-mist">' + stops("mist", (0, 0.5, 1)) + "</radialGradient>",
+        # soft edges for the rays
+        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="26"/></filter>',
+        # the land lit from behind: a soft band just inside its skyline and
+        # a glow just outside it, in the light's colour
+        f'<filter id="about-rim" filterUnits="userSpaceOnUse" x="{X0 - 50}" y="{TOP - 600}" width="{W - SHIFT - X0 + 100}" '
+        f'height="{H - TOP + 800}" color-interpolation-filters="sRGB">'
+        f'<feGaussianBlur in="SourceAlpha" stdDeviation="{RIM}" result="b"/>'
+        '<feComposite in="SourceAlpha" in2="b" operator="out" result="inner"/>'
+        '<feComposite in="b" in2="SourceAlpha" operator="out" result="outer"/>'
+        '<feComponentTransfer in="outer" result="halo"><feFuncA type="linear" slope="0.45"/></feComponentTransfer>'
+        '<feMerge result="edge"><feMergeNode in="inner"/><feMergeNode in="inner"/><feMergeNode in="halo"/></feMerge>'
+        '<feFlood class="rim-flood"/><feComposite in2="edge" operator="in"/></filter>',
+    ]
+    back = ['<g class="atmo atmo-back">',
+            f'<rect class="sun" x="{X0}" y="{TOP - 1500}" width="{W - SHIFT - X0}" height="{H - TOP + 1500}" fill="url(#about-sun)"/>',
+            '<g class="rays" filter="url(#about-soft)">']
+    for ang, wid, ln, a in RAYS:
+        a0, a1 = np.radians(ang - wid / 2), np.radians(ang + wid / 2)
+        p0 = (sx + ln * np.sin(a0), sy - ln * np.cos(a0))
+        p1 = (sx + ln * np.sin(a1), sy - ln * np.cos(a1))
+        back.append(f'<path d="M{sx},{sy} L{p0[0]:.0f},{p0[1]:.0f} L{p1[0]:.0f},{p1[1]:.0f} Z" fill="url(#about-ray)" opacity="{a}"/>')
+    back += ["</g>", "</g>"]
+    front = ['<g class="atmo atmo-front">',
+             '<use class="rim" href="#about-land" filter="url(#about-rim)" mask="url(#about-near-mask)"/>',
+             f'<rect class="haze" x="{X0}" y="{TOP}" width="{W - SHIFT - X0}" height="{H - TOP}" fill="url(#about-haze)"/>']
+    for k, (mx, my, rx, ry, a) in enumerate(MIST):
+        front.append(f'<ellipse class="mist" cx="{mx}" cy="{my}" rx="{rx}" ry="{ry}" fill="url(#about-mist)" opacity="{a}"/>')
+    front.append("</g>")
+    return defs, back, front
+
+
 def svg_markup(parts, skies, box):
     vb = f"{X0} {TOP} {W - SHIFT - X0} {H - TOP}"
     bx, by, bw, bh = box
@@ -889,12 +995,15 @@ def edited_markup(skies, box):
     body = body[:1] + before + body[1:-1] + after + body[-1:]
     vb = f"{X0} {TOP} {W - SHIFT - X0} {H - TOP}"
     bx, by, bw, bh = box
+    a_defs, a_back, a_front = atmosphere()
     lines = [f'<svg class="about-scene" viewBox="{vb}" preserveAspectRatio="xMidYMax slice" '
-             'aria-hidden="true" focusable="false">', "<defs>"] + defs + ["</defs>"]
+             'aria-hidden="true" focusable="false">', "<defs>"] + defs + a_defs + ["</defs>"]
     for th in THEMES:
         lines.append(f'<image class="sky sky-{th}" x="{bx}" y="{by}" width="{bw}" height="{bh}" '
                      f'preserveAspectRatio="none" href="data:image/png;base64,{skies[th]}"/>')
-    lines += body + ["</svg>"]
+    # the land gets an id, so the light over it can follow its skyline
+    body[0] = body[0].replace('<g class="land"', '<g class="land" id="about-land"', 1)
+    lines += a_back + body + a_front + ["</svg>"]
     colours = {c: {th: theme_colour(th, fill) for th in THEMES} for fill, c in classes.items()}
     return "\n".join(lines), colours
 

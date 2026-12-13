@@ -1416,6 +1416,69 @@ test.describe("About me mountain background", () => {
     };
   }
 
+  // the owner's reference pictures (2026-12-13): "a vibrant atmosphere with
+  // more dynamic lighting"
+  test("the dusk has its light: a glow where the sun went down, soft rays, the ridges lit from behind, mist, and stars in the dark of the sky but never behind the text", async ({ page }) => {
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    const scene = page.locator("#om-meg .about-scene");
+    await expect(scene.locator(".atmo-back rect.sun")).toHaveCount(1);
+    expect(await scene.locator(".atmo-back .rays path").count()).toBeGreaterThanOrEqual(8);
+    await expect(scene.locator(".atmo-front use.rim")).toHaveAttribute("href", "#about-land");
+    expect(await scene.locator(".atmo-front .mist").count()).toBeGreaterThanOrEqual(2);
+    // the light lies behind the land (glow, rays) and over it (rim, haze, mist)
+    const order = await page.evaluate(() => {
+      const kids = Array.from(document.querySelector("#om-meg .about-scene").children).map((e) => e.getAttribute("class") || e.tagName);
+      return [kids.indexOf("atmo atmo-back"), kids.indexOf("land"), kids.indexOf("atmo atmo-front")];
+    });
+    expect(order[0]).toBeLessThan(order[1]);
+    expect(order[1]).toBeLessThan(order[2]);
+    // stars: in the dark periods, none in the light one, none on phones
+    const stars = page.locator("#om-meg .about-stars");
+    await expect(stars).toHaveAttribute("aria-hidden", "true");
+    expect(parseFloat(await stars.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.3);
+    // they stay above the highest tower
+    const r = await page.evaluate(() => ({ stars: document.querySelector("#om-meg .about-stars").getBoundingClientRect().bottom, land: document.querySelector("#om-meg .about-scene g.land").getBoundingClientRect().top }));
+    expect(r.stars).toBeLessThanOrEqual(r.land);
+    // and none of them lies behind the text: with only the stars showing (the
+    // picture, its fade and the words hidden, the section black), nothing
+    // lights up round the text, while the sky beside it has its stars
+    const box = await page.evaluate(() => {
+      const st = document.createElement("style");
+      st.textContent = "#om-meg{background:#000!important}#om-meg::after{display:none!important}#om-meg .about-scene{visibility:hidden!important}#om-meg h2,#om-meg p,#om-meg a,#om-meg .scene-caption{visibility:hidden!important}";
+      document.head.appendChild(st);
+      document.querySelector("#om-meg").scrollIntoView({ block: "start" });
+      const bs = [];
+      document.querySelectorAll("#om-meg h2, #om-meg p").forEach((el) => { const rg = document.createRange(); rg.selectNodeContents(el); Array.from(rg.getClientRects()).forEach((b) => bs.push(b)); });
+      return { l: Math.min(...bs.map((b) => b.left)) - 8, r: Math.max(...bs.map((b) => b.right)) + 8, t: Math.min(...bs.map((b) => b.top)) - 8, b: Math.max(...bs.map((b) => b.bottom)) + 8, stars: document.querySelector("#om-meg .about-stars").getBoundingClientRect().bottom };
+    });
+    await page.waitForTimeout(300);
+    const lit = await page.evaluate(async ({ shot, box }) => {
+      const pic = new Image();
+      pic.src = "data:image/png;base64," + shot;
+      await pic.decode();
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      ctx.canvas.width = pic.width;
+      ctx.canvas.height = pic.height;
+      ctx.drawImage(pic, 0, 0);
+      const count = (x, y, w, h) => {
+        const d = ctx.getImageData(Math.max(0, Math.round(x)), Math.max(0, Math.round(y)), Math.round(w), Math.round(h)).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++;
+        return n;
+      };
+      return { behind: count(box.l, box.t, box.r - box.l, box.b - box.t), beside: count(box.r + 120, 0, pic.width - box.r - 120, Math.min(box.stars, pic.height)) };
+    }, { shot: (await page.screenshot()).toString("base64"), box });
+    expect(lit.behind, JSON.stringify(lit)).toBe(0);
+    expect(lit.beside, JSON.stringify(lit)).toBeGreaterThan(10);
+    await page.evaluate(() => document.head.lastElementChild.remove());
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "quaternary"));
+    await expect(stars).toHaveCSS("opacity", "0");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(stars).toBeHidden();
+  });
+
   test("is the hand-off picture over a smooth sky, hidden from screen readers", async ({ page }) => {
     await page.goto(PAGE_URL);
     const svg = page.locator("#om-meg svg.about-scene");
