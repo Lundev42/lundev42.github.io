@@ -12,8 +12,10 @@
   padding-top: 96px;
 }
 
+/* every other section a shade apart, coming and going softly instead of
+   at a hard edge, so the sections flow into each other */
 .page-section.alt {
-  background: var(--bg-secondary);
+  background: linear-gradient(to bottom, transparent, var(--bg-secondary) 150px, var(--bg-secondary) calc(100% - 150px), transparent);
 }
 
 .page-inner {

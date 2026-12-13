@@ -1972,39 +1972,40 @@
 
     /* ── Bakgrunn: soft pools of coloured light, like the northern lights,
        drifting slowly behind the text (they hold still when the visitor
-       has asked for less motion). Colours follow the colour theme. ── */
+       has asked for less motion). Colours follow the colour theme; since
+       December 2026 a good deal stronger, for a more vivid air. ── */
     #bakgrunn {
       position: relative;
       isolation: isolate;
       /* its heading close under the faded foot of the About picture */
       padding-top: 56px;
-      --aurora-1: rgba(99, 132, 255, 0.23);
-      --aurora-2: rgba(167, 139, 250, 0.17);
-      --aurora-3: rgba(32, 178, 150, 0.15);
+      --aurora-1: rgba(99, 132, 255, 0.32);
+      --aurora-2: rgba(167, 139, 250, 0.24);
+      --aurora-3: rgba(32, 178, 150, 0.21);
     }
 
     [data-theme="hadean"] #bakgrunn {
-      --aurora-1: rgba(255, 122, 61, 0.22);
-      --aurora-2: rgba(239, 68, 68, 0.17);
-      --aurora-3: rgba(255, 193, 94, 0.15);
+      --aurora-1: rgba(255, 122, 61, 0.31);
+      --aurora-2: rgba(239, 68, 68, 0.24);
+      --aurora-3: rgba(255, 193, 94, 0.21);
     }
 
     [data-theme="cambrian"] #bakgrunn {
-      --aurora-1: rgba(79, 207, 138, 0.21);
-      --aurora-2: rgba(45, 170, 200, 0.18);
-      --aurora-3: rgba(181, 227, 107, 0.12);
+      --aurora-1: rgba(79, 207, 138, 0.29);
+      --aurora-2: rgba(45, 170, 200, 0.25);
+      --aurora-3: rgba(181, 227, 107, 0.17);
     }
 
     [data-theme="devonian"] #bakgrunn {
-      --aurora-1: rgba(238, 176, 79, 0.18);
-      --aurora-2: rgba(194, 97, 40, 0.2);
-      --aurora-3: rgba(255, 215, 137, 0.13);
+      --aurora-1: rgba(238, 176, 79, 0.25);
+      --aurora-2: rgba(194, 97, 40, 0.28);
+      --aurora-3: rgba(255, 215, 137, 0.18);
     }
 
     [data-theme="quaternary"] #bakgrunn {
-      --aurora-1: rgba(59, 84, 199, 0.16);
-      --aurora-2: rgba(124, 108, 240, 0.14);
-      --aurora-3: rgba(30, 170, 140, 0.15);
+      --aurora-1: rgba(59, 84, 199, 0.22);
+      --aurora-2: rgba(124, 108, 240, 0.2);
+      --aurora-3: rgba(30, 170, 140, 0.21);
     }
 
     .aurora {
@@ -2074,6 +2075,55 @@
       0% { transform: translate3d(0, 0, 0) scale(1); }
       50% { transform: translate3d(-6%, 5%, 0) scale(1.1); }
       100% { transform: translate3d(5%, -4%, 0) scale(0.94); }
+    }
+
+    /* ── The page's atmosphere (--air-top and --air-deep in site.css): the
+       About picture's foot sinks into its theme's dusk, Bakgrunn begins in
+       that dusk and eases slowly into the page's colour, and at its foot
+       sinks into warm earth; Ta kontakt's band comes and goes softly, and
+       the gneiss behind it fades into the earth the footer stands on. Each
+       gradient is eased, so neither end shows as a line. ── */
+    @supports (color: color-mix(in oklab, red 50%, blue)) {
+      #om-meg::after {
+        background: var(--air-top);
+      }
+
+      #bakgrunn {
+        background-image:
+          linear-gradient(to bottom,
+            var(--air-top) 0,
+            color-mix(in oklab, var(--air-top) 80%, transparent) 170px,
+            color-mix(in oklab, var(--air-top) 52%, transparent) 340px,
+            color-mix(in oklab, var(--air-top) 24%, transparent) 510px,
+            color-mix(in oklab, var(--air-top) 7%, transparent) 660px,
+            transparent 780px),
+          linear-gradient(to top,
+            var(--air-deep) 0,
+            color-mix(in oklab, var(--air-deep) 70%, transparent) 300px,
+            color-mix(in oklab, var(--air-deep) 30%, transparent) 600px,
+            transparent 900px);
+        background-size: 100% 780px, 100% 900px;
+        background-position: top, bottom;
+        background-repeat: no-repeat;
+      }
+
+      #kontakt {
+        background: linear-gradient(to bottom, var(--air-deep), var(--bg-secondary) 160px, var(--bg-secondary) calc(100% - 160px), var(--air-deep));
+      }
+
+      /* (a pixel past Ta kontakt's foot: the gneiss is drawn to a whole
+         pixel, a hair taller than the section) */
+      .geo-on #kontakt::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 121px;
+        pointer-events: none;
+        background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--air-deep) 25%, transparent) 30%, color-mix(in oklab, var(--air-deep) 62%, transparent) 60%, color-mix(in oklab, var(--air-deep) 90%, transparent) 85%, var(--air-deep));
+      }
     }
 
     /* ── Jobberfaring starts with a clear break: as far below the courses

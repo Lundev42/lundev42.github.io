@@ -32,6 +32,11 @@
   color-scheme: dark;
   --bg-primary: #0f1117;
   --bg-secondary: #181a20;
+  /* the air the page stands in (see "The page's atmosphere" below): the
+     dusk the About picture sinks into, which Bakgrunn and every subpage
+     begin in, and the warm earth each page ends in */
+  --air-top: #121630;
+  --air-deep: #13120f;
   --text-primary: #c0c8d8;
   --text-secondary: #a0a8c0;
   --text-muted: #9ca3b8;
@@ -73,6 +78,8 @@
   color-scheme: light;
   --bg-primary: #d6dae1;
   --bg-secondary: #cdd2da;
+  --air-top: #ced4e4;
+  --air-deep: #dbd6cd;
   /* (its text a shade darker than on the old paler grey, to keep it as
      easy to read) */
   --text-primary: #1f2329;
@@ -103,6 +110,8 @@
   color-scheme: dark;
   --bg-primary: #17130e;
   --bg-secondary: #211a12;
+  --air-top: #1c1522;
+  --air-deep: #1e140b;
   --text-primary: #ddd2c2;
   --text-secondary: #c9bba7;
   --text-muted: #b9a993;
@@ -126,6 +135,8 @@
   color-scheme: dark;
   --bg-primary: #160c0a;
   --bg-secondary: #21110d;
+  --air-top: #1b0d16;
+  --air-deep: #200e07;
   --text-primary: #e6d3ca;
   --text-secondary: #d2b6a9;
   --text-muted: #c4a597;
@@ -149,6 +160,8 @@
   color-scheme: dark;
   --bg-primary: #0c1612;
   --bg-secondary: #13211b;
+  --air-top: #0a1a1f;
+  --air-deep: #121a0f;
   --text-primary: #c6d9ce;
   --text-secondary: #a5c0b1;
   --text-muted: #98b3a5;
@@ -177,6 +190,9 @@
 }
 
 html {
+  /* at least as tall as the window, so the page's atmosphere (below) also
+     reaches the window's foot on a page shorter than the window */
+  min-height: 100%;
   scroll-behavior: smooth;
   /* Keep in-page anchor targets clear of the fixed navigation bar */
   scroll-padding-top: var(--nav-height);
@@ -196,6 +212,35 @@ body {
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   transition: background-color var(--duration-state) var(--ease-out-quart), color var(--duration-state) var(--ease-out-quart);
+}
+
+/* ── The page's atmosphere: each page begins in the air of its theme's
+   dusk (--air-top) and ends in warm earth (--air-deep), each eased into
+   the page's own colour over a long way, so no line shows anywhere. On the
+   home page the top lies under the hero photo and Bakgrunn carries the
+   dusk on from the About picture (index.html). ── */
+@supports (color: color-mix(in oklab, red 50%, blue)) {
+  body {
+    /* two layers, so on a short page they blend instead of meeting; the
+       footer stands on the earth itself */
+    background-image:
+      linear-gradient(to bottom,
+        var(--air-top) 0,
+        color-mix(in oklab, var(--air-top) 80%, transparent) 180px,
+        color-mix(in oklab, var(--air-top) 52%, transparent) 360px,
+        color-mix(in oklab, var(--air-top) 24%, transparent) 540px,
+        color-mix(in oklab, var(--air-top) 7%, transparent) 700px,
+        transparent 820px),
+      linear-gradient(to top,
+        var(--air-deep) 0,
+        var(--air-deep) 120px,
+        color-mix(in oklab, var(--air-deep) 70%, transparent) 340px,
+        color-mix(in oklab, var(--air-deep) 30%, transparent) 580px,
+        transparent 820px);
+    background-size: 100% 820px;
+    background-position: top, bottom;
+    background-repeat: no-repeat;
+  }
 }
 
 img,
@@ -572,7 +617,7 @@ footer {
   padding: 28px 24px;
   font-size: 0.8rem;
   color: var(--text-muted);
-  border-top: 1px solid var(--nav-border);
+  /* no line over it: the page fades into the earth it stands on */
 }
 
 footer .footer-sep {

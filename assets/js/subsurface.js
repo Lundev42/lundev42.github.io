@@ -530,6 +530,10 @@
   /* ── drawing ── */
   var lastSig = "";
   function build() {
+    // a window a few pixels wide is no real screen (a browser can report one
+    // for a moment, e.g. while it captures the whole page as a picture): the
+    // drawing stays as it is rather than being taken down and built again
+    if (built && window.innerWidth < 200) return;
     if (phone.matches || !clipOK) { clear(); return; }
     var m = measure();
     if (!m) { clear(); return; }

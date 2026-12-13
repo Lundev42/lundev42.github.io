@@ -1653,7 +1653,9 @@ test.describe("About me mountain background", () => {
 
   // the owner: "The mountains in about me should slowly fade ... the
   // foreground just gradually fades and disappears ... completely natural
-  // ... right before the background text"
+  // ... right before the background text". Since December 2026 the colour
+  // it fades into is the theme's dusk air (--air-top), which Bakgrunn
+  // begins in.
   for (const period of ["devonian", "quaternary"]) {
     test(`the picture's foot fades slowly into the page's colour, with no line anywhere, and is gone where Bakgrunn begins, a little above its heading (${period})`, async ({ page }) => {
       await page.setViewportSize({ width: 1834, height: 1000 });
@@ -1663,7 +1665,7 @@ test.describe("About me mountain background", () => {
       const m = await page.evaluate(() => {
         const om = document.querySelector("#om-meg").getBoundingClientRect(), h2 = document.querySelector("#bakgrunn h2").getBoundingClientRect();
         const svg = document.querySelector("#om-meg .about-scene").getBoundingClientRect(), cap = document.querySelector("#om-meg .scene-caption").getBoundingClientRect();
-        return { foot: om.bottom + scrollY, h2Top: h2.top + scrollY, picH: svg.height, capLeft: cap.left, page: getComputedStyle(document.body).backgroundColor };
+        return { foot: om.bottom + scrollY, h2Top: h2.top + scrollY, picH: svg.height, capLeft: cap.left, page: getComputedStyle(document.querySelector("#om-meg"), "::after").backgroundColor };
       });
       expect(m.h2Top - m.foot, JSON.stringify(m)).toBeGreaterThan(30);
       expect(m.h2Top - m.foot, JSON.stringify(m)).toBeLessThan(80);
@@ -1696,7 +1698,11 @@ test.describe("About me mountain background", () => {
           out.push({ up, off: off / (3 * w), step: under ? step / (3 * w) : 0 });
           under = d;
         }
-        return { fade, out };
+        // and Bakgrunn begins in that same colour: no seam where they meet
+        const below = ctx.getImageData(0, Math.round(top) + 2, w, 1).data;
+        let seam = 0;
+        for (let i = 0; i < below.length; i += 4) seam += Math.abs(below[i] - bg[0]) + Math.abs(below[i + 1] - bg[1]) + Math.abs(below[i + 2] - bg[2]);
+        return { fade, out, seam: seam / (3 * w) };
       }, { shot, m, top });
       const at = (f) => rows.out[Math.min(rows.out.length - 1, Math.max(0, Math.round(f * rows.fade) - 2))];
       const where = JSON.stringify([at(0), at(0.1), at(0.25), at(0.5), at(0.75), at(1.3)]);
@@ -1709,8 +1715,131 @@ test.describe("About me mountain background", () => {
       expect(at(1.3).off, where).toBeGreaterThan(12);
       // no line across: each row much like the one under it
       expect(Math.max(...rows.out.slice(0, rows.fade).map((r) => r.step)), where).toBeLessThan(4);
+      expect(rows.seam, where).toBeLessThan(2.5);
     });
   }
+});
+
+test.describe("The page's atmosphere", () => {
+  // the owner: "I want the entire website to have a more vibrant feel, to
+  // like you are in like an atmosphere type thing, that all the sections
+  // fit nicely together with some sort of color gradient, or just that it
+  // looks natural."
+
+  // mean colour of each asked-for row of the window, between x0 and x1
+  async function rowMeans(page, x0, x1, ys) {
+    const shot = (await page.screenshot()).toString("base64");
+    return page.evaluate(async ({ shot, x0, x1, ys }) => {
+      const pic = new Image();
+      pic.src = "data:image/png;base64," + shot;
+      await pic.decode();
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      ctx.canvas.width = pic.width;
+      ctx.canvas.height = pic.height;
+      ctx.drawImage(pic, 0, 0);
+      return ys.map((y) => {
+        const d = ctx.getImageData(x0, Math.round(y), x1 - x0, 1).data;
+        const s = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+        return s.map((v) => v / (x1 - x0));
+      });
+    }, { shot, x0, x1, ys });
+  }
+  const off = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+
+  async function colours(page) {
+    return page.evaluate(() => {
+      const rgb = (v) => {
+        const i = document.createElement("i");
+        i.style.color = v;
+        document.body.appendChild(i);
+        const c = getComputedStyle(i).color.match(/[\d.]+/g).slice(0, 3).map(Number);
+        i.remove();
+        return c;
+      };
+      const root = getComputedStyle(document.documentElement);
+      return { top: rgb(root.getPropertyValue("--air-top")), deep: rgb(root.getPropertyValue("--air-deep")), page: rgb(getComputedStyle(document.body).backgroundColor), alt: rgb(root.getPropertyValue("--bg-secondary")) };
+    });
+  }
+
+  for (const period of ["devonian", "quaternary"]) {
+    test(`Bakgrunn begins in the dusk the About picture sinks into and eases slowly into the page's colour, and the page ends in warm earth with no line above the footer (${period})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1834, height: 1000 });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, period);
+      await page.goto(PAGE_URL);
+      await expect(page.locator("html")).toHaveClass(/geo-on/);
+      // (the drifting pools of light held out of the way)
+      await page.addStyleTag({ content: ".aurora { visibility: hidden; }" });
+      const c = await colours(page);
+      expect(off(c.top, c.page), JSON.stringify(c)).toBeGreaterThan(3);
+      await expect(page.locator("footer")).toHaveCSS("border-top-width", "0px");
+
+      // from the About picture's foot down through Bakgrunn's first 900 px,
+      // left of the text
+      const bak = await page.evaluate(() => document.getElementById("bakgrunn").getBoundingClientRect().top + scrollY);
+      await page.evaluate((y) => window.scrollTo(0, y - 90), bak);
+      await page.waitForTimeout(300);
+      const at = await page.evaluate(() => document.getElementById("bakgrunn").getBoundingClientRect().top);
+      const ys = Array.from({ length: 900 }, (_, i) => at + i);
+      const rows = await rowMeans(page, 0, 60, [at - 2, ...ys]);
+      const where = JSON.stringify({ c, foot: rows[0], top: rows[1], mid: rows[400], low: rows[880] });
+      expect(off(rows[0], c.top), where).toBeLessThan(2.5);
+      expect(off(rows[1], c.top), where).toBeLessThan(2.5);
+      expect(off(rows[880], c.page), where).toBeLessThan(2);
+      expect(off(rows[1], c.page) - off(rows[400], c.page), where).toBeGreaterThan(1);
+      let step = 0;
+      for (let i = 1; i < rows.length; i++) step = Math.max(step, off(rows[i], rows[i - 1]));
+      expect(step, where).toBeLessThan(1.5);
+
+      // the gneiss behind Ta kontakt fades into the earth the footer stands on
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const kb = await page.evaluate(() => document.getElementById("kontakt").getBoundingClientRect().bottom);
+      const [k100, k30, k1, f1] = await rowMeans(page, 0, 400, [kb - 100, kb - 30, kb - 1, kb + 1]);
+      const foot = JSON.stringify({ c, k100, k30, k1, f1 });
+      expect(off(k1, c.deep), foot).toBeLessThan(3);
+      expect(off(f1, k1), foot).toBeLessThan(2.5);
+      expect(off(k30, c.deep), foot).toBeLessThan(off(k100, c.deep));
+      expect(off(k1, c.deep), foot).toBeLessThan(off(k30, c.deep));
+    });
+  }
+
+  test("on a phone Bakgrunn, Ta kontakt and the footer meet with no line between them", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    await page.addStyleTag({ content: ".aurora { visibility: hidden; }" });
+    const c = await colours(page);
+    for (const edge of ["top", "bottom"]) {
+      await page.evaluate((e) => {
+        const r = document.getElementById("kontakt").getBoundingClientRect();
+        window.scrollTo(0, (e === "top" ? r.top : r.bottom) + scrollY - 400);
+      }, edge);
+      await page.waitForTimeout(250);
+      const y = await page.evaluate((e) => document.getElementById("kontakt").getBoundingClientRect()[e], edge);
+      const [above, below] = await rowMeans(page, 0, 12, [y - 2, y + 1]);
+      expect(off(above, below), `${edge} ${JSON.stringify({ c, above, below })}`).toBeLessThan(2.5);
+    }
+  });
+
+  test("on the subpages every other section comes and goes softly, and the page begins in the dusk", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto("/geologi.html");
+    const c = await colours(page);
+    const [first] = await rowMeans(page, 0, 40, [70]);
+    expect(off(first, c.top), JSON.stringify({ c, first })).toBeLessThan(3);
+    await page.evaluate(() => window.scrollTo(0, document.getElementById("bergarter").getBoundingClientRect().top + scrollY - 300));
+    await page.waitForTimeout(250);
+    const y = await page.evaluate(() => document.getElementById("bergarter").getBoundingClientRect().top);
+    const [above, below, inside] = await rowMeans(page, 0, 40, [y - 2, y + 1, y + 400]);
+    const where = JSON.stringify({ c, above, below, inside });
+    expect(off(above, below), where).toBeLessThan(1.5);
+    expect(off(inside, c.alt), where).toBeLessThan(2);
+  });
 });
 
 test.describe("No cursor spotlight", () => {
