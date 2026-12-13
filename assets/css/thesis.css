@@ -23,8 +23,27 @@
 
 /* ── Where to read the thesis ── */
 .thesis-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   max-width: 720px;
-  margin-bottom: 32px;
+  margin-bottom: 36px;
+  padding: 14px 18px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+}
+
+.thesis-banner svg {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .thesis-banner p {

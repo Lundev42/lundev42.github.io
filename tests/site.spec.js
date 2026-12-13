@@ -61,6 +61,17 @@ test.describe("Bachelor thesis explainer", () => {
     await expect(link).toHaveAttribute("href", NVA);
   });
 
+  test("the link to the full thesis sits in its highlighted box with the document icon, as before the cleanup", async ({ page }) => {
+    await page.goto(BACHELOR_URL);
+    const banner = page.locator(".thesis-banner");
+    await expect(banner.locator("svg")).toHaveCount(1);
+    await expect(banner).toHaveCSS("display", "flex");
+    await expect(banner).toHaveCSS("border-top-style", "solid");
+    await expect(banner).toHaveCSS("border-top-width", "1px");
+    expect(await banner.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    expect(parseFloat(await banner.evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(6);
+  });
+
   test("the story runs from the big picture to the glossary", async ({ page }) => {
     await page.goto(BACHELOR_URL);
     const ids = await page.locator("main > section").evaluateAll((s) => s.map((x) => x.id));
