@@ -2197,8 +2197,8 @@
     #bakgrunn,
     #kontakt {
       /* how strongly the rock colours show over the page */
-      --geo-a: 0.13;
-      --geo-a-res: 0.26;
+      --geo-a: 0.18;
+      --geo-a-res: 0.3;
       --geo-a-salt: 1;
       --geo-a-tight: 0.4;
       --geo-hi: rgba(255, 255, 255, 0.025);
@@ -2245,8 +2245,30 @@
       --geo-gn-a: rgba(0, 0, 0, 0.3);
       --geo-gn-b: rgba(222, 184, 150, 0.14);
       --geo-gn-c: rgba(242, 176, 150, 0.2);
-      --geo-a-rot: 0.2;
+      --geo-a-rot: 0.24;
       --geo-rift: rgba(6, 4, 2, 0.62);
+      /* the rock's texture: laminae, grit, bricks, cracks, speckles, the
+         lines where the units meet, the Rotliegend's cross-bedding and the
+         gneiss's grains */
+      --geo-lam-d: rgba(0, 0, 0, 0.34);
+      --geo-lam-l-a: 0.22;
+      --geo-contact: rgba(0, 0, 0, 0.5);
+      --geo-grit-d: rgba(0, 0, 0, 0.55);
+      --geo-grit-l: rgba(255, 238, 205, 0.4);
+      --geo-grit-streak-a: 0.2;
+      --geo-brick-bed: rgba(0, 0, 0, 0.42);
+      --geo-brick-l: rgba(255, 255, 255, 0.05);
+      --geo-brick-d: rgba(0, 0, 0, 0.12);
+      --geo-crack: rgba(0, 0, 0, 0.5);
+      --geo-spk-ink: #000;
+      --geo-spk-pale: #fff0d2;
+      --geo-spk-a: 0.5;
+      --geo-xb: rgba(0, 0, 0, 0.26);
+      --geo-xb-l: rgba(255, 205, 170, 0.12);
+      --geo-xb-set: rgba(0, 0, 0, 0.36);
+      --geo-grain-a: 0.5;
+      --geo-grain-d: rgba(0, 0, 0, 0.75);
+      --geo-grain-l: #d9b896;
       /* the rocks, roughly in the colours of the geological time scale;
          the Ekofisk Fm red, the Tor Fm blue and the salt white */
       --c-nordland: #ffe36e;
@@ -2318,6 +2340,25 @@
       --geo-a-rot: 0.36;
       --geo-rift: rgba(40, 24, 12, 0.62);
       --c-tight: #6e6555;
+      --geo-lam-d: rgba(28, 34, 46, 0.2);
+      --geo-lam-l-a: 0.5;
+      --geo-contact: rgba(28, 34, 46, 0.38);
+      --geo-grit-d: rgba(28, 34, 46, 0.42);
+      --geo-grit-l: rgba(255, 255, 255, 0.7);
+      --geo-grit-streak-a: 0.45;
+      --geo-brick-bed: rgba(28, 34, 46, 0.3);
+      --geo-brick-l: rgba(255, 255, 255, 0.2);
+      --geo-brick-d: rgba(28, 34, 46, 0.06);
+      --geo-crack: rgba(28, 34, 46, 0.38);
+      --geo-spk-ink: #1c222e;
+      --geo-spk-pale: #fff;
+      --geo-spk-a: 0.4;
+      --geo-xb: rgba(60, 30, 16, 0.22);
+      --geo-xb-l: rgba(255, 245, 235, 0.35);
+      --geo-xb-set: rgba(60, 30, 16, 0.3);
+      --geo-grain-a: 0.45;
+      --geo-grain-d: rgba(60, 40, 24, 0.6);
+      --geo-grain-l: #fff;
     }
 
     .geo-scene {
@@ -2425,6 +2466,42 @@
     [data-mode="light"] .geo-p { stroke: color-mix(in srgb, var(--pc) 45%, #26303d); }
     .geo-p.is-dot { stroke-width: 1.5; }
     .geo-p-tight { stroke-opacity: 0.45; }
+
+    /* the rock's texture, after the owner's pictures of how the layers
+       should look: fine laminae, dark and pale; stringers of grit with a
+       pale streak through them; bricks in the marl, the chalk and the
+       limestone; mud cracks; speckles; a thin dark line where one unit
+       meets the next; cross-bedding in the Rotliegend; grains in the
+       gneiss */
+    .geo-lam { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-lam.is-d { stroke: var(--geo-lam-d); stroke-width: 0.7; }
+    .geo-lam.is-d2 { stroke: var(--geo-lam-d); stroke-width: 1.1; }
+    .geo-lam.is-l { stroke: var(--pc); stroke-opacity: var(--geo-lam-l-a); stroke-width: 0.6; }
+    [data-mode="light"] .geo-lam.is-l { stroke: #fff; }
+    .geo-grit { fill: none; stroke-linecap: round; }
+    .geo-grit.is-d { stroke: var(--geo-grit-d); }
+    .geo-grit.is-l { stroke: var(--geo-grit-l); }
+    .geo-grit.is-s { stroke-width: 1.1; }
+    .geo-grit.is-m { stroke-width: 1.6; }
+    .geo-grit.is-g { stroke-width: 2.3; }
+    .geo-grit-streak { fill: none; stroke: var(--pc); stroke-opacity: var(--geo-grit-streak-a); stroke-width: 1.5; stroke-linecap: round; }
+    [data-mode="light"] .geo-grit-streak { stroke: #fff; }
+    .geo-brick.is-l { fill: var(--geo-brick-l); }
+    .geo-brick.is-d { fill: var(--geo-brick-d); }
+    .geo-brick-bed,
+    .geo-brick-joint { fill: none; stroke: var(--geo-brick-bed); stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-crack { fill: none; stroke: var(--geo-crack); stroke-width: 0.7; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-contact { fill: none; stroke: var(--geo-contact); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-spk { opacity: var(--geo-spk-a); }
+    .geo-spk-dot { fill: none; stroke: var(--geo-spk-ink); stroke-linecap: round; }
+    .geo-spk-dot.is-l { stroke: var(--geo-spk-pale); }
+    .geo-xb { fill: none; stroke-width: 0.6; stroke-linecap: round; stroke-linejoin: round; }
+    .geo-xb.is-d { stroke: var(--geo-xb); }
+    .geo-xb.is-l { stroke: var(--geo-xb-l); }
+    .geo-xb.is-set { stroke: var(--geo-xb-set); stroke-width: 0.9; }
+    .geo-gn-grain { opacity: var(--geo-grain-a); }
+    .geo-grain-dot { fill: none; stroke: var(--geo-grain-d); stroke-linecap: round; }
+    .geo-grain-dot.is-l { stroke: var(--geo-grain-l); }
 
     .geo-seabed {
       fill: none;

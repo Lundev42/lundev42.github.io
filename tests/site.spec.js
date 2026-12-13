@@ -4076,6 +4076,91 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
+  test("the rock has the texture of the owner's pictures: laminae, grit, bricks, mud cracks, speckles, lines where the units meet, cross-bedding in the Rotliegend and grains in the gneiss, but none of it in the salt", async ({ page }) => {
+    // (pictures 3 and 4 of 2026-12-13; the salt is the owner's own drawing
+    // and stays as it is)
+    for (const theme of ["devonian", "quaternary"]) {
+      await openScene(page, { width: 1834, theme });
+      const r = await page.evaluate(() => {
+        const all = (sel) => Array.from(document.querySelectorAll(sel));
+        const subs = (sel) => all(sel).reduce((n, e) => n + ((e.getAttribute("d") || "").match(/M/g) || []).length, 0);
+        const unit = (id) => document.querySelector(".geo-rock .geo-u-" + id);
+        // whether a point lies well inside a unit (2 px in from its edges)
+        const deepIn = (el, x, y) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dy]) => el.isPointInFill(new DOMPoint(x + dx, y + dy)));
+        const salt = unit("salt");
+        const tex = all(".geo-rock .geo-tex path, .geo-rock path.geo-contact");
+        let n = 0, inSalt = 0;
+        for (const el of tex) {
+          const L = el.getTotalLength();
+          for (let k = 0; k < 300; k++) { const p = el.getPointAtLength((k + 0.5) / 300 * L); n++; if (deepIn(salt, p.x, p.y)) inSalt++; }
+        }
+        // where the cracks are: in the Smith Bank Fm
+        const smith = unit("smith"), cracks = document.querySelector(".geo-rock .geo-crack");
+        let cn = 0, cIn = 0;
+        if (cracks) {
+          const L = cracks.getTotalLength();
+          for (let k = 0; k < 200; k++) { const p = cracks.getPointAtLength((k + 0.5) / 200 * L); cn++; if (smith.isPointInFill(p)) cIn++; }
+        }
+        // the joints between bricks: in the Våle Fm, the Tor Fm and the Zechstein limestone
+        const joints = document.querySelector(".geo-rock .geo-brick-joint"), byUnit = { vale: 0, tor: 0, zkalk: 0 };
+        if (joints) {
+          (joints.getAttribute("d").match(/M[^M]+/g) || []).forEach((sp) => {
+            const v = sp.match(/-?[\d.]+/g).map(Number), x = (v[0] + v[2]) / 2, y = (v[1] + v[3]) / 2;
+            for (const id of Object.keys(byUnit)) if (unit(id).isPointInFill(new DOMPoint(x, y))) byUnit[id]++;
+          });
+        }
+        const pat = (sel) => all(sel).map((e) => e.getAttribute("fill"));
+        return {
+          lam: subs(".geo-rock .geo-lam"), lamDark: subs(".geo-rock .geo-lam.is-d, .geo-rock .geo-lam.is-d2"), lamPale: subs(".geo-rock .geo-lam.is-l"),
+          grit: subs(".geo-rock .geo-grit"), streaks: subs(".geo-rock .geo-grit-streak"),
+          joints: byUnit, beds: subs(".geo-rock .geo-brick-bed"), tones: subs(".geo-rock .geo-brick"),
+          cracks: subs(".geo-rock .geo-crack"), cn, cIn,
+          contact: subs(".geo-rock .geo-contact"),
+          spk: pat(".geo-rock .geo-spk"),
+          xbRock: subs(".geo-rock .geo-xb"), xbK: subs("#kontakt .geo-xb"),
+          grain: [pat(".geo-rock .geo-gn-grain"), pat("#kontakt .geo-gn-grain")],
+          strokes: Object.fromEntries(["geo-lam.is-d", "geo-contact", "geo-crack", "geo-brick-joint"].map((c) => {
+            const el = document.querySelector(".geo-rock ." + c);
+            return [c, el ? parseFloat(getComputedStyle(el).strokeWidth) : null];
+          })),
+          n, inSalt,
+        };
+      });
+      const where = `${theme}: ${JSON.stringify(r)}`;
+      // fine laminae, dark and pale
+      expect(r.lamDark, where).toBeGreaterThan(200);
+      expect(r.lamPale, where).toBeGreaterThan(80);
+      // stringers of grit, with their pale streaks
+      expect(r.grit, where).toBeGreaterThan(500);
+      expect(r.streaks, where).toBeGreaterThan(5);
+      // bricks in the marl, the chalk and the limestone, with beds between
+      // their rows and a few of them a little paler or darker
+      for (const id of ["vale", "tor", "zkalk"]) expect(r.joints[id], `${id} ${where}`).toBeGreaterThan(20);
+      expect(r.beds, where).toBeGreaterThan(8);
+      expect(r.tones, where).toBeGreaterThan(40);
+      // mud cracks, all in the Smith Bank Fm
+      expect(r.cracks, where).toBeGreaterThan(60);
+      expect(r.cIn / r.cn, where).toBeGreaterThan(0.95);
+      // a line where each unit meets the next
+      expect(r.contact, where).toBeGreaterThan(12);
+      // speckles from tiles of grains
+      expect(r.spk.length, where).toBeGreaterThanOrEqual(6);
+      for (const f of r.spk) expect(f, where).toMatch(/^url\(#geo-spk-/);
+      // the Rotliegend's cross-bedding, over Ta kontakt and behind it, and
+      // the gneiss's grains, in both drawings
+      expect(r.xbRock, where).toBeGreaterThan(50);
+      expect(r.xbK, where).toBeGreaterThan(50);
+      expect(r.grain[0].length, where).toBeGreaterThan(2);
+      expect(r.grain[1].length, where).toBeGreaterThan(2);
+      for (const f of r.grain[1]) expect(f, where).toBe("url(#geo-grain-k)");
+      // fine lines, all of it
+      for (const [c, w] of Object.entries(r.strokes)) expect(w, `${c} ${where}`).toBeLessThanOrEqual(1.2);
+      // and none of it in the salt
+      expect(r.n, where).toBeGreaterThan(1000);
+      expect(r.inSalt, where).toBe(0);
+    }
+  });
+
   test("the drawing holds still when the page is zoomed: across the page it is a share of its width", async ({ page }) => {
     // 1834 px is a laptop's window at 100 %, 1667 px the same window at 110 %
     const read = async (width) => {

@@ -1293,6 +1293,263 @@
       }
     })();
 
+    /* ── the rock's own texture, after the owner's pictures of how its
+       layers should look (2026-12-13): fine laminae, dark and pale, in the
+       bedded units; stringers of grit in the young mud and in a few beds
+       further down; the Våle Fm's marl, the Tor Fm's chalk and the
+       Zechstein limestone laid in bricks, as limestone is drawn; mud
+       cracks in the Smith Bank Fm; speckles in the silty and sandy units;
+       and a thin dark line where one unit meets the next. All of it
+       follows the beds as the faults left them, and keeps clear of the
+       text, the names, the well and the faults. The salt has none of it:
+       it is the owner's drawing, as they made it. ── */
+    var TXr = rng(1213), tex = {}, texOrder = [], spkEls = "";
+    function addTex(cls, d) {
+      if (!d) return;
+      if (!(cls in tex)) { tex[cls] = ""; texOrder.push(cls); }
+      tex[cls] += d;
+    }
+    // a level at share f of unit kk at x, before the faults moved it (as in
+    // frac0), and where the faults put it
+    function lvl0(kk, xx, f) {
+      var t0 = at0(tops0[kk], xx) + (kk === 0 && f > 0 ? at0(mound, xx) : 0);
+      return lvl(kk, t0, at0(kk === 12 && f < 1 ? drape : tops0[kk + 1], xx), f);
+    }
+    function bedPt(kk, xx, f) { return shift([xx, lvl0(kk, xx, f)]); }
+    // whether a mark may go at a point: not where it would be hidden anyway
+    // (behind the text, or in the cleared ground left of it), nor on a
+    // name, at the well or on a fault
+    // (the well ends a little way into the Hod Fm: below its bit there is
+    // nothing to keep clear of)
+    var wellFoot = at(tops[HOD], xCrest) + 30;
+    function texOk(p, padF) { return !blocked(p[0], p[1], 0) && !(p[1] < wellFoot && nearWell(p[0], p[1], 9)) && !nearFault(p[0], p[1], padF == null ? 2.5 : padF); }
+    // the stretches of a line that may be drawn, each its own subpath
+    function texRuns(p, minLen, padF) {
+      var o = "", cur = [];
+      function flush() {
+        if (cur.length > 1) {
+          var Lr = 0;
+          for (var q2 = 1; q2 < cur.length; q2++) Lr += Math.hypot(cur[q2][0] - cur[q2 - 1][0], cur[q2][1] - cur[q2 - 1][1]);
+          if (Lr >= minLen) o += "M" + poly(cur);
+        }
+        cur = [];
+      }
+      for (var q = 0; q < p.length; q++) { if (texOk(p[q], padF)) cur.push(p[q]); else flush(); }
+      flush();
+      return o;
+    }
+    // the parts of a line that may show: not those behind the text or in
+    // the cleared ground left of it (the faults all lie right of the text)
+    function shownParts(p) {
+      var parts = [], cur = [];
+      for (var q = 0; q < p.length; q++) {
+        var x2 = p[q][0], y2 = p[q][1];
+        if (x2 < Q.l - 6 || (x2 < Q.r + 6 && y2 > Q.t - 6 && y2 < Q.b + 6)) { if (cur.length > 1) parts.push(cur); cur = []; }
+        else cur.push(p[q]);
+      }
+      if (cur.length > 1) parts.push(cur);
+      return parts;
+    }
+    // a line along the beds at share f of unit kk (as frac0 has it, with a
+    // faint wave of its own if wave is given), as the faults left it: only
+    // the parts of it that may show, each cut at the faults on its own.
+    // (A point is left out only where it is hidden for sure, wherever a
+    // fault may move it: M px inside the text's box, or left of it.)
+    function bedParts(kk, f, wave) {
+      var parts = [], cur = [], foot = kk === 12 && f < 1 ? drape : tops0[kk + 1], M = 14;
+      function brk() { if (cur.length > 1) parts.push(cur); cur = []; }
+      for (var q = 0; q < N; q++) {
+        var x2 = xs[q];
+        if (x2 < Q.l - M) { brk(); continue; }
+        var y2 = lvl(kk, tops0[kk][q] + (kk === 0 && f > 0 ? mound[q] : 0), foot[q], f) + (wave ? wave(x2) : 0);
+        if (x2 > Q.l + M && x2 < Q.r - M && y2 > Q.t + M && y2 < Q.b - M) { brk(); continue; }
+        cur.push([x2, y2]);
+      }
+      brk();
+      return parts.map(cut);
+    }
+    // a line cut into pieces len() long, gap() apart
+    function piecesOf(p, len, gap) {
+      var c = [0], q, n = p.length, out = [];
+      for (q = 1; q < n; q++) c.push(c[q - 1] + Math.hypot(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1]));
+      function ptAt(sl, j2) {
+        var f = clamp((sl - c[j2 - 1]) / ((c[j2] - c[j2 - 1]) || 1), 0, 1);
+        return [p[j2 - 1][0] + (p[j2][0] - p[j2 - 1][0]) * f, p[j2 - 1][1] + (p[j2][1] - p[j2 - 1][1]) * f];
+      }
+      var s0 = TXr() * gap(), j = 1;
+      while (s0 < c[n - 1]) {
+        var e = Math.min(c[n - 1], s0 + len());
+        while (j < n - 1 && c[j] < s0) j++;
+        var seg = [ptAt(s0, j)], j3 = j;
+        while (j3 < n - 1 && c[j3] < e) { seg.push(p[j3]); j3++; }
+        seg.push(ptAt(e, j3));
+        out.push(seg);
+        s0 = e + gap();
+      }
+      return out;
+    }
+    // points every step() px along a line
+    function along(p, step, fn) {
+      var s1 = step() * TXr();
+      for (var q = 1; q < p.length; q++) {
+        var a = p[q - 1], b = p[q], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        // (not along a fault, where the line jumps)
+        if (Math.abs(b[1] - a[1]) > 1.5 * Math.abs(b[0] - a[0]) + 1) { s1 = step(); continue; }
+        while (s1 < l) { fn(a[0] + (b[0] - a[0]) * s1 / l, a[1] + (b[1] - a[1]) * s1 / l); s1 += step(); }
+        s1 -= l;
+      }
+    }
+    // how thick unit kk is, on the whole
+    function unitTh(kk) {
+      var t = 0;
+      for (var xa = 0.05; xa < 1; xa += 0.1) t += (at(tops[kk + 1], xa * W) - at(tops[kk], xa * W)) / 10;
+      return t;
+    }
+
+    // speckles: small grains, dark or pale, laid over a few of the units
+    // from two tiles, one dark and one pale
+    // (and grains in the gneiss: paleShare of them pale)
+    function speckTile(id, w, h, n, seed, paleShare, cls) {
+      var r = rng(seed), d = ["", "", "", "", "", ""], WD = [0.9, 1.4, 2];
+      for (var q = 0; q < n; q++) {
+        var xx = r() * w, yy = r() * h, sz = r(), kq = sz < 0.6 ? 0 : sz < 0.9 ? 1 : 2, rad = WD[kq] / 2 + 0.2;
+        var kd = kq + (r() < paleShare ? 3 : 0);
+        // (a grain on the tile's edge is laid on the far edge too, so the
+        // tiles join without a seam)
+        for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) {
+          var gx = xx + ox * w, gy = yy + oy * h;
+          if (gx > -rad && gx < w + rad && gy > -rad && gy < h + rad) d[kd] += "M" + r1(gx) + "," + r1(gy) + "h0.01";
+        }
+      }
+      return tag("pattern", { id: id, patternUnits: "userSpaceOnUse", width: w, height: h },
+        d.map(function (dd, kd) { return dd ? tag("path", { class: (cls || "geo-spk-dot") + (kd > 2 ? " is-l" : ""), d: dd, "stroke-width": WD[kd % 3] }) : ""; }).join(""));
+    }
+    defs.push(speckTile("geo-spk-d", 137, 97, 70, 31, 0));
+    defs.push(speckTile("geo-spk-d2", 181, 127, 90, 37, 0));
+    defs.push(speckTile("geo-spk-l", 149, 103, 62, 41, 1));
+    // [unit, from, to, tile, strength]
+    [[1, 0.4, 0.52, "d", 0.7], [2, 0, 1, "l", 0.7], [4, 0, 1, "d", 0.85], [HOD, 0, 1, "d", 0.75], [HOD, 0, 1, "l", 0.55],
+      [10, 0.12, 0.42, "l", 0.85], [10, 0.58, 0.84, "l", 0.7], [11, 0, 1, "d2", 0.6], [12, 0.03, 0.2, "d", 0.9]].forEach(function (sp) {
+      spkEls += tag("path", { class: "geo-spk", d: fracBand(sp[0], sp[1], sp[2]), fill: "url(#geo-spk-" + sp[3] + ")", "fill-opacity": sp[4] });
+    });
+
+    // fine laminae in rows along the beds, each row broken into streaks of
+    // its own lengths: [unit, rows' spacing (px), share of the rows dark,
+    // from, to]
+    [[0, 6.5, 0.72, 0.03, 0.97], [1, 6.5, 0.66, 0.03, 0.97], [2, 5, 0.3, 0.15, 0.85], [3, 4.5, 0.85, 0.12, 0.88],
+      [4, 5, 0.75, 0.12, 0.88], [EK, 6, 0.3, 0.1, 0.9], [HOD, 7, 0.5, 0.05, 0.95], [10, 6, 0.5, 0.08, 0.92],
+      [11, 6.5, 0.55, 0.05, 0.95], [12, 7, 0.65, 0.04, 0.96]].forEach(function (L) {
+      var kk = L[0], n = Math.max(1, Math.round(unitTh(kk) * (L[4] - L[3]) / L[1]));
+      for (var r = 0; r < n; r++) {
+        var f = L[3] + (L[4] - L[3]) * (r + 0.5 + (TXr() - 0.5) * 0.7) / n;
+        var dark = TXr() < L[2], thick = dark && TXr() < 0.25;
+        var a = (0.4 + TXr() * 0.6) * u, wq = (120 + TXr() * 140) * u, ph1 = TXr() * 6.283;
+        var d = "";
+        bedParts(kk, f, function (x2) { return a * Math.sin(x2 / wq + ph1); }).forEach(function (line) {
+          piecesOf(line, dark ? function () { return (40 + TXr() * 180) * u; } : function () { return (25 + TXr() * 90) * u; },
+            dark ? function () { return (10 + TXr() * 60) * u; } : function () { return (30 + TXr() * 110) * u; }).forEach(function (pc) { d += texRuns(pc, 6); });
+        });
+        addTex(dark ? "geo-lam " + (thick ? "is-d2" : "is-d") : "geo-lam is-l geo-p-" + UNITS[kk].id, d);
+      }
+    });
+
+    // stringers of grit: small grains, dark and pale and of a few sizes, in
+    // a thin band along a bed, with a pale streak through it: [unit, share]
+    var gritD = {};
+    [[0, 0.3], [0, 0.56], [0, 0.82], [1, 0.36], [1, 0.62], [HOD, 0.62], [10, 0.3], [10, 0.71], [12, 0.11]].forEach(function (G) {
+      var kk = G[0], hw = 2.4;
+      bedParts(kk, G[1]).forEach(function (line) {
+       piecesOf(line, function () { return (90 + TXr() * 320) * u; }, function () { return (25 + TXr() * 160) * u; }).forEach(function (pc) {
+        addTex("geo-grit-streak geo-p-" + UNITS[kk].id, texRuns(pc, 10));
+        along(pc, function () { return 1.4 + TXr() * 2.6; }, function (xx, yy) {
+          var p = [xx, yy + (TXr() + TXr() - 1) * hw];
+          if (!texOk(p)) return;
+          var key = (TXr() < 0.55 ? "is-d" : "is-l") + " " + (TXr() < 0.6 ? "is-s" : TXr() < 0.75 ? "is-m" : "is-g");
+          gritD[key] = (gritD[key] || "") + "M" + r1(p[0]) + "," + r1(p[1]) + "h0.01";
+        });
+       });
+      });
+    });
+
+    // bricks: the beds between rows of them, and the joints between the
+    // bricks, each half a brick on from the one under it, square to the
+    // beds; a few of the bricks a little paler or darker than the rest
+    var brickTone = { l: "", d: "" };
+    function bricks(kk, rowH, ratio) {
+      var nR = Math.max(2, Math.round(unitTh(kk) / rowH)), r, x0;
+      for (r = 1; r < nR; r++) bedParts(kk, r / nR).forEach(function (line) { addTex("geo-brick-bed", texRuns(line, 4)); });
+      // (whether a and b lie on the same side of every fault)
+      function sameSide(pa, pb) {
+        for (var q = 0; q < FAULTS.length; q++) {
+          var f = FAULTS[q];
+          if (Math.max(pa[1], pb[1]) < f.yT - 2 || Math.min(pa[1], pb[1]) > f.yB + 2) continue;
+          if ((side(f, pa[0], pa[1]) > 0) !== (side(f, pb[0], pb[1]) > 0)) return false;
+        }
+        return true;
+      }
+      for (r = 0; r < nR; r++) {
+        var f0 = r / nR, f1 = (r + 1) / nR, fm = (f0 + f1) / 2, bl = ratio * unitTh(kk) / nR;
+        var prev = null;
+        for (x0 = -16 - (r % 2 ? bl / 2 : 0) - TXr() * bl * 0.4; x0 < W + 16; ) {
+          // the joint at x0: from the bed over the row down to the one under
+          // it, square to them
+          var sl = (lvl0(kk, x0 + 2, fm) - lvl0(kk, x0 - 2, fm)) / 4;
+          var yA = lvl0(kk, x0, f0), xB = x0 - sl * (lvl0(kk, x0, f1) - yA);
+          var A = shift([x0, yA]), Bq = shift([xB, lvl0(kk, xB, f1)]);
+          var jt = { a: A, b: Bq, x0: x0, xB: xB };
+          if (sameSide(A, Bq) && texOk(A) && texOk(Bq) && texOk([(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2])) addTex("geo-brick-joint", "M" + xy(A) + "L" + xy(Bq));
+          // the brick between the last joint and this one
+          if (prev && TXr() < 0.6) {
+            var tp = [], bt = [], q;
+            for (q = 0; q <= 4; q++) {
+              tp.push(shift([prev.x0 + (x0 - prev.x0) * q / 4, lvl0(kk, prev.x0 + (x0 - prev.x0) * q / 4, f0)]));
+              bt.push(shift([prev.xB + (xB - prev.xB) * q / 4, lvl0(kk, prev.xB + (xB - prev.xB) * q / 4, f1)]));
+            }
+            var corners = [tp[0], tp[4], bt[0], bt[4]];
+            if (corners.every(function (c) { return texOk(c) && sameSide(c, corners[0]); })) brickTone[TXr() < 0.5 ? "l" : "d"] += "M" + poly(tp) + " L" + poly(bt.reverse()) + "Z";
+          }
+          prev = jt;
+          x0 += bl * (0.8 + TXr() * 0.4);
+        }
+      }
+    }
+    bricks(5, 6.5, 3);
+    bricks(TOR, 8.4, 2.9);
+    bricks(14, 7.2, 4);
+
+    // mud cracks in the Smith Bank Fm, in a few of its beds: short dark
+    // cracks hanging down from a bed, a little crooked, now and then forked
+    // (some reaching down through one bed, some through two; some meeting a
+    // short crack along the bed at their top or foot)
+    [[0.18, 0.3, 0.42], [0.44, 0.56, 0.66], [0.68, 0.79, 0.9]].forEach(function (lv) {
+      for (var xx = TXr() * 20 * u; xx < W; xx += (4 + TXr() * 26) * u) {
+        var f0 = lv[0] + (TXr() - 0.5) * 0.04, f1 = TXr() < 0.3 ? lv[2] : lv[1] + (TXr() - 0.5) * 0.06;
+        if (TXr() < 0.3) f1 = f0 + (f1 - f0) * (0.35 + TXr() * 0.3);
+        var A = bedPt(12, xx, f0), Bq = bedPt(12, xx + (TXr() - 0.5) * 3, f1);
+        var pts = [A], nz = 2 + Math.floor(TXr() * 3), q;
+        for (q = 1; q < nz; q++) pts.push([A[0] + (Bq[0] - A[0]) * q / nz + (TXr() - 0.5) * 2.6, A[1] + (Bq[1] - A[1]) * q / nz]);
+        pts.push(Bq);
+        if (!pts.every(function (p) { return texOk(p, 4); })) continue;
+        var d = "M" + pts.map(xy).join("L");
+        if (TXr() < 0.3) {
+          var mp = pts[1 + Math.floor(TXr() * (pts.length - 2))], tip = [mp[0] + (TXr() < 0.5 ? -1 : 1) * (2 + TXr() * 3), mp[1] + 1.5 + TXr() * 3];
+          if (texOk(tip, 4)) d += "M" + xy(mp) + "L" + xy(tip);
+        }
+        if (TXr() < 0.25) {
+          var e0 = TXr() < 0.5 ? A : Bq, fe = e0 === A ? f0 : f1, xe = xx + (TXr() < 0.5 ? -1 : 1) * (3 + TXr() * 5) * u, e1 = bedPt(12, xe, fe);
+          if (texOk(e1, 4)) d += "M" + xy(e0) + "L" + xy(e1);
+        }
+        addTex("geo-crack", d);
+      }
+    });
+
+    // where one unit meets the next, a thin dark line (none round the salt)
+    for (k = 1; k < NU; k++) if (k !== SALT && k !== SALT + 1) shownParts(tl[k]).forEach(function (line) { addTex("geo-contact", texRuns(line, 6, 1.5)); });
+
+    var texSvg = spkEls + tag("path", { class: "geo-brick is-l", d: brickTone.l || null }) + tag("path", { class: "geo-brick is-d", d: brickTone.d || null });
+    texOrder.forEach(function (cls) { if (cls !== "geo-contact") texSvg += tag("path", { class: cls, d: tex[cls] }); });
+    Object.keys(gritD).sort().forEach(function (key) { texSvg += tag("path", { class: "geo-grit " + key, d: gritD[key] }); });
+
     /* fine, wavy striations through each unit, following its beds: thin
        lines in the unit's own colour, each now and then broken, gently
        undulating, broken off at the faults like the beds. From the Hod Fm
@@ -1447,6 +1704,50 @@
     var rotBands = [[0.16, 0.3, "is-dark"], [0.46, 0.6, "is-light"], [0.74, 0.86, "is-dark"]].map(function (t) {
       return tag("path", { class: "geo-tone " + t[2], d: bandPath(wedge(t[0]), wedge(t[1])) });
     }).join("");
+    // cross-bedding in its dune sands: sets of fine foresets, each running
+    // down from the top of its set and bending out along its foot, the sets
+    // one over another and the wind's way turning from set to set; a few
+    // of the foresets pale, and the foot of each set a little darker
+    var xbeds = [];
+    (function () {
+      var XBr = rng(1214), SETS = [0, 0.19, 0.4, 0.63, 0.86];
+      var lines = SETS.map(function (f) { return wedge(f); });
+      function yAt(p, xx) { var f = (xx - X0) / STEP, q = clamp(Math.floor(f), 0, N - 2); return p[q][1] + (p[q + 1][1] - p[q][1]) * clamp(f - q, 0, 1); }
+      function box(pts, key) {
+        var y0 = Infinity, y1 = -Infinity, xa = Infinity, xb = -Infinity;
+        pts.forEach(function (p) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); xa = Math.min(xa, p[0]); xb = Math.max(xb, p[0]); });
+        return { k: key, pts: pts, y0: y0, y1: y1, x0: xa, x1: xb };
+      }
+      for (var sq = 0; sq + 1 < lines.length; sq++) {
+        var A = lines[sq], Bl = lines[sq + 1], dir = sq % 2 ? -1 : 1;
+        for (var xx = -60 + XBr() * 8 * u; xx < W + 60; xx += (5 + XBr() * 4) * u) {
+          var thk = yAt(Bl, xx) - yAt(A, xx);
+          if (thk < 8) continue;
+          var Lf = clamp(3.2 * thk, 18 * u, 140 * u) * (0.8 + XBr() * 0.4), pts = [];
+          for (var t = 0; t <= 1.0001; t += 0.1) {
+            var x2 = xx + dir * Lf * t, ya = yAt(A, x2), yb = yAt(Bl, x2);
+            pts.push([x2, ya + (yb - ya) * (1 - (1 - t) * (1 - t))]);
+          }
+          xbeds.push(box(pts, XBr() < 0.22 ? "l" : "d"));
+        }
+        if (sq) xbeds.push(box(A, "set"));
+      }
+    })();
+    function xbedSvg(yLo, yHi) {
+      var d = { d: "", l: "", set: "" };
+      // (each only as far as it reaches into yLo..yHi)
+      function inR(p) { return p && p[1] >= yLo - 3 && p[1] <= yHi + 3; }
+      xbeds.forEach(function (b) {
+        if (b.y1 < yLo || b.y0 > yHi || hidden(b)) return;
+        var cur = [], q;
+        for (q = 0; q < b.pts.length; q++) {
+          if (inR(b.pts[q]) || inR(b.pts[q - 1]) || inR(b.pts[q + 1])) cur.push(b.pts[q]);
+          else { if (cur.length > 1) d[b.k] += "M" + poly(cur); cur = []; }
+        }
+        if (cur.length > 1) d[b.k] += "M" + poly(cur);
+      });
+      return ["d", "l", "set"].map(function (key) { return d[key] ? tag("path", { class: "geo-xb is-" + key, d: d[key] }) : ""; }).join("");
+    }
     // each block, between the fault on its west side and the one on its
     // east side, and the banding of its gneiss: thin lenses of dark and of
     // pale rock and pink veins, each pinching out at its ends, wavy and
@@ -1525,7 +1826,7 @@
       var bf = facets(bx0, by0, bx1, YBOT, gB, 8800 + j * 17, 0.62, function (xx, yy) {
         return 0.35 * Math.min(gB * 2, Math.max(0, yy - at0(tops0[NU], xx)));
       }, function () { return true; });
-      gn.push({ poly: pg, bands: bands, facets: bf });
+      gn.push({ poly: pg, bands: bands, facets: bf, bx0: bx0, bx1: bx1, by0: by0 });
     }
     // the faults go on down through the basement, below the feet of their
     // scarps
@@ -1556,7 +1857,9 @@
       }
     });
     function deepDefs(sfx) {
-      return tag("clipPath", { id: "geo-rot" + sfx }, tag("path", { d: bandPath(tl[15], tl[NU]) })) +
+      // (the gneiss is granular: dark and pale grains all through it)
+      return speckTile("geo-grain" + sfx, 113, 89, 130, 53, 0.4, "geo-grain-dot") +
+        tag("clipPath", { id: "geo-rot" + sfx }, tag("path", { d: bandPath(tl[15], tl[NU]) })) +
         gn.map(function (g, q) { return tag("clipPath", { id: "geo-blk" + q + sfx }, tag("path", { d: "M" + poly(g.poly) + "Z" })); }).join("");
     }
     // the deep part's drawing, with only the bands between yLo and yHi, and
@@ -1565,7 +1868,7 @@
     function hidden(bd) { return kHide && bd.x0 > kHide.l && bd.x1 < kHide.r && bd.y0 > kHide.t && bd.y1 < kHide.b; }
     function deepSvg(sfx, yLo, yHi) {
       var o = tag("path", { class: "geo-u geo-u-rotliegend", d: bandPath(tl[15], tl[NU]) }) +
-        tag("g", { "clip-path": "url(#geo-rot" + sfx + ")" }, rotBands) +
+        tag("g", { "clip-path": "url(#geo-rot" + sfx + ")" }, rotBands + xbedSvg(yLo, yHi)) +
         tag("path", { class: "geo-gn", d: "M" + poly(tl[NU]) + " L" + r1(W + 14) + "," + r1(YBOT) + " L-14," + r1(YBOT) + "Z" });
       gn.forEach(function (g, q) {
         var inner = "";
@@ -1583,6 +1886,8 @@
           var d = g.bands.filter(function (bd) { return bd.k === key && bd.y1 > yLo && bd.y0 < yHi && !hidden(bd); }).map(function (bd) { return bd.d; }).join("");
           if (d) inner += tag("path", { class: "geo-gn-" + key, d: d });
         });
+        var gy0 = Math.max(g.by0, yLo), gy1 = Math.min(YBOT, yHi);
+        if (gy1 > gy0) inner += tag("rect", { class: "geo-gn-grain", x: r1(g.bx0), y: r1(gy0), width: r1(g.bx1 - g.bx0), height: r1(gy1 - gy0), fill: "url(#geo-grain" + sfx + ")" });
         o += tag("g", { "clip-path": "url(#geo-blk" + q + sfx + ")" }, inner);
       });
       return o + riftShade.map(function (d, k2) { return tag("path", { class: "geo-fshade is-rift", d: d }); }).join("") +
@@ -1609,7 +1914,9 @@
     var markOut = "";
     for (var mk in marks) markOut += mk === "geo-flint" ? tag("g", { class: mk }, marks[mk]) : tag("path", { class: mk, d: marks[mk] });
     out.push(tag("g", { class: "geo-marks", mask: "url(#geo-mask-line)" },
+      tag("g", { class: "geo-tex" }, texSvg) +
       tag("g", { class: "geo-stris" }, striSvg) + markOut +
+      tag("path", { class: "geo-contact", d: tex["geo-contact"] || null }) +
       seabedLine));
     // (the names need no veil behind them: each has its own soft halo)
     out.push(tag("g", { class: "geo-labels" }, lab));
