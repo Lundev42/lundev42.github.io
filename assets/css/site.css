@@ -617,12 +617,7 @@ footer {
   padding: 28px 24px;
   font-size: 0.8rem;
   color: var(--text-muted);
-  /* no line over it: the page fades into the earth it stands on */
-}
-
-footer .footer-sep {
-  margin: 0 8px;
-  opacity: 0.5;
+  border-top: 1px solid var(--nav-border);
 }
 
 /* ── Accessibility helpers ── */

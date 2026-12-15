@@ -1763,7 +1763,7 @@ test.describe("The page's atmosphere", () => {
   }
 
   for (const period of ["devonian", "quaternary"]) {
-    test(`Bakgrunn begins in the dusk the About picture sinks into and eases slowly into the page's colour, and the page ends in warm earth with no line above the footer (${period})`, async ({ page }) => {
+    test(`Bakgrunn begins in the dusk the About picture sinks into and eases slowly into the page's colour, and the page ends in warm earth under the footer's line (${period})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1834, height: 1000 });
       await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, period);
@@ -1773,7 +1773,8 @@ test.describe("The page's atmosphere", () => {
       await page.addStyleTag({ content: ".aurora { visibility: hidden; }" });
       const c = await colours(page);
       expect(off(c.top, c.page), JSON.stringify(c)).toBeGreaterThan(3);
-      await expect(page.locator("footer")).toHaveCSS("border-top-width", "0px");
+      // (the owner liked the line across the page's end, over their name)
+      await expect(page.locator("footer")).toHaveCSS("border-top-width", "1px");
 
       // from the About picture's foot down through Bakgrunn's first 900 px,
       // left of the text
@@ -1792,20 +1793,22 @@ test.describe("The page's atmosphere", () => {
       for (let i = 1; i < rows.length; i++) step = Math.max(step, off(rows[i], rows[i - 1]));
       expect(step, where).toBeLessThan(1.5);
 
-      // the gneiss behind Ta kontakt fades into the earth the footer stands on
+      // the gneiss behind Ta kontakt runs on right down to the footer's
+      // line, with no fade (the owner did not like it fading out), and the
+      // footer stands on the earth
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.waitForTimeout(300);
       const kb = await page.evaluate(() => document.getElementById("kontakt").getBoundingClientRect().bottom);
-      const [k100, k30, k1, f1] = await rowMeans(page, 0, 400, [kb - 100, kb - 30, kb - 1, kb + 1]);
-      const foot = JSON.stringify({ c, k100, k30, k1, f1 });
-      expect(off(k1, c.deep), foot).toBeLessThan(3);
-      expect(off(f1, k1), foot).toBeLessThan(2.5);
-      expect(off(k30, c.deep), foot).toBeLessThan(off(k100, c.deep));
-      expect(off(k1, c.deep), foot).toBeLessThan(off(k30, c.deep));
+      const [k100, k1, f3, f20] = await rowMeans(page, 0, 400, [kb - 100, kb - 1, kb + 3, kb + 20]);
+      const foot = JSON.stringify({ c, k100, k1, f3, f20 });
+      expect(off(k1, k100), foot).toBeLessThan(6);
+      expect(off(k1, f3), foot).toBeGreaterThan(10);
+      expect(off(f3, c.deep), foot).toBeLessThan(2.5);
+      expect(off(f20, c.deep), foot).toBeLessThan(2.5);
     });
   }
 
-  test("on a phone Bakgrunn, Ta kontakt and the footer meet with no line between them", async ({ page }) => {
+  test("on a phone Bakgrunn and Ta kontakt meet with no line between them, and Ta kontakt ends in the footer's colour, at its line", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
@@ -1819,9 +1822,11 @@ test.describe("The page's atmosphere", () => {
       }, edge);
       await page.waitForTimeout(250);
       const y = await page.evaluate((e) => document.getElementById("kontakt").getBoundingClientRect()[e], edge);
-      const [above, below] = await rowMeans(page, 0, 12, [y - 2, y + 1]);
+      // (at the foot, under the footer's line)
+      const [above, below] = await rowMeans(page, 0, 12, [y - 2, edge === "top" ? y + 1 : y + 2]);
       expect(off(above, below), `${edge} ${JSON.stringify({ c, above, below })}`).toBeLessThan(2.5);
     }
+    await expect(page.locator("footer")).toHaveCSS("border-top-width", "1px");
   });
 
   test("on the subpages every other section comes and goes softly, and the page begins in the dusk", async ({ page }) => {
@@ -4267,8 +4272,10 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       for (const id of ["vale", "tor", "zkalk"]) expect(r.joints[id], `${id} ${where}`).toBeGreaterThan(20);
       expect(r.beds, where).toBeGreaterThan(8);
       expect(r.tones, where).toBeGreaterThan(40);
-      // mud cracks, all in the Smith Bank Fm
+      // mud cracks, all in the Smith Bank Fm: under half as many as there
+      // were at first (354 at this width), which the owner found too many
       expect(r.cracks, where).toBeGreaterThan(60);
+      expect(r.cracks, where).toBeLessThan(200);
       expect(r.cIn / r.cn, where).toBeGreaterThan(0.95);
       // a line where each unit meets the next
       expect(r.contact, where).toBeGreaterThan(12);

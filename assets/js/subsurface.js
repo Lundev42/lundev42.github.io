@@ -880,8 +880,11 @@
     var RX = W - 18;
     var laneL = RX;    // the left edge of the names at the right
     var labels = [];   // {x, y, angle, anchor, cls, text}
-    var holes = [];    // polygons kept clear of lines and patterns
     var keepOut = [];  // boxes the marks stay out of
+    // the names' own boxes: the rock's texture and its fine lines run on
+    // behind the names (each has a soft halo of its own, which keeps it
+    // easy to read), and only the few larger marks keep off the words
+    var nameBoxes = [];
 
     function unitName(un) { return un.key ? tr(un.key, un.name) : un.name; }
     function upper(t) { return t.toLocaleUpperCase(root.lang === "en" ? "en" : "nb"); }
@@ -915,11 +918,7 @@
       var ang = Math.atan2(yb - ya, w) * 180 / Math.PI;
       labels.push({ ax: x1, ay: yb, angle: ang, anchor: "end", cls: c, text: txt });
       var h = UNITS[ui].group ? 6.5 : 7.5;
-      var pl = [];
-      for (var q = 0; q <= 6; q++) { var xx = x0 - 4 + (w + 8) * q / 6; pl.push([xx, mid(ui, clamp(xx, x0, x1)) - h]); }
-      for (q = 6; q >= 0; q--) { xx = x0 - 4 + (w + 8) * q / 6; pl.push([xx, mid(ui, clamp(xx, x0, x1)) + h]); }
-      holes.push(pl);
-      keepOut.push({ l: x0 - 8, r: x1 + 8, t: Math.min(ya, yb) - h - 6, b: Math.max(ya, yb) + h + 6 });
+      nameBoxes.push({ l: x0 - 3, r: x1 + 3, t: Math.min(ya, yb) - h, b: Math.max(ya, yb) + h });
       laneL = Math.min(laneL, x0);
       return x0;
     }
@@ -933,16 +932,12 @@
       var gx0 = RX - gw, cx = RX - gw / 2;
       var gy = (at(tops[first], cx) + at(tops[lastU + 1], cx)) / 2;
       labels.push({ ax: RX, ay: gy, angle: 0, anchor: "end", cls: c, text: txt });
-      // the bracket, and a clear field from it to the page's edge
+      // the bracket; the rock runs on behind it and the group's name
       var xb = gx0 - 8;
       laneL = Math.min(laneL, xb - 3);
       var yt = at(tops[first], xb) + 3, ybt = at(tops[lastU + 1], xb) - 3;
       labels.push({ bracket: "M" + r1(xb - 3) + "," + r1(yt) + " L" + r1(xb) + "," + r1(yt) + " L" + r1(xb) + "," + r1(ybt) + " L" + r1(xb - 3) + "," + r1(ybt) });
-      var pl = [], q, xx, ea = xb - 1, eb = W + 12;
-      for (q = 0; q <= 8; q++) { xx = ea + (eb - ea) * q / 8; pl.push([xx, at(tops[first], xx) + 1.6]); }
-      for (q = 8; q >= 0; q--) { xx = ea + (eb - ea) * q / 8; pl.push([xx, at(tops[lastU + 1], xx) - 1.6]); }
-      holes.push(pl);
-      keepOut.push({ l: ea - 6, r: eb + 6, t: Math.min(at(tops[first], ea), at(tops[first], eb)) - 4, b: Math.max(at(tops[lastU + 1], ea), at(tops[lastU + 1], eb)) + 4 });
+      nameBoxes.push({ l: gx0 - 3, r: RX + 3, t: gy - 6.5, b: gy + 6.5 });
       for (var un2 = first; un2 <= lastU; un2++) placeUnitLabel(un2, xb - 7);
     }
     placeUnitLabel(0, RX);
@@ -1083,8 +1078,7 @@
     // of it no faster than the rocks round them do, so that its words stay
     // easy to read and no line shows stronger than the rock it is in)
     defs.push(tag("mask", { id: "geo-mask-line", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD +
-      holes.map(function (p) { return tag("path", { d: "M" + poly(p) + "Z", fill: "#000" }); }).join("")));
+      tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD));
     // the soft sediment under the seabed fades into the rock below
     defs.push(tag("linearGradient", { id: "geo-soft", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: r1(S - 2), y2: r1(S + 16) },
       tag("stop", { offset: 0, class: "geo-soft-0" }) + tag("stop", { offset: 1, class: "geo-soft-1" })));
@@ -1167,10 +1161,14 @@
     var R2 = rng(4242);
     var marks = {};
     function addMark(cls, d) { marks[cls] = (marks[cls] || "") + d; }
-    function blocked(xx, yy, pad) {
+    // (with names false, the names' boxes do not count: the texture runs
+    // on behind them)
+    function blocked(xx, yy, pad, names) {
       pad = pad || 0;
       if (inQuiet(xx, yy, 4 + pad)) return true;
-      for (var q = 0; q < keepOut.length; q++) { var b = keepOut[q]; if (xx > b.l - pad && xx < b.r + pad && yy > b.t - pad && yy < b.b + pad) return true; }
+      var q, b;
+      for (q = 0; q < keepOut.length; q++) { b = keepOut[q]; if (xx > b.l - pad && xx < b.r + pad && yy > b.t - pad && yy < b.b + pad) return true; }
+      if (names !== false) for (q = 0; q < nameBoxes.length; q++) { b = nameBoxes[q]; if (xx > b.l - pad && xx < b.r + pad && yy > b.t - pad && yy < b.b + pad) return true; }
       return false;
     }
     function wellX(yy) { return yy < S ? xw : xw + (xCrest - xw) * clamp((yy - S - 0.3 * (R - S)) / (0.7 * (R - S)), 0, 1); }
@@ -1194,7 +1192,7 @@
     function lensOk(kk, cx, f, len, h) {
       for (var q = 0; q <= 6; q++) {
         var xx = cx - len / 2 + len * q / 6, yy = mid(kk, xx, f);
-        if (blocked(xx, yy, h + 4) || nearWell(xx, yy, 12) || nearFault(xx, yy, 8)) return false;
+        if (blocked(xx, yy, h + 4) || nearFault(xx, yy, 8)) return false;
       }
       return true;
     }
@@ -1226,7 +1224,7 @@
       var cls = "geo-p geo-p-" + UNITS[kk].id, dl = 5 * Math.max(0.85, u), sp = 3 * Math.max(0.85, u);
       for (var xx = R2() * gap * u; xx < W - 20; xx += gap * u * (0.7 + R2() * 0.7)) {
         var f = fa + R2() * (fb - fa), yy = mid(kk, xx, f);
-        if (blocked(xx - 4, yy, 5) || blocked(xx + 2 * dl + sp + 4, yy, 5) || nearFault(xx, yy, 8) || nearFault(xx + 2 * dl + sp, yy, 8) || nearWell(xx, yy, 12)) continue;
+        if (blocked(xx - 4, yy, 5) || blocked(xx + 2 * dl + sp + 4, yy, 5) || nearFault(xx, yy, 8) || nearFault(xx + 2 * dl + sp, yy, 8)) continue;
         var thick = at(tops[kk + 1], xx) - at(tops[kk], xx), dy = Math.min(3.2, thick * 0.12);
         [[0, 0], [dl + sp, 0], [(dl + sp) / 2, 1]].forEach(function (d) {
           var x0 = xx + d[0], x1 = x0 + dl;
@@ -1238,7 +1236,7 @@
       for (var xx = R2() * gap; xx < W; ) {
         var L = len * u * (0.7 + R2() * 0.6), f = fa + R2() * (fb - fa);
         var ya = mid(kk, xx, f), yb = mid(kk, xx + L, f);
-        if (!blocked(xx, ya) && !blocked(xx + L, yb) && !nearFault(xx, ya, 4) && !nearWell(xx, ya, 6)) addMark(cls, "M" + r1(xx) + "," + r1(ya) + "L" + r1(xx + L) + "," + r1(yb));
+        if (!blocked(xx, ya) && !blocked(xx + L, yb) && !nearFault(xx, ya, 4)) addMark(cls, "M" + r1(xx) + "," + r1(ya) + "L" + r1(xx + L) + "," + r1(yb));
         xx += L + gap * u * (0.6 + R2() * 0.8);
       }
     }
@@ -1246,7 +1244,7 @@
       var n = Math.round(W * (reg[kk + 1] - reg[kk]) * density / 1000);
       for (var q = 0; q < n; q++) {
         var xx = R2() * W, yy = mid(kk, xx, fa + R2() * (fb - fa));
-        if (yy < H - 2 && !blocked(xx, yy) && !nearWell(xx, yy, 5)) addMark(cls, "M" + r1(xx) + "," + r1(yy) + "h0.01");
+        if (yy < H - 2 && !blocked(xx, yy)) addMark(cls, "M" + r1(xx) + "," + r1(yy) + "h0.01");
       }
     }
     shale(0, 0.62, 0.86, 260);
@@ -1258,14 +1256,14 @@
     // volcanic ash in the Balder Fm: small v's, here and there
     for (x = 20 * u + R2() * 60 * u; x < W; x += 120 * u + R2() * 70 * u) {
       var fv = 0.35 + R2() * 0.3, yv = mid(2, x, fv);
-      if (!blocked(x, yv) && !nearFault(x, yv, 4) && !nearWell(x, yv, 6)) addMark("geo-p geo-p-balder", "M" + r1(x - 2.2) + "," + r1(yv - 1.6) + "L" + r1(x) + "," + r1(yv + 1.6) + "L" + r1(x + 2.2) + "," + r1(yv - 1.6));
+      if (!blocked(x, yv) && !nearFault(x, yv, 4)) addMark("geo-p geo-p-balder", "M" + r1(x - 2.2) + "," + r1(yv - 1.6) + "L" + r1(x) + "," + r1(yv + 1.6) + "L" + r1(x + 2.2) + "," + r1(yv - 1.6));
     }
     // flint nodules along the chalk's bedding
     [[EK, 0.5], [TOR, 0.3], [TOR, 0.7], [HOD, 0.4]].forEach(function (rw) {
       for (var xx = R2() * 80 * u; xx < W; xx += (50 + R2() * 70) * u) {
         if (R2() < 0.4) continue;
         var yy = mid(rw[0], xx, rw[1]);
-        if (blocked(xx, yy, 3) || nearFault(xx, yy, 5) || nearWell(xx, yy, 8)) continue;
+        if (blocked(xx, yy, 3) || nearFault(xx, yy, 5)) continue;
         var rx = (1.6 + R2() * 1.4) * Math.min(1.2, u), ry = rx * (0.45 + R2() * 0.2), a = Math.atan2(mid(rw[0], xx + 6, rw[1]) - mid(rw[0], xx - 6, rw[1]), 12) * 180 / Math.PI;
         addMark("geo-flint", tag("ellipse", { cx: r1(xx), cy: r1(yy), rx: r1(rx), ry: r1(ry), transform: "rotate(" + r1(a) + " " + r1(xx) + " " + r1(yy) + ")" }));
       }
@@ -1289,7 +1287,7 @@
         if (FRr() > w * w) continue;
         var kk = [4, 5, EK, EK, TZ, TOR, TOR, TOR][Math.floor(FRr() * 8)];
         var yy = mid(kk, xx, 0.15 + FRr() * 0.7);
-        if (blocked(xx, yy, 2) || nearWell(xx, yy, 7) || nearFault(xx, yy, 4)) continue;
+        if (blocked(xx, yy, 2) || nearFault(xx, yy, 4)) continue;
         var dipN = Math.atan2(mid(kk, xx + 6) - mid(kk, xx - 6), 12) + Math.PI / 2 + (FRr() - 0.5) * 0.5;
         var L = (2.5 + FRr() * 4.5) * fsz;
         frac += "M" + r1(xx - Math.cos(dipN) * L / 2) + "," + r1(yy - Math.sin(dipN) * L / 2) + "L" + r1(xx + Math.cos(dipN) * L / 2) + "," + r1(yy + Math.sin(dipN) * L / 2);
@@ -1305,8 +1303,9 @@
        cracks in the Smith Bank Fm; speckles in the silty and sandy units;
        and a thin dark line where one unit meets the next. All of it
        follows the beds as the faults left them, and keeps clear of the
-       text, the names, the well and the faults. The salt has none of it:
-       it is the owner's drawing, as they made it. ── */
+       text and the faults; it runs on behind the names and along the
+       well's path, as the owner asked (2026-12-14). The salt has none of
+       it: it is the owner's drawing, as they made it. ── */
     var TXr = rng(1213), tex = {}, texOrder = [], spkEls = "";
     function addTex(cls, d) {
       if (!d) return;
@@ -1322,11 +1321,9 @@
     function bedPt(kk, xx, f) { return shift([xx, lvl0(kk, xx, f)]); }
     // whether a mark may go at a point: not where it would be hidden anyway
     // (behind the text, or in the cleared ground left of it), nor on a
-    // name, at the well or on a fault
-    // (the well ends a little way into the Hod Fm: below its bit there is
-    // nothing to keep clear of)
-    var wellFoot = at(tops[HOD], xCrest) + 30;
-    function texOk(p, padF) { return !blocked(p[0], p[1], 0) && !(p[1] < wellFoot && nearWell(p[0], p[1], 9)) && !nearFault(p[0], p[1], padF == null ? 2.5 : padF); }
+    // fault. It runs on behind the names and along the well's path, which
+    // is as full of rock as the ground round it until the bit cuts through
+    function texOk(p, padF) { return !blocked(p[0], p[1], 0, false) && !nearFault(p[0], p[1], padF == null ? 2.5 : padF); }
     // the stretches of a line that may be drawn, each its own subpath
     function texRuns(p, minLen, padF) {
       var o = "", cur = [];
@@ -1526,7 +1523,8 @@
     // (some reaching down through one bed, some through two; some meeting a
     // short crack along the bed at their top or foot)
     [[0.18, 0.3, 0.42], [0.44, 0.56, 0.66], [0.68, 0.79, 0.9]].forEach(function (lv) {
-      for (var xx = TXr() * 20 * u; xx < W; xx += (4 + TXr() * 26) * u) {
+      // (fewer of them since 2026-12-14: the owner found them too many)
+      for (var xx = TXr() * 20 * u; xx < W; xx += (10 + TXr() * 56) * u) {
         var f0 = lv[0] + (TXr() - 0.5) * 0.04, f1 = TXr() < 0.3 ? lv[2] : lv[1] + (TXr() - 0.5) * 0.06;
         if (TXr() < 0.3) f1 = f0 + (f1 - f0) * (0.35 + TXr() * 0.3);
         var A = bedPt(12, xx, f0), Bq = bedPt(12, xx + (TXr() - 0.5) * 3, f1);
@@ -1546,6 +1544,64 @@
         addTex("geo-crack", d);
       }
     });
+
+    // the low mound of mud under the platform: the beds of the Nordland Gp
+    // run on level under it, so it has beds of its own, laid over it like
+    // its top and each ending down against the level beds under it (the
+    // deeper the bed, the nearer the middle it ends), with a stringer of
+    // grit through it and a few grains, as in the mud round it
+    (function () {
+      var MDr = rng(1412), rows = [], d, q;
+      for (d = 4 + MDr() * 1.5; ; d += 4.6 + MDr() * 1.6) {
+        var any = false;
+        for (q = 0; q < N; q++) if (mound[q] > d - 1) { any = true; break; }
+        if (!any) break;
+        rows.push(d);
+      }
+      // a bed d px under the mound's top, from where the mound is thick
+      // enough for it, as the faults left it
+      function moundRow(dd, wave) {
+        var parts = [], cur = [];
+        function brk() { if (cur.length > 1) parts.push(cur); cur = []; }
+        for (var q2 = 0; q2 < N; q2++) {
+          if (mound[q2] < Math.max(2.5, dd - 1)) { brk(); continue; }
+          cur.push([xs[q2], tops0[0][q2] + dd + (wave ? wave(xs[q2]) : 0)]);
+        }
+        brk();
+        return parts.map(cut);
+      }
+      var gritRow = Math.floor(rows.length / 2);
+      rows.forEach(function (dd, r) {
+        // (two dark beds to each pale one, as in the mud under it)
+        var dark = r % 3 !== 1, a2 = (0.3 + MDr() * 0.4) * u, wq2 = (60 + MDr() * 80) * u, ph3 = MDr() * 6.283, o = "";
+        moundRow(dd, function (x2) { return a2 * Math.sin(x2 / wq2 + ph3); }).forEach(function (line) {
+          piecesOf(line, dark ? function () { return (30 + MDr() * 120) * u; } : function () { return (20 + MDr() * 70) * u; },
+            dark ? function () { return (8 + MDr() * 40) * u; } : function () { return (20 + MDr() * 70) * u; }).forEach(function (pc) { o += texRuns(pc, 5); });
+        });
+        addTex(dark ? "geo-lam is-d" : "geo-lam is-l geo-p-nordland", o);
+        if (r !== gritRow) return;
+        // (the stringer of grit: a pale streak with grains round it)
+        moundRow(dd).forEach(function (line) {
+          piecesOf(line, function () { return (60 + MDr() * 140) * u; }, function () { return (20 + MDr() * 60) * u; }).forEach(function (pc) {
+            addTex("geo-grit-streak geo-p-nordland", texRuns(pc, 10));
+            along(pc, function () { return 1.4 + MDr() * 2.6; }, function (xx, yy) {
+              var key = (MDr() < 0.55 ? "is-d" : "is-l") + " " + (MDr() < 0.6 ? "is-s" : MDr() < 0.75 ? "is-m" : "is-g");
+              var p = [xx, yy + (MDr() + MDr() - 1) * 2.4];
+              if (texOk(p)) gritD[key] = (gritD[key] || "") + "M" + r1(p[0]) + "," + r1(p[1]) + "h0.01";
+            });
+          });
+        });
+      });
+      // a few grains here and there through it
+      var mw = 0.085 * W, nG = Math.round(40 * W / 1600);
+      for (q = 0; q < nG; q++) {
+        var gx = xp + (MDr() * 2 - 1) * 1.3 * mw, gm = at0(mound, gx), gd = 2 + MDr() * Math.max(0, gm - 1);
+        var key2 = (MDr() < 0.6 ? "is-d" : "is-l") + " " + (MDr() < 0.7 ? "is-s" : "is-m");
+        if (gm < 3) continue;
+        var gp = shift([gx, at0(tops0[0], gx) + gd]);
+        if (texOk(gp)) gritD[key2] = (gritD[key2] || "") + "M" + r1(gp[0]) + "," + r1(gp[1]) + "h0.01";
+      }
+    })();
 
     // where one unit meets the next, a thin dark line (none round the salt)
     for (k = 1; k < NU; k++) if (k !== SALT && k !== SALT + 1) shownParts(tl[k]).forEach(function (line) { addTex("geo-contact", texRuns(line, 6, 1.5)); });

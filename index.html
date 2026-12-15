@@ -2080,9 +2080,10 @@
     /* ── The page's atmosphere (--air-top and --air-deep in site.css): the
        About picture's foot sinks into its theme's dusk, Bakgrunn begins in
        that dusk and eases slowly into the page's colour, and at its foot
-       sinks into warm earth; Ta kontakt's band comes and goes softly, and
-       the gneiss behind it fades into the earth the footer stands on. Each
-       gradient is eased, so neither end shows as a line. ── */
+       sinks into warm earth; Ta kontakt's band comes and goes softly. Each
+       gradient is eased, so neither end shows as a line. (The gneiss
+       behind Ta kontakt ends at its foot, at the footer's line, as the
+       owner wants it: no fade there.) ── */
     @supports (color: color-mix(in oklab, red 50%, blue)) {
       #om-meg::after {
         background: var(--air-top);
@@ -2111,19 +2112,6 @@
         background: linear-gradient(to bottom, var(--air-deep), var(--bg-secondary) 160px, var(--bg-secondary) calc(100% - 160px), var(--air-deep));
       }
 
-      /* (a pixel past Ta kontakt's foot: the gneiss is drawn to a whole
-         pixel, a hair taller than the section) */
-      .geo-on #kontakt::after {
-        content: "";
-        position: absolute;
-        z-index: -1;
-        left: 0;
-        right: 0;
-        bottom: -1px;
-        height: 121px;
-        pointer-events: none;
-        background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--air-deep) 25%, transparent) 30%, color-mix(in oklab, var(--air-deep) 62%, transparent) 60%, color-mix(in oklab, var(--air-deep) 90%, transparent) 85%, var(--air-deep));
-      }
     }
 
     /* ── Jobberfaring starts with a clear break: as far below the courses
@@ -5689,7 +5677,7 @@
   </main>
 
   <footer>
-    &copy; 2026 Vetle Lunde<span class="footer-sep" aria-hidden="true">·</span><span data-i18n="footer.text">Geologi og Geofare</span>
+    &copy; 2026 Vetle Lunde
   </footer>
 
   <script type="application/json" id="i18n-data">
@@ -5774,7 +5762,6 @@
         "contact.github.aria": "GitHub",
         "contact.linkedin.aria": "LinkedIn",
         "about.readmore": "Les mer",
-        "footer.text": "Geologi og Geofare",
         "nav.brand": "Til forsiden",
         "nav.geology": "Geologi"
       },
@@ -5858,7 +5845,6 @@
         "contact.github.aria": "GitHub",
         "contact.linkedin.aria": "LinkedIn",
         "about.readmore": "Read more",
-        "footer.text": "Geology and Geohazards",
         "nav.brand": "Go to the home page",
         "nav.geology": "Geology"
       }
