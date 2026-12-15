@@ -1558,13 +1558,25 @@
         if (!any) break;
         rows.push(d);
       }
+      // (right under the feet of the near legs, where the cut humps up over
+      // them, the top beds leave off: the humps run into the mud with no
+      // line through them)
+      var feetZ = LEGS.filter(function (lg) { return !lg[1]; }).map(function (lg) {
+        var w2 = 2 * LEG_R * s;
+        return [xp + (lg[0] - LEG_R) * s - 0.5 * w2, xp + (lg[0] + LEG_R) * s + 0.5 * w2];
+      });
+      function underFoot(x2, dd) {
+        if (dd > 20) return false;
+        for (var z = 0; z < feetZ.length; z++) if (x2 > feetZ[z][0] && x2 < feetZ[z][1]) return true;
+        return false;
+      }
       // a bed d px under the mound's top, from where the mound is thick
       // enough for it, as the faults left it
       function moundRow(dd, wave) {
         var parts = [], cur = [];
         function brk() { if (cur.length > 1) parts.push(cur); cur = []; }
         for (var q2 = 0; q2 < N; q2++) {
-          if (mound[q2] < Math.max(2.5, dd - 1)) { brk(); continue; }
+          if (mound[q2] < Math.max(2.5, dd - 1) || underFoot(xs[q2], dd)) { brk(); continue; }
           cur.push([xs[q2], tops0[0][q2] + dd + (wave ? wave(xs[q2]) : 0)]);
         }
         brk();
@@ -1597,7 +1609,7 @@
       for (q = 0; q < nG; q++) {
         var gx = xp + (MDr() * 2 - 1) * 1.3 * mw, gm = at0(mound, gx), gd = 2 + MDr() * Math.max(0, gm - 1);
         var key2 = (MDr() < 0.6 ? "is-d" : "is-l") + " " + (MDr() < 0.7 ? "is-s" : "is-m");
-        if (gm < 3) continue;
+        if (gm < 3 || underFoot(gx, gd + 3)) continue;
         var gp = shift([gx, at0(tops0[0], gx) + gd]);
         if (texOk(gp)) gritD[key2] = (gritD[key2] || "") + "M" + r1(gp[0]) + "," + r1(gp[1]) + "h0.01";
       }

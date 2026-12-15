@@ -1479,6 +1479,46 @@ test.describe("About me mountain background", () => {
     await expect(stars).toBeHidden();
   });
 
+  // the owner, 2026-12-13, with their picture of the scene at dusk: "Make the
+  // about me section lighting more dynamic. please examine the image 5 very
+  // thouroghly, and recreate it entirely like the image."
+  test("the light is that of the owner's picture: soft beams low across the sky and no sun disc, lit huts in the meadows that stay still, clear stars with a few sparkles", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1834, height: 1000 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    const scene = page.locator("#om-meg .about-scene");
+    // every beam leaves the towers low, to the left or the right, not up into the night
+    const angles = await scene.locator(".atmo-back .rays path").evaluateAll((ps) => ps.map((p) => {
+      const n = p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+      const dx = (n[2] + n[4]) / 2 - n[0], dy = n[1] - (n[3] + n[5]) / 2;
+      return Math.abs(Math.atan2(dx, dy) * 180 / Math.PI);
+    }));
+    expect(angles.length).toBeGreaterThanOrEqual(8);
+    for (const a of angles) { expect(a).toBeGreaterThanOrEqual(50); expect(a).toBeLessThanOrEqual(90); }
+    // the glow has no bright core
+    const core = await scene.locator(".sun-0").evaluate((e) => parseFloat(getComputedStyle(e).stopOpacity));
+    expect(core).toBeLessThanOrEqual(0.3);
+    // huts: each with its gable lit and the light round it, over the land, still
+    const huts = await page.evaluate(() => {
+      const g = document.querySelector("#om-meg .atmo-front .huts");
+      return { huts: g.querySelectorAll(".hut").length, lit: g.querySelectorAll(".hut-lit").length, lamps: g.querySelectorAll(".lamp").length,
+        moving: document.getAnimations().filter((a) => a.effect && a.effect.target && g.contains(a.effect.target)).length,
+        fill: getComputedStyle(g.querySelector(".hut-lit")).fill };
+    });
+    expect(huts.huts).toBeGreaterThanOrEqual(6);
+    expect(huts.lit).toBe(huts.huts);
+    expect(huts.lamps).toBe(huts.huts);
+    expect(huts.moving).toBe(0);
+    expect(huts.fill).not.toBe("none");
+    // the stars: few and clear, and a few with four rays
+    const tile = await (await request.get(new URL("assets/img/about/stars.svg", page.url()).href)).text();
+    expect((tile.match(/<path /g) || []).length).toBeGreaterThanOrEqual(2);
+    const dots = tile.match(/<circle [^>]*fill="#[0-9a-f]{6}"[^>]*>/g) || [];
+    expect(dots.length).toBeGreaterThanOrEqual(20);
+    expect(dots.length).toBeLessThanOrEqual(45);
+    expect(Math.min(...dots.map((d) => parseFloat(d.match(/opacity="([\d.]+)"/)[1])))).toBeGreaterThanOrEqual(0.5);
+  });
+
   test("is the hand-off picture over a smooth sky, hidden from screen readers", async ({ page }) => {
     await page.goto(PAGE_URL);
     const svg = page.locator("#om-meg svg.about-scene");
@@ -1585,10 +1625,13 @@ test.describe("About me mountain background", () => {
     }
     expect(fills.size).toBe(PERIODS.length);
     expect(skies.size).toBe(PERIODS.length);
-    // Devon keeps the pictures' own colours (the first land shape of the Tre
-    // Cime picture is #352816)
+    // Devon takes the colours of the owner's picture of the scene at dusk,
+    // shape by shape (tools/about-dusk-land.json; the first land shape of the
+    // Tre Cime picture is #352816 in the hand-off)
+    const dusk = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "tools", "about-dusk-land.json"), "utf8"));
+    const want = dusk["#352816"].match(/\w\w/g).map((h) => parseInt(h, 16));
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "devonian"));
-    await expect(page.locator("#om-meg .about-scene g.tre-cime path").first()).toHaveCSS("fill", "rgb(53, 40, 22)");
+    await expect(page.locator("#om-meg .about-scene g.tre-cime path").first()).toHaveCSS("fill", `rgb(${want.join(", ")})`);
   });
 
   for (const theme of PERIODS) {
@@ -1683,7 +1726,7 @@ test.describe("About me mountain background", () => {
         ctx.drawImage(pic, 0, 0);
         const bg = m.page.match(/[\d.]+/g).map(Number);
         const w = Math.floor(m.capLeft) - 20;       // left of the caption
-        const fade = Math.round(m.picH * 0.3);
+        const fade = Math.round(m.picH * 0.2);
         // for each row from the foot up: how far its colours are from the
         // page's (mean over the row), and how far from the row under it
         const out = [];

@@ -20,16 +20,21 @@ or beyond Cinque Torri on the right.
 
   1. The shapes of the banded sky are dropped (SKY_PATHS, LEFT_SKY) together
      with the shapes nothing shows of. A smooth sky image takes the sky's
-     place: the colours of the pictures' own sky, blurred, darkening upwards
-     into a night or dusk colour, and running on far above the picture so
-     the atmosphere fills the whole section up to its top edge.
+     place: the sky of the owner's picture of their scene at dusk (SKY_REF),
+     falling slowly from the glow over the horizon into the night, and
+     running on far above the picture so the atmosphere fills the whole
+     section up to its top edge.
   2. Small blob-like trees (TREES, none in the current picture) can be
      redrawn as narrow spruces: a wedge, wide at the foot and pointed at
      the top, with a few short branch tips along its sides.
   3. Every other shape keeps its outline. Its colour becomes a CSS custom
-     property per colour theme: Devon keeps the picture's own colours, the
-     other periods map them in OKLCH (keeping light and shadow), so every
+     property per colour theme: Devon takes the colours of the owner's
+     picture of the scene at dusk (DUSK_LAND), the other periods map the
+     picture's own colours in OKLCH (keeping light and shadow), so every
      theme repaints the scene.
+  4. The light of the dusk lies behind and over the land (atmosphere()):
+     a glow and soft beams behind the Tre Cime, the ridges lit from
+     behind, haze, mist and the lit huts of two villages.
 
 Run from the repo root:  python3 tools/about-scene.py
 Needs numpy, scipy, opencv and Pillow. It rewrites the <svg class="about-scene">
@@ -38,13 +43,13 @@ Use --debug DIR to write a preview page per theme.
 """
 import argparse
 import base64
+import json
 import os
 import re
 import sys
 
 import cv2
 import numpy as np
-from scipy.ndimage import gaussian_filter
 from scipy.signal import find_peaks
 
 SRC = "tools/about-scene.svg"              # Tre Cime and Cinque Torri: the right part
@@ -195,45 +200,75 @@ LEFT_SKY = [2, (4, 7), (9, 10), (12, 16), (18, 31), (33, 37), (41, 44), (47, 48)
 # by side). The current picture draws its spruces well already: none.
 TREES = []
 
-# The sky darkens from the horizon (HORIZON_Y) upwards and reaches the
-# theme's zenith colour at ZENITH_Y (units of the source canvas).
-HORIZON_Y = 880
-ZENITH_Y = -430
-# The atmosphere reaches a fifth of the section higher than the pictures'
-# own sky: the glow above HORIZON_Y is drawn ATMOSPHERE times taller (and
-# smoothed sideways as it rises), and the fade into the zenith colour starts
-# LIFT units higher.
-ATMOSPHERE = 2.3
-LIFT = 536
-ZENITH = {
-    "devonian": "#151b34",      # deep dusk blue above the sunset
-    "cretaceous": "#0f121a",
-    "hadean": "#170b08",
-    "cambrian": "#0a1619",      # teal night
-    "quaternary": "#c9d2de",    # light theme: a cool, slightly darker blue-grey
+# The sky, after the owner's picture 5 of 2026-12-14 (their scene at dusk,
+# which they asked to have "recreated entirely"): its own sky, smoothed into
+# a field of colour (SKY_REF, made from that picture: the land and the words
+# left out and filled in from the sky round them). Its colours fall slowly
+# from the glow over the horizon up through dusky brown and slate into the
+# night, with no band of a colour of their own between them ("the transition
+# is very sudden, from orange to blue in a very short time"): rose towards
+# the right-hand edge, a dim red-brown towards the left. The picture is laid
+# on the scene as its land lies on ours: across, edge to edge; down, so that
+# two of its rows (SKY_ROWS, of SKY_REF_H) fall at two of our heights
+# (SKY_AT): the tops of the far mountains beyond the Tre Cime and the top of
+# the highest tower. Above the picture's top the night runs on.
+SKY_REF = "tools/about-sky-dusk.png"
+SKY_REF_H = 922
+SKY_ROWS = (645, 437)
+SKY_AT = (617, 96)
+# Devon has the picture's own sky. The other periods take its light (how far
+# each point lies between its night and its glow, by lightness) in their own
+# colours: their night, the dusk between, and their glow over the horizon;
+# where the picture's sky turns rose or gold, their glow turns a little the
+# same way round their own hue (by HUE_FOLLOW of the turn).
+SKY_TONES = {
+    "cretaceous": ("#0f121a", "#262f47", "#8494c6", 1.35),   # moonlight, kept low over the horizon
+    "hadean": ("#170b08", "#4a1a10", "#d8682e"),       # the glow of molten rock
+    "cambrian": ("#0a1619", "#143838", "#52b294"),     # a green-gold glow
+    "quaternary": ("#c9d2de", "#d3d8e0", "#f4e9d6"),   # a pale winter sun
 }
-# Periods whose dusk turns through rose and violet on its way up (vivid_mix):
-# how much more colourful their glow is, and how much colour the band
-# between glow and night gains
-VIVID = {"devonian": (1.08, 0.022)}
+HUE_FOLLOW = 0.45
 
-# The light of the dusk (the owner's reference pictures of 2026-12-13: "a
-# vibrant atmosphere with more dynamic lighting"). The sun has just gone down
-# in the gap between Seceda and the Tre Cime (SUN, scene units), where the
-# pictures' sky glows most and towards which their lit faces turn. Behind the
-# land: a glow round it and soft rays fanning up from it (RAYS: angle in
-# degrees from straight up, positive to the right, width in degrees, length
-# in units, strength). Over the land: the ridges near it lit from behind (a soft rim
-# along the skyline, RIM units wide), a haze of its light over the far
-# mountains, and mist low in the valleys (MIST: centre, half width, half
-# height, strength). Each colour and strength is set per period in the page's
-# CSS (--atmo-*), so the light takes every period's own tint.
-SUN = (-80, 600)
-RAYS = [(-64, 5.0, 1050, 0.55), (-47, 3.0, 1200, 0.85), (-33, 6.5, 1300, 0.7), (-18, 3.5, 1150, 1.0),
-        (-5, 7.5, 1350, 0.75), (9, 3.0, 1200, 1.0), (21, 6.0, 1300, 0.7), (35, 3.0, 1100, 0.9),
-        (49, 5.0, 1200, 0.65), (63, 3.5, 1000, 0.55)]
+# Devon's land: the colours of the owner's picture of their scene at dusk,
+# shape by shape (DUSK_LAND: each shape's colour in the hand-edited scene ->
+# its colour at dusk). They were taken from that picture laid exactly over
+# the scene (a smooth warp matched the two pictures' edges), as the median
+# of each colour's shapes, then set so that with the light over the land
+# (rim, haze, mist, the foot's fade) each shape comes out as in the picture.
+# A few colours are painted differently in two places in that picture (a
+# shadow on Seceda and a slope in the far mountains, say): the shapes of
+# such a colour right of the given x (scene units) get a class of their own
+# (SPLITS), so Devon can colour the two apart; the other periods colour
+# both alike.
+DUSK_LAND = "tools/about-dusk-land.json"
+SPLITS = {"#4D4844": 1043, "#4F3E20": 1421, "#534021": 1574, "#544C49": 1027, "#604D25": 1517,
+          "#644D27": 1542, "#644F25": 1468, "#665126": 1442, "#6C4F28": 1597, "#6D5F5A": 416,
+          "#716144": -741, "#79655C": 756, "#7D6257": 1134, "#7D6B40": -277, "#7E683F": -420,
+          "#7F6758": -1261, "#827068": 838, "#907465": 381, "#996F5B": 819, "#A09085": 976,
+          "#A28571": 574, "#B7906B": -172, "#C69B80": -26, "#D9A37C": 330, "#DDA67C": 328}
+
+# The light of the dusk, as in the owner's picture of their scene (2026-12-13,
+# "make the about me section lighting more dynamic ... recreate it entirely
+# like the image"). The sun has just gone down behind the Tre Cime (SUN,
+# scene units). Behind the land: a broad, soft glow round it (no disc) and a
+# few long, soft beams fanning out from behind the towers, low across the sky
+# to both sides (RAYS: angle in degrees from straight up, positive to the
+# right, width in degrees, length in units, strength). Over the land: the
+# ridges lit from behind (a soft rim along the skyline, RIM units wide,
+# strongest near the sun), a haze of its light over the far mountains, mist
+# lying in the valleys and on the lake below the towers (MIST: centre, half
+# width, half height, strength), and the lit huts of two little villages in
+# the meadows (HUTS: foot of the hut, width, which way it faces). Each colour
+# and strength is set per period in the page's CSS (--atmo-*), so the light
+# takes every period's own tint.
+SUN = (300, 380)
+RAYS = [(-76, 6.0, 1800, 0.7), (-67, 8.0, 1900, 0.85), (-58, 6.0, 1700, 0.55),
+        (52, 6.0, 2600, 0.55), (61, 8.0, 3100, 0.95), (69, 5.0, 3200, 0.8), (77, 7.0, 3200, 0.9),
+        (84, 5.0, 3000, 0.6)]
 RIM = 7
-MIST = [(-650, 770, 650, 50, 0.9), (420, 815, 800, 55, 1.0), (1500, 860, 600, 50, 0.8)]
+MIST = [(800, 1092, 560, 40, 1.0), (-470, 870, 380, 110, 0.9), (1250, 862, 380, 45, 0.8)]
+HUTS = [(-78, 1141, 27, 1), (-28, 1130, 20, -1), (14, 1156, 27, 1), (54, 1150, 21, 1), (128, 1151, 25, -1),
+        (832, 1200, 26, 1), (873, 1198, 21, -1), (1002, 1167, 23, 1), (1066, 1157, 20, -1)]
 
 
 # ── colour ────────────────────────────────────────────────────────────────
@@ -289,14 +324,23 @@ def hex_lab(h):
     return srgb_to_oklab(hex_rgb(h))
 
 
+def dusk_land():
+    if not hasattr(dusk_land, "table"):
+        dusk_land.table = json.load(open(DUSK_LAND)) if os.path.exists(DUSK_LAND) else {}
+    return dusk_land.table
+
+
 def theme_colour(theme, hexcol):
-    """Map one colour of the picture into a period's palette.
+    """Map one colour of the picture into a period's palette (hexcol: the
+    colour, with "/2" after it for the part of a SPLITS colour right of its
+    split). Devon takes DUSK_LAND's colour for it.
 
     The picture is a sunset: rock is orange-brown (hue about 55), grass is
     olive (about 85). Each rule keeps the lightness order and the difference
     between rock and grass, and moves them to the period's hues."""
+    key, hexcol = hexcol.upper(), hexcol.split("/")[0]
     if theme == "devonian":
-        return hexcol.lower()
+        return dusk_land().get(key, hexcol).lower()
     L, a, b = hex_lab(hexcol)
     C = float(np.hypot(a, b))
     h = float(np.degrees(np.arctan2(b, a)) % 360)
@@ -319,31 +363,6 @@ def theme_colour(theme, hexcol):
     if theme == "quaternary":                 # ice age: blue-grey rock and snow, sage steppe
         return lch_hex(0.29 + 0.65 * L, 0.008 + 0.3 * C, 245 - 3.2 * hh)   # darker shadows anchor the foreground
     raise ValueError(theme)
-
-
-def sky_map(theme, lab):
-    """Map the picture's sky (OKLab, shape [..., 3]) into a theme's sky: the
-    sunset glow (light, orange) becomes the theme's horizon glow, the
-    blue-grey upper sky its darker upper sky."""
-    lab = np.asarray(lab, float)
-    if theme == "devonian":
-        return lab
-    L = lab[..., 0]
-    C = np.hypot(lab[..., 1], lab[..., 2])
-    t = np.clip((L - 0.6) / 0.2, 0, 1)
-    if theme == "cretaceous":
-        L2, C2, h2 = 0.3 + 0.3 * t, 0.025 + 0.3 * C, 265 - 20 * t
-    elif theme == "hadean":
-        L2, C2, h2 = 0.26 + 0.34 * t, 0.07 + 0.55 * C, 28 + 22 * t
-    elif theme == "cambrian":
-        L2, C2, h2 = 0.28 + 0.32 * t, 0.03 + 0.4 * C, 192 - 14 * t   # teal, so the green peaks stand out
-    elif theme == "quaternary":
-        # winter dusk: blue-grey above, a pale warm glow on the horizon
-        L2, C2, h2 = 0.8 + 0.15 * t, 0.018 + 0.12 * C, 245 - 170 * t ** 2
-    else:
-        raise ValueError(theme)
-    hr = np.radians(h2)
-    return np.stack([L2, C2 * np.cos(hr), C2 * np.sin(hr)], -1)
 
 
 # ── paths ─────────────────────────────────────────────────────────────────
@@ -412,6 +431,47 @@ def path_d(pts):
 
 # ── trees ─────────────────────────────────────────────────────────────────
 
+def path_points(d):
+    """The points of an SVG path's data (ends and control points), absolute:
+    enough for its bounding box. Knows M L H V C Z, absolute and relative."""
+    toks = re.findall(r"[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", d)
+    pts, i, cmd = [], 0, "M"
+    x = y = sx = sy = 0.0
+
+    def num():
+        nonlocal i
+        i += 1
+        return float(toks[i - 1])
+    while i < len(toks):
+        if toks[i].isalpha():
+            cmd = toks[i]
+            i += 1
+            if cmd in "Zz":
+                x, y = sx, sy
+                continue
+        rel, c = cmd.islower(), cmd.upper()
+        if c in "ML":
+            nx, ny = num(), num()
+            x, y = (x + nx, y + ny) if rel else (nx, ny)
+            if c == "M":
+                sx, sy = x, y
+                cmd = "l" if rel else "L"            # pairs after a moveto are linetos
+        elif c == "H":
+            x = num() + (x if rel else 0)
+        elif c == "V":
+            y = num() + (y if rel else 0)
+        elif c == "C":
+            v = [num() for _ in range(6)]
+            if rel:
+                v = [v[k] + (x if k % 2 == 0 else y) for k in range(6)]
+            pts += [(v[0], v[1]), (v[2], v[3])]
+            x, y = v[4], v[5]
+        else:
+            sys.exit(f"path command {cmd} not handled")
+        pts.append((x, y))
+    return np.array(pts)
+
+
 def spruce(cx, top, w, h):
     """A narrow spruce: a wedge, wide at the foot and pointed at the top,
     with a few short branch tips along each side and a stub of trunk."""
@@ -456,89 +516,54 @@ def trees_of(k, pts):
 
 # ── sky ───────────────────────────────────────────────────────────────────
 
-def sky_lab(paths, ids, sky, where):
-    """The sky colours (OKLab) a picture shows in the pixels `where`, and
-    where it shows sky."""
-    lab_of = np.array([[0, 0, 0]] + [srgb_to_oklab(hex_rgb(f)) for f, _ in paths])
-    is_sky = np.zeros(len(paths) + 1, bool)
-    is_sky[list(sky)] = True
-    m = is_sky[ids] & where
-    return lab_of[ids] * m[..., None], m
-
-
-def sky_field(img, m):
-    """The pictures' sky, blurred into a smooth field (OKLab, 1/8 scale)."""
-    m = m.astype(float)
-    f = 8
-    small = lambda a: cv2.resize(a, ((W - X0) // f, H // f), interpolation=cv2.INTER_AREA)
-    m8, img8 = small(m), small(img)
-    field = np.zeros_like(img8)
-    weight = np.zeros(m8.shape)
-    # normalized convolution at growing scales: fine where there is sky,
-    # wide where the land hides it
-    for sigma in (10, 20, 40, 80):
-        mw = gaussian_filter(m8, sigma)
-        fw = np.stack([gaussian_filter(img8[..., c], sigma) for c in range(3)], -1)
-        est = fw / np.maximum(mw, 1e-6)[..., None]
-        take = (weight < 0.5) & (mw > 0.02)
-        field[take] = est[take]
-        weight[take] = 1
-    return field
-
-
 def smoothstep(t):
     t = np.clip(t, 0, 1)
     return t * t * (3 - 2 * t)
 
 
-def vivid_mix(sky, zen, s, glow, bump):
-    """The dusk sky of a period, vivid (the owner's reference pictures): from
-    the glow over the horizon up to the night colour the hue turns through
-    rose and violet instead of fading through grey, as at a real dusk. The
-    glow is GLOW times as colourful; the band in between gets BUMP more
-    chroma at its middle. sky: OKLab field, zen: OKLab, s: 0 at the
-    horizon, 1 at the zenith."""
-    L1, a1, b1 = sky[..., 0], sky[..., 1], sky[..., 2]
-    C1, h1 = np.hypot(a1, b1) * glow, np.degrees(np.arctan2(b1, a1))
-    L2, C2 = zen[0], float(np.hypot(zen[1], zen[2]))
-    h2 = float(np.degrees(np.arctan2(zen[2], zen[1])))
-    # warm hues (orange, red) go down through rose and magenta to the blue;
-    # hues already close to it take the short way
-    d = (h2 - h1) % 360 - 360
-    d = np.where(d < -220, d + 360, d)
-    t = smoothstep(s)
-    L = L1 * (1 - t) + L2 * t
-    C = C1 * (1 - t) + C2 * t + bump * np.sin(np.pi * t)
-    h = np.radians(h1 + d * t)
-    return np.stack([L, C * np.cos(h), C * np.sin(h)], -1)
+def dusk_sky(xs, ys):
+    """The sky of the owner's picture 5 (OKLab) at the scene's points xs
+    (across) and ys (down)."""
+    ref = cv2.cvtColor(cv2.imread(SKY_REF), cv2.COLOR_BGR2RGB).astype(float)
+    rh, rw = ref.shape[:2]
+    lab = srgb_to_oklab(ref.reshape(-1, 3)).reshape(rh, rw, 3)
+    k = (SKY_AT[0] - SKY_AT[1]) / (SKY_ROWS[0] - SKY_ROWS[1])
+    u = np.clip((xs - X0) / (W - SHIFT - X0) * rw - 0.5, 0, rw - 1)
+    v = np.clip((SKY_ROWS[0] + (ys - SKY_AT[0]) / k) / SKY_REF_H * rh - 0.5, 0, rh - 1)
+    U, V = np.meshgrid(u, v)
+    return np.stack([cv2.remap(lab[..., c].astype(np.float32), U.astype(np.float32), V.astype(np.float32),
+                               cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for c in range(3)], -1).astype(float)
 
 
-def sky_images(field):
+def period_sky(theme, dev):
+    """A period's sky from Devon's (OKLab): the same light, in its colours."""
+    tones = SKY_TONES[theme]
+    night, dusk, glow = (np.array(hex_lab(t)) for t in tones[:3])
+    lo, hi = np.percentile(dev[..., 0], 1), np.percentile(dev[..., 0], 99.5)
+    # (a fourth number holds the glow lower down: the light's share to that power)
+    w = np.clip((dev[..., 0] - lo) / (hi - lo), 0, 1)[..., None] ** (tones[3] if len(tones) > 3 else 1)
+    # night to glow along a gentle curve through the dusk
+    out = (1 - w) ** 2 * night + 2 * (1 - w) * w * dusk + w ** 2 * glow
+    # the picture's turns of hue, away from its gold, where it has colour
+    C = np.hypot(dev[..., 1], dev[..., 2])
+    turn = (np.degrees(np.arctan2(dev[..., 2], dev[..., 1])) - 62 + 180) % 360 - 180
+    turn = np.radians(np.clip(turn, -70, 70) * HUE_FOLLOW * np.clip((C - 0.02) / 0.05, 0, 1))
+    ca, sa = np.cos(turn), np.sin(turn)
+    a, b = out[..., 1].copy(), out[..., 2].copy()
+    out[..., 1], out[..., 2] = a * ca - b * sa, a * sa + b * ca
+    return out
+
+
+def sky_images():
     x0, x1 = X0, W - SHIFT
     y0, y1 = TOP - EXT, H
     fw, fh = (x1 - x0) // SKY_PX, (y1 - y0) // SKY_PX
     xs = x0 + (np.arange(fw) + 0.5) * SKY_PX
     ys = y0 + (np.arange(fh) + 0.5) * SKY_PX
-    fx = np.clip((xs - X0) / 8, 0, field.shape[1] - 1).astype(int)
-    ys_a = np.where(ys < HORIZON_Y, HORIZON_Y - (HORIZON_Y - ys) / ATMOSPHERE, ys)
-    fy = np.clip(ys_a / 8, 0, field.shape[0] - 1).astype(int)
-    base = field[fy[:, None], fx[None, :]]
-    # the rows above the picture repeat its top row: soften that
-    base = np.stack([cv2.GaussianBlur(base[..., c], (0, 0), 2.0) for c in range(3)], -1)
-    # higher up, the sky's patches (from the pictures' banded skies) are
-    # smoothed out sideways, so the taller glow shows no streaks
-    wide = np.stack([cv2.GaussianBlur(base[..., c], (0, 0), sigmaX=30, sigmaY=0.1,
-                                      borderType=cv2.BORDER_REFLECT) for c in range(3)], -1)
-    w = smoothstep((HORIZON_Y - ys) / (HORIZON_Y - TOP))[:, None, None]
-    base = base * (1 - w) + wide * w
-    s = smoothstep((HORIZON_Y - LIFT - ys) / (HORIZON_Y - ZENITH_Y))[:, None, None]
+    dev = dusk_sky(xs, ys)
     out = {}
     for th in THEMES:
-        sky = sky_map(th, base)
-        if th in VIVID:
-            img = vivid_mix(sky, hex_lab(ZENITH[th]), s[..., 0], *VIVID[th])
-        else:
-            img = sky * (1 - s) + hex_lab(ZENITH[th]) * s
+        img = dev if th == "devonian" else period_sky(th, dev)
         rgb = np.clip(np.round(oklab_to_srgb(img.reshape(-1, 3))), 0, 255).reshape(fh, fw, 3).astype(np.uint8)
         _, png = cv2.imencode(".png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 9])
         out[th] = base64.b64encode(png.tobytes()).decode()
@@ -729,10 +754,7 @@ def build():
     rx0, rx1, ry0, ry1 = RIDGE_SRC
     in_src = (xs >= rx0) & (xs < rx1) & (ys[:, None] >= ry0) & (ys[:, None] < ry1)
     shown_src = shown(id_map(left_src), in_src) - set(RIDGE_DROP)
-    img_r, m_r = sky_lab(right_raw, ids_r, sky_r, in_r)
-    img_l, m_l = sky_lab(left, ids_l, sky_l, ~in_r & (xs < W - SHIFT))
-    field = sky_field(img_r + img_l, m_r | m_l)
-    skies, box = sky_images(field)
+    skies, box = sky_images()
 
     classes = {}                                   # fill -> class
     cls = lambda fill: classes.setdefault(fill.upper(), f"c{len(classes)}")
@@ -787,35 +809,38 @@ def build():
 
 
 def atmosphere():
-    """The dusk's light (SUN, RAYS, RIM, MIST): its gradients and filters,
-    the layers drawn behind the land, and the layers drawn over it."""
+    """The dusk's light (SUN, RAYS, RIM, MIST, HUTS): its gradients and
+    filters, the layers drawn behind the land, and the layers drawn over it."""
     sx, sy = SUN
     stops = lambda name, n: "".join(f'<stop class="{name}-{i}" offset="{o}"/>' for i, o in enumerate(n))
     defs = [
-        # the glow round the sun: a bright core, a wide warm bloom
-        f'<radialGradient id="about-sun" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1500" '
+        # the glow round the sun: broad and soft, with no disc in it
+        f'<radialGradient id="about-sun" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1700" '
         f'gradientTransform="translate({sx} {sy}) scale(1 0.5) translate({-sx} {-sy})">'
-        + stops("sun", (0, 0.07, 0.2, 0.42, 0.7, 1)) + "</radialGradient>",
-        # the rays fade out away from the sun
-        f'<radialGradient id="about-ray" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1350">'
-        + stops("ray", (0, 0.25, 0.6, 1)) + "</radialGradient>",
-        # how strongly the land near the sun takes its light: most at the
-        # sun, nothing far off to the sides or down in the foreground
-        f'<radialGradient id="about-near" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="2300" '
-        f'gradientTransform="translate({sx} {sy}) scale(1 0.24) translate({-sx} {-sy})">'
-        '<stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.7"/>'
-        '<stop offset="0.62" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        + stops("sun", (0, 0.15, 0.32, 0.5, 0.75, 1)) + "</radialGradient>",
+        # the beams fade out away from the sun
+        f'<radialGradient id="about-ray" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="3200">'
+        + stops("ray", (0, 0.2, 0.55, 1)) + "</radialGradient>",
+        # how strongly the land takes the light from behind: most near the
+        # sun, less out at Seceda and Cinque Torri, nothing down in the
+        # foreground
+        f'<radialGradient id="about-near" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="3300" '
+        f'gradientTransform="translate({sx} {sy}) scale(1 0.3) translate({-sx} {-sy})">'
+        '<stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.75"/>'
+        '<stop offset="0.65" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
         "</radialGradient>",
         f'<mask id="about-near-mask" maskUnits="userSpaceOnUse" x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}">'
         f'<rect x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}" fill="url(#about-near)"/></mask>',
         # the haze of the sun's light over the far mountains
-        f'<radialGradient id="about-haze" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy + 90}" r="1700" '
-        f'gradientTransform="translate({sx} {sy + 90}) scale(1 0.3) translate({-sx} {-sy - 90})">'
+        f'<radialGradient id="about-haze" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy + 250}" r="1900" '
+        f'gradientTransform="translate({sx} {sy + 250}) scale(1 0.3) translate({-sx} {-sy - 250})">'
         + stops("haze", (0, 0.35, 1)) + "</radialGradient>",
         # mist: a soft band, densest in its middle
         '<radialGradient id="about-mist">' + stops("mist", (0, 0.5, 1)) + "</radialGradient>",
-        # soft edges for the rays
-        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="26"/></filter>',
+        # the light round a hut's window
+        '<radialGradient id="about-lamp">' + stops("lamp", (0, 0.3, 1)) + "</radialGradient>",
+        # soft edges for the beams
+        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="48"/></filter>',
         # the land lit from behind: a soft band just inside its skyline and
         # a glow just outside it, in the light's colour
         f'<filter id="about-rim" filterUnits="userSpaceOnUse" x="{X0 - 50}" y="{TOP - 600}" width="{W - SHIFT - X0 + 100}" '
@@ -841,7 +866,18 @@ def atmosphere():
              f'<rect class="haze" x="{X0}" y="{TOP}" width="{W - SHIFT - X0}" height="{H - TOP}" fill="url(#about-haze)"/>']
     for k, (mx, my, rx, ry, a) in enumerate(MIST):
         front.append(f'<ellipse class="mist" cx="{mx}" cy="{my}" rx="{rx}" ry="{ry}" fill="url(#about-mist)" opacity="{a}"/>')
-    front.append("</g>")
+    # the huts: a little cabin seen from the side, its gable end (on the
+    # side it faces) lit from inside, and that light round it
+    front.append('<g class="huts">')
+    for x, y, w, f in HUTS:
+        pt = lambda u, v: f"{x + f * u * w:.1f},{y + v * w:.1f}"
+        gable = [(0.12, 0), (0.12, -0.34), (0.31, -0.62), (0.5, -0.34), (0.5, 0)]
+        side = [(-0.5, 0), (-0.5, -0.34), (-0.31, -0.62), (0.31, -0.62), (0.12, -0.34), (0.12, 0)]
+        gx, gy = x + f * 0.31 * w, y - 0.25 * w
+        front.append(f'<circle class="lamp" cx="{gx:.1f}" cy="{gy:.1f}" r="{1.3 * w:.1f}" fill="url(#about-lamp)"/>')
+        front.append('<path class="hut" d="M' + " L".join(pt(u, v) for u, v in side) + ' Z"/>')
+        front.append('<path class="hut-lit" d="M' + " L".join(pt(u, v) for u, v in gable) + ' Z"/>')
+    front += ["</g>", "</g>"]
     return defs, back, front
 
 
@@ -895,8 +931,14 @@ def edited_markup(skies, box):
     ns = "{http://www.w3.org/2000/svg}"
     root = ET.parse(EDITED).getroot()
     land = next(g for g in root.iter(ns + "g") if g.get("class") == "land")
-    classes = {}
-    cls = lambda fill: classes.setdefault(fill.upper(), f"c{len(classes)}")
+    classes, split = {}, {}
+
+    def cls(fill, e):
+        key = fill.upper()
+        name = classes.setdefault(key, f"c{len(classes)}")
+        if key in SPLITS and centre_x[e] >= SPLITS[key]:
+            return split.setdefault(key + "/2", f"cS{len(split)}")     # numbered after the others
+        return name
     squeeze = lambda d: re.sub(r"\s+", " ", d.strip())
 
     def fill_of(e):
@@ -917,7 +959,7 @@ def edited_markup(skies, box):
                 walk(c, out)
             out.append("</g>")
         elif tag == "path":
-            out.append(f'<path class="{cls(fill_of(e))}" d="{squeeze(e.get("d"))}"'
+            out.append(f'<path class="{cls(fill_of(e), e)}" d="{squeeze(e.get("d"))}"'
                        f'{attrs(e, ("transform",))}/>')
         else:
             sys.exit(f"{EDITED}: unexpected <{tag}> in the land")
@@ -967,6 +1009,13 @@ def edited_markup(skies, box):
         return m
 
     to_scene = np.linalg.inv(placement(land))
+    # where each shape lies across the scene (the middle of its box), for SPLITS
+    centre_x = {}
+    for e in root.iter(ns + "path"):
+        pts = path_points(e.get("d") or "")
+        if len(pts):
+            cx, cy = (pts.min(0) + pts.max(0)) / 2
+            centre_x[e] = float((to_scene @ placement(e) @ [cx, cy, 1])[0])
     way = set()
     n = land
     while n is not None:
@@ -993,6 +1042,10 @@ def edited_markup(skies, box):
     body = []
     walk(land, body)
     body = body[:1] + before + body[1:-1] + after + body[-1:]
+    # the split-off classes take the numbers after the others
+    names = {v: f"c{len(classes) + k}" for k, v in enumerate(split.values())}
+    body = [re.sub(r'class="(cS\d+)"', lambda m: f'class="{names[m.group(1)]}"', ln) for ln in body]
+    classes.update({key: names[v] for key, v in split.items()})
     vb = f"{X0} {TOP} {W - SHIFT - X0} {H - TOP}"
     bx, by, bw, bh = box
     a_defs, a_back, a_front = atmosphere()
