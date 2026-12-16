@@ -460,7 +460,7 @@ test.describe("Contact section link buttons", () => {
 
   test("LinkedIn button links to correct profile", async ({ page }) => {
     const linkedinBtn = page.locator('.contact-link-btn[href*="linkedin.com"]');
-    await expect(linkedinBtn).toHaveAttribute("href", "https://www.linkedin.com/in/vetle-lunde-3844753b6/");
+    await expect(linkedinBtn).toHaveAttribute("href", "https://www.linkedin.com/in/vetle-%C3%B8yvind-larsen-lunde-3844753b6/");
   });
 
   test("buttons have text labels", async ({ page }) => {
