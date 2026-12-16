@@ -2113,6 +2113,98 @@ test.describe("Mountain names over the About picture", () => {
     expect(look.before === "none" || look.beforeBg === "rgba(0, 0, 0, 0)").toBe(true);
   });
 
+  // the owner, 2026-12-16: "I like idea 1 for the fonts. Implement it. But
+  // I think some of the letters look too thin ... the header, not the
+  // subheaders": the names lettered like an old atlas, with the groups'
+  // names in the heaviest cut
+  test("the names are lettered like an atlas: the groups in bold, spaced small capitals, the peaks and their heights in a serif italic, from the site's own fonts", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await showNames(page);
+    await page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name').click();
+    await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak').first()).toBeVisible();
+    const r = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const cs = (sel) => getComputedStyle(document.querySelector(sel));
+      const g = cs('#om-meg .peak-group[data-group="trecime"] .peak-group-name'), t = cs('#om-meg .peak-group[data-group="trecime"] .peak-title'), a = cs('#om-meg .peak-group[data-group="trecime"] .peak-alt');
+      return {
+        group: { family: g.fontFamily, weight: g.fontWeight, transform: g.textTransform, spacing: parseFloat(g.letterSpacing) / parseFloat(g.fontSize) },
+        peak: { family: t.fontFamily, style: t.fontStyle }, height: { family: a.fontFamily, style: a.fontStyle },
+        loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family.replace(/"/g, "")} ${f.weight} ${f.style}`),
+      };
+    });
+    const where = JSON.stringify(r);
+    expect(r.group.family, where).toMatch(/^"?Cormorant SC"?,/);
+    expect(r.group.weight, where).toBe("700");
+    expect(r.group.transform, where).toBe("none");
+    expect(r.group.spacing, where).toBeGreaterThan(0.15);
+    expect(r.peak.family, where).toMatch(/^"?EB Garamond"?,/);
+    expect(r.peak.style, where).toBe("italic");
+    expect(r.height.family, where).toMatch(/^"?EB Garamond"?,/);
+    expect(r.height.style, where).toBe("italic");
+    expect(r.loaded, where).toContain("Cormorant SC 700 normal");
+    expect(r.loaded, where).toContain("EB Garamond 500 italic");
+    for (const file of ["cormorant-sc-latin-700.woff2", "eb-garamond-latin-500-italic.woff2"]) {
+      const res = await page.request.get(`/assets/fonts/${file}`);
+      expect(res.status(), file).toBe(200);
+      expect((await res.body()).subarray(0, 4).toString("latin1"), file).toBe("wOF2");
+    }
+  });
+
+  // the owner, 2026-12-16, of the caption's dark glass card with its thin
+  // frame: "remove the border, integrate the text more into the background"
+  test("the caption has no box or frame: its words sit on the picture with a soft shadow and stay easy to read", async ({ page }) => {
+    for (const theme of ["devonian", "quaternary"]) {
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      await page.setViewportSize({ width: 1834, height: 1000 });
+      await page.goto(PAGE_URL);
+      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+      const caption = page.locator("#om-meg .scene-caption");
+      await caption.scrollIntoViewIfNeeded();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(400);
+      const look = await caption.evaluate((el) => {
+        const cs = getComputedStyle(el), b = getComputedStyle(el, "::before"), a = getComputedStyle(el, "::after");
+        const r = el.querySelector("span").getBoundingClientRect();
+        return { bg: cs.backgroundColor, border: cs.borderTopWidth, filter: cs.backdropFilter, before: b.content, after: a.content, shadow: cs.textShadow, color: cs.color, box: [r.left, r.top, r.width, r.height] };
+      });
+      const where = `${theme}: ${JSON.stringify(look)}`;
+      expect(look.bg, where).toBe("rgba(0, 0, 0, 0)");
+      expect(look.border, where).toBe("0px");
+      expect(look.filter === "none" || look.filter === "", where).toBe(true);
+      expect(["none", "normal"], where).toContain(look.before);
+      expect(["none", "normal"], where).toContain(look.after);
+      expect(look.shadow, where).not.toBe("none");
+      // the words against what lies behind them, pixel by pixel (their
+      // shadow, which only helps, left out)
+      await caption.evaluate((el) => { el.style.setProperty("transition", "none", "important"); el.style.setProperty("color", "transparent", "important"); el.style.setProperty("text-shadow", "none", "important"); });
+      await page.waitForTimeout(100);
+      const shot = (await page.screenshot()).toString("base64");
+      const worst = await page.evaluate(async ({ shot, look }) => {
+        const pic = new Image();
+        pic.src = "data:image/png;base64," + shot;
+        await pic.decode();
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        ctx.canvas.width = pic.width;
+        ctx.canvas.height = pic.height;
+        ctx.drawImage(pic, 0, 0);
+        const c = look.color.match(/[\d.]+/g).map(Number), al = c.length > 3 ? c[3] : 1;
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        const lum = (r, g, b) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        const [x, y, w, h] = look.box.map(Math.round);
+        const d = ctx.getImageData(x, y, w, h).data;
+        let min = Infinity;
+        for (let i = 0; i < d.length; i += 4) {
+          const bg = lum(d[i], d[i + 1], d[i + 2]);
+          const tx = lum(al * c[0] + (1 - al) * d[i], al * c[1] + (1 - al) * d[i + 1], al * c[2] + (1 - al) * d[i + 2]);
+          min = Math.min(min, (Math.max(tx, bg) + 0.05) / (Math.min(tx, bg) + 0.05));
+        }
+        return min;
+      }, { shot, look });
+      expect(worst, where).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   for (const width of [1920, 1440, 1280]) {
     test(`at ${width}px no line runs in front of a mountain`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
@@ -4340,8 +4432,10 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   // the owner, 2026-12-16, of the hollow under the salt's west overhang:
   // "a weird gap here with no detail ... the layers are like going slightly
   // up and cutting, and it's getting cut by the salt. Like in ...
-  // unconformity. But yeah, I still want to retain some of this bend"
-  test("on the salt's west flank the Smith Bank Fm's beds rise gently into the salt and end against it, while on its east flank they still bend down over it", async ({ page }) => {
+  // unconformity. But yeah, I still want to retain some of this bend"; and
+  // later that day: "you should also do this on the right side ... They are
+  // like ... bending in the middle of the salt, which makes no sense at all"
+  test("on both flanks of the salt dome the Smith Bank Fm's beds rise gently into the salt and end against it, none running down along its walls", async ({ page }) => {
     for (const theme of ["devonian", "quaternary"]) {
       await openScene(page, { width: 1834, theme });
       const r = await page.evaluate(() => {
@@ -4356,7 +4450,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         // the ends of the Smith Bank Fm's laminae that lie against the salt
         // (within 2.5 px of it), and how steeply each line rises towards it
         const near = (x, y) => [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [1.8, -1.8], [-1.8, 1.8], [-1.8, -1.8]].some(([dx, dy]) => inSalt(x + dx, y + dy));
-        const ends = [];
+        const ends = [], hug = [];
         document.querySelectorAll(".geo-rock .geo-lam").forEach((el) => {
           ((el.getAttribute("d") || "").match(/M[^M]+/g) || []).forEach((sp) => {
             const v = sp.slice(1).split(/[ L,]+/).filter(Boolean).map(Number), n = v.length / 2;
@@ -4368,20 +4462,32 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
               while (k > 0 && k < n - 1 && Math.hypot(v[2 * k] - x, v[2 * k + 1] - y) < 8) k += step;
               ends.push({ x: Math.round(x), y: Math.round(y), west: x < crest, rise: Math.atan2(v[2 * k + 1] - y, Math.abs(x - v[2 * k])) * 180 / Math.PI });
             });
+            // stretches of the beds that run steeply along the salt, within
+            // 6 px of it, as where they hugged its east wall and bent out at
+            // the overhang
+            for (let q = 1; q < n; q++) {
+              const x0 = v[2 * q - 2], y0 = v[2 * q - 1], x1 = v[2 * q], y1 = v[2 * q + 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+              if (Math.hypot(x1 - x0, y1 - y0) < 1.5 || !smith.isPointInFill(new DOMPoint(mx, my))) continue;
+              const by = [[6, 0], [-6, 0], [0, 6], [0, -6], [4.2, 4.2], [4.2, -4.2], [-4.2, 4.2], [-4.2, -4.2]].some(([dx, dy]) => inSalt(mx + dx, my + dy));
+              if (by && Math.abs(Math.atan2(y1 - y0, Math.abs(x1 - x0))) * 180 / Math.PI >= 45) hug.push([Math.round(mx), Math.round(my)]);
+            }
           });
         });
-        return { crest, ends };
+        return { crest, ends, hug };
       });
       const where = `${theme}: ${JSON.stringify(r)}`;
-      // west of the crest the salt cuts beds off: they run into its wall
-      // rising gently, none climbing it steeply into the hollow under its
-      // overhang as they did ...
-      const west = r.ends.filter((e) => e.west);
-      expect(west.length, where).toBeGreaterThanOrEqual(3);
-      expect(west.filter((e) => e.rise > 5 && e.rise < 35).length, where).toBeGreaterThanOrEqual(1);
-      for (const e of west) expect(e.rise, where).toBeLessThan(45);
-      // ... and east of it none ends against it: there they lie over it
-      expect(r.ends.filter((e) => !e.west).length, where).toBe(0);
+      // on each side of the crest the salt cuts beds off: they run into its
+      // wall rising gently, none climbing it steeply into the hollow under
+      // its overhang as they did, nor bending down its flank
+      for (const side of [true, false]) {
+        const ends = r.ends.filter((e) => e.west === side && Math.abs(e.x - r.crest) > 60);
+        expect(ends.length, where).toBeGreaterThanOrEqual(3);
+        expect(ends.filter((e) => e.rise > 5 && e.rise < 35).length, where).toBeGreaterThanOrEqual(1);
+      }
+      for (const e of r.ends) expect(e.rise, where).toBeLessThan(45);
+      // and nowhere do they run down along its walls and bend out halfway
+      // down it ("bending in the middle of the salt, which makes no sense")
+      expect(r.hug, where).toEqual([]);
     }
   });
 

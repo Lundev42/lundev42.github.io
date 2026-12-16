@@ -812,20 +812,28 @@
     var drape = new Float64Array(N), SLOPE = 2.4 * STEP;
     for (i = 0; i < N; i++) drape[i] = Math.min(tops0[SALT][i], i ? drape[i - 1] + SLOPE : Infinity);
     for (i = N - 2; i >= 0; i--) drape[i] = Math.min(drape[i], drape[i + 1] + SLOPE);
-    // On the dome's west flank, though, the lower beds do not climb its wall
-    // and crowd into the hollow under the overhang: they rise only gently
-    // (no faster than TRUNC) and run on into the salt, which cuts them off,
-    // as at an unconformity; the upper beds still bend up over the dome with
-    // the unit's top, and towards the crest all of them lie over it again
-    // (the owner asked for this, 2026-12-16: "the layers are like going
-    // slightly up and cutting, and it's getting cut by the salt ... I still
-    // want to retain some of this bend"). East of the crest nothing changes.
-    var foot12 = new Float64Array(N), TRUNC = 0.3 * STEP, iCrest = 0, lag = 0;
-    for (i = 1; i < N; i++) if (tops0[SALT][i] < tops0[SALT][iCrest]) iCrest = i;
-    var xBend = xs[iCrest] - 0.08 * W;
+    // Round the dome, though, the lower beds neither climb its walls and
+    // crowd into the hollows under the overhangs nor run down along them:
+    // coming in from either side they rise only gently (no faster than
+    // TRUNC), meet under the crest in a low arch, and run into the salt,
+    // which cuts them off, as at an unconformity; only the upper beds bend
+    // up over the dome with the unit's top. (The owner asked for this on
+    // the west flank, 2026-12-16: "the layers are like going slightly up
+    // and cutting, and it's getting cut by the salt ... I still want to
+    // retain some of this bend", and later that day for the east flank,
+    // where the beds still hugged the salt: "you should also do this on the
+    // right side ... bending in the middle of the salt, which makes no
+    // sense at all".)
+    var foot12 = new Float64Array(N), lagW = new Float64Array(N), lagE = new Float64Array(N), TRUNC = 0.3 * STEP;
+    for (i = 0; i < N; i++) lagW[i] = i ? Math.max(drape[i], lagW[i - 1] - TRUNC) : drape[0];
+    for (i = N - 1; i >= 0; i--) lagE[i] = i < N - 1 ? Math.max(drape[i], lagE[i + 1] - TRUNC) : drape[i];
+    // (the two meet under the crest in a low arch, rounded off)
+    var RND = 8, lagM = new Float64Array(N);
+    for (i = 0; i < N; i++) lagM[i] = Math.max(lagW[i], lagE[i]);
     for (i = 0; i < N; i++) {
-      lag = i ? Math.max(drape[i], lag - TRUNC) : drape[0];
-      foot12[i] = drape[i] + (1 - smooth((xs[i] - xBend) / (xs[iCrest] - xBend))) * (lag - drape[i]);
+      var sw = 0, sv = 0;
+      for (var j = Math.max(0, i - RND); j <= Math.min(N - 1, i + RND); j++) { var wj = RND + 1 - Math.abs(j - i); sw += wj; sv += wj * lagM[j]; }
+      foot12[i] = lagM[i] > drape[i] + 0.01 ? Math.max(drape[i], sv / sw) : drape[i];
     }
     // the foot that the beds of unit kk at share f run down towards
     function footOf(kk, f) { return kk === 12 && f < 1 ? foot12 : tops0[kk + 1]; }
@@ -858,7 +866,7 @@
     }
     tl[SALT] = cut(saltLine(SALT_TOP));
     // the salt as drawn, which the Smith Bank Fm's lower beds run into on
-    // the dome's west flank: whether a point lies in it, and whether within
+    // the dome's flanks and over its crest: whether a point lies in it, and whether within
     // m px of it. Its traced top runs in under each overhang, so straight up
     // from a point in the salt that line is crossed an odd number of times,
     // from one over it (or in the hollow under an overhang) an even number.
@@ -886,8 +894,8 @@
 
     function at(arr2, xx) { return at0(arr2, xx); }
     // (the Smith Bank Fm's beds run down towards foot12, which the faults
-    // moved as they moved the tops, where it lies in the salt on the dome's
-    // west flank; elsewhere towards the salt's top, as the other units' do)
+    // moved as they moved the tops, where it lies in the salt under the
+    // dome; elsewhere towards the salt's top, as the other units' do)
     var foot12T = new Float64Array(N);
     for (i = 0; i < N; i++) foot12T[i] = foot12[i] > drape[i] + 0.01 ? foot12[i] + move(xs[i], foot12[i], -1)[1] : tops[SALT][i];
     function mid(ui, xx, f) { return lvl(ui, at(tops[ui], xx), at(ui === 12 ? foot12T : tops[ui + 1], xx), f == null ? 0.5 : f); }
@@ -1149,7 +1157,7 @@
        beds that follow the layering. Nothing is outlined. */
     var fills = [];
     // (the Smith Bank Fm's shading and beds are kept inside it, where the
-    // salt cuts them off on the dome's west flank)
+    // salt cuts them off round the dome)
     defs.push(tag("clipPath", { id: "geo-smith-clip" }, tag("path", { d: bandPath(tl[12], tl[SALT]) })));
     var GRAD = [[0, 0.09, "is-l2"], [0.09, 0.24, "is-l1"], [0.56, 0.74, "is-d1"], [0.74, 0.9, "is-d2"], [0.9, 1, "is-d3"]];
     for (k = 0; k < 15; k++) {
@@ -1360,8 +1368,8 @@
        well's path, as the owner asked (2026-12-14). The salt has none of
        it: it is the owner's drawing, as they made it. ── */
     var TXr = rng(1213), tex = {}, texOrder = [], spkEls = "";
-    // (the Smith Bank Fm's beds, which the salt now cuts on the dome's west
-    // flank, take their random draws from TX12; TXr still makes the draws of
+    // (the Smith Bank Fm's beds, which the salt now cuts round the dome,
+    // take their random draws from TX12; TXr still makes the draws of
     // the beds as they ran before, so that the texture of every other unit
     // keeps its place)
     var TX12 = rng(1216);

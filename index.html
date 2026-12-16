@@ -484,23 +484,6 @@
     #om-meg .peak-group:nth-child(2) { --appear-delay: 0.08s; }
     #om-meg .peak-group:nth-child(3) { --appear-delay: 0.16s; }
 
-    /* The caption is a button: easy to see, but quiet (the owner found a
-       bare blur too faint, then a pill with a rim in the accent colour "way
-       too weird ... it sticks out way too much"): a dark glass a little
-       darker than the dusk under it, with a hairline frame in the warm
-       white of the headings. Nothing on it moves but the small pointer. */
-    #om-meg .scene-caption::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: 8px;
-      background: rgba(10, 9, 8, 0.45);
-      border: 1px solid color-mix(in srgb, var(--text-heading) 28%, transparent);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
-      transition: background-color var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
-    }
 
     /* the group's name: a long title just over its peaks, no box and no
        line. When the group opens it glides up to make room for the names
@@ -510,10 +493,14 @@
       background: none;
       padding: 4px 6px 6px;
       font: inherit;
-      font-size: 0.86rem;
+      /* lettered like the ranges in an old atlas: spaced small capitals,
+         in the heaviest cut, so that they do not look thin on the sky (the
+         owner, 2026-12-16: "some of the letters look too thin ... the
+         header, not the subheaders") */
+      font-family: "Cormorant SC", Georgia, "Times New Roman", serif;
+      font-size: 1.1rem;
       font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      letter-spacing: 0.2em;
       cursor: pointer;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.5);
       transform: translate(-50%, calc(-100% - var(--lift, 0px)));
@@ -574,16 +561,24 @@
       transition: opacity 0.4s ease 0.18s, transform 0.4s var(--ease-out-quart) 0.18s, visibility 0s;
     }
 
+    /* each peak's name and height in a serif italic, as the summits of an
+       atlas are, with old-style figures */
+    #om-meg .peak-title,
+    #om-meg .peak-alt {
+      font-family: "EB Garamond", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 500;
+    }
+
     #om-meg .peak-title {
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
+      font-size: 0.9rem;
+      letter-spacing: 0.01em;
     }
 
     #om-meg .peak-alt {
-      font-size: 0.66rem;
+      font-size: 0.78rem;
       color: rgba(255, 255, 255, 0.82);
-      font-variant-numeric: tabular-nums;
+      font-variant-numeric: oldstyle-nums;
     }
 
     #om-meg .peak-lead {
@@ -617,29 +612,35 @@
       font-style: italic;
       font-weight: 500;
       line-height: 1.4;
-      color: #fff;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), 0 0 14px rgba(0, 0, 0, 0.45);
+      transition: color var(--duration-state) var(--ease-out-quart), text-shadow var(--duration-state) var(--ease-out-quart);
     }
 
-    /* with scripts on, the caption is the switch for the mountain names */
+    /* The caption is a button, but set into the picture: no box and no
+       frame, only the words with a soft shadow, like the mountain names
+       (the owner, 2026-12-16: "remove the border, integrate the text more
+       into the background"). Nothing on it moves but the small pointer;
+       with scripts on it is the switch for the mountain names, and under
+       the mouse or while they show its words are a little brighter. */
     .js #om-meg .scene-caption { cursor: pointer; }
-    .js #om-meg .scene-caption:hover::before,
-    .js #om-meg .scene-caption[aria-expanded="true"]::before {
-      background: rgba(10, 9, 8, 0.58);
-      border-color: color-mix(in srgb, var(--text-heading) 48%, transparent);
+    .js #om-meg .scene-caption:hover,
+    .js #om-meg .scene-caption[aria-expanded="true"] {
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.55);
     }
     #om-meg .scene-caption:focus:not(:focus-visible) { outline: none; }
     #om-meg .scene-caption:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
-    /* in the light period the glass is a dark blue-grey, so the white words
-       keep their contrast over the pale foot of the picture */
-    [data-theme="quaternary"] #om-meg .scene-caption::before {
-      background: rgba(24, 34, 52, 0.55);
-      border-color: rgba(255, 255, 255, 0.4);
+    /* in the light period the words are dark with a light halo, as the
+       mountain names are, over the pale foot of the picture */
+    [data-theme="quaternary"] #om-meg .scene-caption {
+      color: rgba(20, 32, 51, 0.9);
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.8), 0 0 16px rgba(255, 255, 255, 0.5);
     }
-    .js[data-theme="quaternary"] #om-meg .scene-caption:hover::before,
-    .js[data-theme="quaternary"] #om-meg .scene-caption[aria-expanded="true"]::before {
-      background: rgba(24, 34, 52, 0.7);
-      border-color: rgba(255, 255, 255, 0.6);
+    .js[data-theme="quaternary"] #om-meg .scene-caption:hover,
+    .js[data-theme="quaternary"] #om-meg .scene-caption[aria-expanded="true"] {
+      color: #142033;
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 10px rgba(255, 255, 255, 0.85), 0 0 18px rgba(255, 255, 255, 0.55);
     }
 
     /* a small tapping hand tells readers the caption does something */
@@ -682,8 +683,8 @@
        are a touch smaller to keep the lines short. */
     @media (min-width: 769px) and (max-width: 1180px) {
       #om-meg .peak { padding: 2px 3px 3px; }
-      #om-meg .peak-title { font-size: 0.66rem; }
-      #om-meg .peak-alt { font-size: 0.6rem; }
+      #om-meg .peak-title { font-size: 0.82rem; }
+      #om-meg .peak-alt { font-size: 0.72rem; }
     }
 
     /* the pale ice-age sky: dark names with a light halo read better */
@@ -3398,10 +3399,10 @@
       }
 
       #om-meg { --peak-lead: 10px; }
-      #om-meg .peak-group-name { font-size: 0.76rem; }
+      #om-meg .peak-group-name { font-size: 0.98rem; }
       #om-meg .peak { padding: 2px 3px 3px; }
-      #om-meg .peak-title { font-size: 0.66rem; }
-      #om-meg .peak-alt { font-size: 0.62rem; }
+      #om-meg .peak-title { font-size: 0.82rem; }
+      #om-meg .peak-alt { font-size: 0.74rem; }
       #om-meg .scene-caption { right: 8px; bottom: 10px; padding: 7px 13px; font-size: 0.78rem; }
 
       #om-meg .media-col {

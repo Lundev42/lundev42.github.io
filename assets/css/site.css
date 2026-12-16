@@ -23,6 +23,24 @@
   src: url('../fonts/courgette-latin.woff2') format('woff2');
 }
 
+/* the mountain names over the About picture, lettered like an old atlas:
+   small capitals for the groups, a serif italic for the peaks */
+@font-face {
+  font-family: 'Cormorant SC';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/cormorant-sc-latin-700.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/eb-garamond-latin-500-italic.woff2') format('woff2');
+}
+
 /* ── Design tokens ──
    Five colour themes named after geological periods. :root holds Kritt
    (cretaceous, dark), the default; html[data-theme] switches the others.
