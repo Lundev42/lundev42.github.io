@@ -1417,23 +1417,24 @@ test.describe("About me mountain background", () => {
   }
 
   // the owner's reference pictures (2026-12-13): "a vibrant atmosphere with
-  // more dynamic lighting"
-  test("the dusk has its light: a glow where the sun went down, soft rays, the ridges lit from behind, mist, and stars in the dark of the sky but never behind the text", async ({ page }) => {
+  // more dynamic lighting"; and 2026-12-16: "Only the atmosphere behind the
+  // mountains ... no colors on the mountains"
+  test("the dusk has its light: soft beams across the sky behind the land and nothing drawn over the land, and stars in the dark of the sky but never behind the text", async ({ page }) => {
     await page.setViewportSize({ width: 1834, height: 1000 });
     await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
     await page.goto(PAGE_URL);
     const scene = page.locator("#om-meg .about-scene");
-    await expect(scene.locator(".atmo-back rect.sun")).toHaveCount(1);
-    expect(await scene.locator(".atmo-back .rays path").count()).toBeGreaterThanOrEqual(8);
-    await expect(scene.locator(".atmo-front use.rim")).toHaveAttribute("href", "#about-land");
-    expect(await scene.locator(".atmo-front .mist").count()).toBeGreaterThanOrEqual(2);
-    // the light lies behind the land (glow, rays) and over it (rim, haze, mist)
+    expect(await scene.locator(".atmo-back path.beam").count()).toBeGreaterThanOrEqual(8);
+    expect(await scene.locator(".atmo-back path.shadow").count()).toBeGreaterThanOrEqual(2);
+    // the light lies behind the land, and nothing of it over the land
+    await expect(scene.locator(".atmo-front")).toHaveCount(0);
     const order = await page.evaluate(() => {
       const kids = Array.from(document.querySelector("#om-meg .about-scene").children).map((e) => e.getAttribute("class") || e.tagName);
-      return [kids.indexOf("atmo atmo-back"), kids.indexOf("land"), kids.indexOf("atmo atmo-front")];
+      return [kids.indexOf("atmo atmo-back"), kids.indexOf("land"), kids.length];
     });
+    expect(order[0]).toBeGreaterThanOrEqual(0);
     expect(order[0]).toBeLessThan(order[1]);
-    expect(order[1]).toBeLessThan(order[2]);
+    expect(order[1]).toBe(order[2] - 1);
     // stars: in the dark periods, none in the light one, none on phones
     const stars = page.locator("#om-meg .about-stars");
     await expect(stars).toHaveAttribute("aria-hidden", "true");
@@ -1479,37 +1480,43 @@ test.describe("About me mountain background", () => {
     await expect(stars).toBeHidden();
   });
 
-  // the owner, 2026-12-13, with their picture of the scene at dusk: "Make the
-  // about me section lighting more dynamic. please examine the image 5 very
-  // thouroghly, and recreate it entirely like the image."
-  test("the light is that of the owner's picture: soft beams low across the sky and no sun disc, lit huts in the meadows that stay still, clear stars with a few sparkles", async ({ page, request }) => {
+  // the owner, 2026-12-16, of their picture of the scene at dusk: "Light is
+  // like shining in one direction instead of coming from behind the
+  // mountains ... some sun rays coming in one direction and some different
+  // colors"; the huts of that picture "are not going to be included"
+  test("the light is that of the owner's picture: long soft beams all crossing the sky the same way, rising gently to the right, with a few shadows between them, no sun disc and no huts, clear stars with a few sparkles", async ({ page, request }) => {
     await page.setViewportSize({ width: 1834, height: 1000 });
     await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
     await page.goto(PAGE_URL);
     const scene = page.locator("#om-meg .about-scene");
-    // every beam leaves the towers low, to the left or the right, not up into the night
-    const angles = await scene.locator(".atmo-back .rays path").evaluateAll((ps) => ps.map((p) => {
+    // every beam and shadow runs the same way, rising gently to the right,
+    // long across the picture
+    const beams = await scene.locator(".atmo-back path.beam, .atmo-back path.shadow").evaluateAll((ps) => ps.map((p) => {
+      const rot = parseFloat((p.getAttribute("transform").match(/rotate\((-?[\d.]+)\)/) || [])[1]);
       const n = p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
-      const dx = (n[2] + n[4]) / 2 - n[0], dy = n[1] - (n[3] + n[5]) / 2;
-      return Math.abs(Math.atan2(dx, dy) * 180 / Math.PI);
+      return { rot, len: Math.max(...n.filter((v, i) => i % 2 === 0)) };
     }));
-    expect(angles.length).toBeGreaterThanOrEqual(8);
-    for (const a of angles) { expect(a).toBeGreaterThanOrEqual(50); expect(a).toBeLessThanOrEqual(90); }
-    // the glow has no bright core
-    const core = await scene.locator(".sun-0").evaluate((e) => parseFloat(getComputedStyle(e).stopOpacity));
-    expect(core).toBeLessThanOrEqual(0.3);
-    // huts: each with its gable lit and the light round it, over the land, still
-    const huts = await page.evaluate(() => {
-      const g = document.querySelector("#om-meg .atmo-front .huts");
-      return { huts: g.querySelectorAll(".hut").length, lit: g.querySelectorAll(".hut-lit").length, lamps: g.querySelectorAll(".lamp").length,
-        moving: document.getAnimations().filter((a) => a.effect && a.effect.target && g.contains(a.effect.target)).length,
-        fill: getComputedStyle(g.querySelector(".hut-lit")).fill };
+    expect(beams.length).toBeGreaterThanOrEqual(10);
+    for (const b of beams) {
+      expect(b.rot).toBe(beams[0].rot);
+      expect(b.len).toBeGreaterThanOrEqual(1000);
+    }
+    expect(-beams[0].rot).toBeGreaterThanOrEqual(10);
+    expect(-beams[0].rot).toBeLessThanOrEqual(25);
+    // soft: blurred, and fading in and out along their length
+    const soft = await page.evaluate(() => {
+      const g = document.querySelector("#om-meg .about-scene .atmo-back .beams"), f = document.querySelector(g.getAttribute("filter").match(/#[\w-]+/)[0]);
+      const stops = (id) => Array.from(document.querySelectorAll(`#${id} stop`)).map((st) => parseFloat(getComputedStyle(st).stopOpacity));
+      return { blur: parseFloat(f.querySelector("feGaussianBlur").getAttribute("stdDeviation")), beam: stops("about-beam"), shadow: stops("about-shadow") };
     });
-    expect(huts.huts).toBeGreaterThanOrEqual(6);
-    expect(huts.lit).toBe(huts.huts);
-    expect(huts.lamps).toBe(huts.huts);
-    expect(huts.moving).toBe(0);
-    expect(huts.fill).not.toBe("none");
+    expect(soft.blur).toBeGreaterThanOrEqual(20);
+    for (const st of [soft.beam, soft.shadow]) {
+      expect(st[0]).toBe(0);
+      expect(st[st.length - 1]).toBe(0);
+      expect(Math.max(...st)).toBeGreaterThan(0.1);
+    }
+    // no sun disc or glow behind the towers, and no huts
+    expect(await scene.locator(".sun, .rays, .huts, .hut, .mist, .rim").count()).toBe(0);
     // the stars: few and clear, and a few with four rays
     const tile = await (await request.get(new URL("assets/img/about/stars.svg", page.url()).href)).text();
     expect((tile.match(/<path /g) || []).length).toBeGreaterThanOrEqual(2);
@@ -1625,13 +1632,11 @@ test.describe("About me mountain background", () => {
     }
     expect(fills.size).toBe(PERIODS.length);
     expect(skies.size).toBe(PERIODS.length);
-    // Devon takes the colours of the owner's picture of the scene at dusk,
-    // shape by shape (tools/about-dusk-land.json; the first land shape of the
-    // Tre Cime picture is #352816 in the hand-off)
-    const dusk = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "tools", "about-dusk-land.json"), "utf8"));
-    const want = dusk["#352816"].match(/\w\w/g).map((h) => parseInt(h, 16));
+    // Devon keeps the pictures' own colours (the first land shape of the Tre
+    // Cime picture is #352816): the owner, 2026-12-16, "Revert the exactly
+    // how the mountains looked before you changed them"
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "devonian"));
-    await expect(page.locator("#om-meg .about-scene g.tre-cime path").first()).toHaveCSS("fill", `rgb(${want.join(", ")})`);
+    await expect(page.locator("#om-meg .about-scene g.tre-cime path").first()).toHaveCSS("fill", "rgb(53, 40, 22)");
   });
 
   for (const theme of PERIODS) {
@@ -1726,7 +1731,7 @@ test.describe("About me mountain background", () => {
         ctx.drawImage(pic, 0, 0);
         const bg = m.page.match(/[\d.]+/g).map(Number);
         const w = Math.floor(m.capLeft) - 20;       // left of the caption
-        const fade = Math.round(m.picH * 0.2);
+        const fade = Math.round(m.picH * 0.3);
         // for each row from the foot up: how far its colours are from the
         // page's (mean over the row), and how far from the row under it
         const out = [];
@@ -4253,7 +4258,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
-  test("the rock has the texture of the owner's pictures: laminae, grit, bricks, mud cracks, speckles, lines where the units meet, cross-bedding in the Rotliegend and grains in the gneiss, but none of it in the salt", async ({ page }) => {
+  test("the rock has the texture of the owner's pictures: laminae, grit, bricks, speckles, lines where the units meet, cross-bedding in the Rotliegend and grains in the gneiss, no mud cracks, and none of it in the salt", async ({ page }) => {
     // (pictures 3 and 4 of 2026-12-13; the salt is the owner's own drawing
     // and stays as it is)
     for (const theme of ["devonian", "quaternary"]) {
@@ -4271,13 +4276,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
           const L = el.getTotalLength();
           for (let k = 0; k < 300; k++) { const p = el.getPointAtLength((k + 0.5) / 300 * L); n++; if (deepIn(salt, p.x, p.y)) inSalt++; }
         }
-        // where the cracks are: in the Smith Bank Fm
-        const smith = unit("smith"), cracks = document.querySelector(".geo-rock .geo-crack");
-        let cn = 0, cIn = 0;
-        if (cracks) {
-          const L = cracks.getTotalLength();
-          for (let k = 0; k < 200; k++) { const p = cracks.getPointAtLength((k + 0.5) / 200 * L); cn++; if (smith.isPointInFill(p)) cIn++; }
-        }
         // the joints between bricks: in the Våle Fm, the Tor Fm and the Zechstein limestone
         const joints = document.querySelector(".geo-rock .geo-brick-joint"), byUnit = { vale: 0, tor: 0, zkalk: 0 };
         if (joints) {
@@ -4291,12 +4289,12 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
           lam: subs(".geo-rock .geo-lam"), lamDark: subs(".geo-rock .geo-lam.is-d, .geo-rock .geo-lam.is-d2"), lamPale: subs(".geo-rock .geo-lam.is-l"),
           grit: subs(".geo-rock .geo-grit"), streaks: subs(".geo-rock .geo-grit-streak"),
           joints: byUnit, beds: subs(".geo-rock .geo-brick-bed"), tones: subs(".geo-rock .geo-brick"),
-          cracks: subs(".geo-rock .geo-crack"), cn, cIn,
+          cracks: subs(".geo-rock .geo-crack"),
           contact: subs(".geo-rock .geo-contact"),
           spk: pat(".geo-rock .geo-spk"),
           xbRock: subs(".geo-rock .geo-xb"), xbK: subs("#kontakt .geo-xb"),
           grain: [pat(".geo-rock .geo-gn-grain"), pat("#kontakt .geo-gn-grain")],
-          strokes: Object.fromEntries(["geo-lam.is-d", "geo-contact", "geo-crack", "geo-brick-joint"].map((c) => {
+          strokes: Object.fromEntries(["geo-lam.is-d", "geo-contact", "geo-brick-joint"].map((c) => {
             const el = document.querySelector(".geo-rock ." + c);
             return [c, el ? parseFloat(getComputedStyle(el).strokeWidth) : null];
           })),
@@ -4315,11 +4313,10 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       for (const id of ["vale", "tor", "zkalk"]) expect(r.joints[id], `${id} ${where}`).toBeGreaterThan(20);
       expect(r.beds, where).toBeGreaterThan(8);
       expect(r.tones, where).toBeGreaterThan(40);
-      // mud cracks, all in the Smith Bank Fm: under half as many as there
-      // were at first (354 at this width), which the owner found too many
-      expect(r.cracks, where).toBeGreaterThan(60);
-      expect(r.cracks, where).toBeLessThan(200);
-      expect(r.cIn / r.cn, where).toBeGreaterThan(0.95);
+      // no mud cracks: the owner first found them too many, then asked for
+      // none (2026-12-16: "Remove the black lines here that are going
+      // vertical ... Please remove them entirely")
+      expect(r.cracks, where).toBe(0);
       // a line where each unit meets the next
       expect(r.contact, where).toBeGreaterThan(12);
       // speckles from tiles of grains
@@ -4337,6 +4334,54 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       // and none of it in the salt
       expect(r.n, where).toBeGreaterThan(1000);
       expect(r.inSalt, where).toBe(0);
+    }
+  });
+
+  // the owner, 2026-12-16, of the hollow under the salt's west overhang:
+  // "a weird gap here with no detail ... the layers are like going slightly
+  // up and cutting, and it's getting cut by the salt. Like in ...
+  // unconformity. But yeah, I still want to retain some of this bend"
+  test("on the salt's west flank the Smith Bank Fm's beds rise gently into the salt and end against it, while on its east flank they still bend down over it", async ({ page }) => {
+    for (const theme of ["devonian", "quaternary"]) {
+      await openScene(page, { width: 1834, theme });
+      const r = await page.evaluate(() => {
+        const unit = (id) => document.querySelector(".geo-rock .geo-u-" + id), salt = unit("salt"), smith = unit("smith");
+        const vb = document.querySelector(".geo-rock").viewBox.baseVal;
+        const inSalt = (x, y) => salt.isPointInFill(new DOMPoint(x, y));
+        // the crest: where the salt's top stands highest
+        let crest = 0, top = Infinity;
+        for (let x = 0.4 * vb.width; x < 0.95 * vb.width; x += 2) {
+          for (let y = 0.6 * vb.height; y < vb.height; y++) if (inSalt(x, y)) { if (y < top) { top = y; crest = x; } break; }
+        }
+        // the ends of the Smith Bank Fm's laminae that lie against the salt
+        // (within 2.5 px of it), and how steeply each line rises towards it
+        const near = (x, y) => [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [1.8, -1.8], [-1.8, 1.8], [-1.8, -1.8]].some(([dx, dy]) => inSalt(x + dx, y + dy));
+        const ends = [];
+        document.querySelectorAll(".geo-rock .geo-lam").forEach((el) => {
+          ((el.getAttribute("d") || "").match(/M[^M]+/g) || []).forEach((sp) => {
+            const v = sp.slice(1).split(/[ L,]+/).filter(Boolean).map(Number), n = v.length / 2;
+            if (n < 2) return;
+            [[0, 1], [n - 1, -1]].forEach(([a, step]) => {
+              const x = v[2 * a], y = v[2 * a + 1];
+              if (!smith.isPointInFill(new DOMPoint(x, y)) || !near(x, y)) return;
+              let k = a + step;
+              while (k > 0 && k < n - 1 && Math.hypot(v[2 * k] - x, v[2 * k + 1] - y) < 8) k += step;
+              ends.push({ x: Math.round(x), y: Math.round(y), west: x < crest, rise: Math.atan2(v[2 * k + 1] - y, Math.abs(x - v[2 * k])) * 180 / Math.PI });
+            });
+          });
+        });
+        return { crest, ends };
+      });
+      const where = `${theme}: ${JSON.stringify(r)}`;
+      // west of the crest the salt cuts beds off: they run into its wall
+      // rising gently, none climbing it steeply into the hollow under its
+      // overhang as they did ...
+      const west = r.ends.filter((e) => e.west);
+      expect(west.length, where).toBeGreaterThanOrEqual(3);
+      expect(west.filter((e) => e.rise > 5 && e.rise < 35).length, where).toBeGreaterThanOrEqual(1);
+      for (const e of west) expect(e.rise, where).toBeLessThan(45);
+      // ... and east of it none ends against it: there they lie over it
+      expect(r.ends.filter((e) => !e.west).length, where).toBe(0);
     }
   });
 

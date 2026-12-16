@@ -28,13 +28,12 @@ or beyond Cinque Torri on the right.
      redrawn as narrow spruces: a wedge, wide at the foot and pointed at
      the top, with a few short branch tips along its sides.
   3. Every other shape keeps its outline. Its colour becomes a CSS custom
-     property per colour theme: Devon takes the colours of the owner's
-     picture of the scene at dusk (DUSK_LAND), the other periods map the
-     picture's own colours in OKLCH (keeping light and shadow), so every
+     property per colour theme: Devon keeps the picture's own colours, the
+     other periods map them in OKLCH (keeping light and shadow), so every
      theme repaints the scene.
-  4. The light of the dusk lies behind and over the land (atmosphere()):
-     a glow and soft beams behind the Tre Cime, the ridges lit from
-     behind, haze, mist and the lit huts of two villages.
+  4. The light of the dusk lies behind the land only (atmosphere()): long,
+     soft beams of the low sun crossing the sky in one direction, with a few
+     faint shadows between them. Nothing is drawn over the land.
 
 Run from the repo root:  python3 tools/about-scene.py
 Needs numpy, scipy, opencv and Pillow. It rewrites the <svg class="about-scene">
@@ -43,7 +42,6 @@ Use --debug DIR to write a preview page per theme.
 """
 import argparse
 import base64
-import json
 import os
 import re
 import sys
@@ -228,47 +226,39 @@ SKY_TONES = {
     "quaternary": ("#c9d2de", "#d3d8e0", "#f4e9d6"),   # a pale winter sun
 }
 HUE_FOLLOW = 0.45
+# Devon's sky is a little more colourful than the picture's own (2026-12-16:
+# "change this so it looks more vibrant"): its chroma times DUSK_VIVID in
+# the glow over the horizon, less higher up, none in the night.
+DUSK_VIVID = 1.12
 
-# Devon's land: the colours of the owner's picture of their scene at dusk,
-# shape by shape (DUSK_LAND: each shape's colour in the hand-edited scene ->
-# its colour at dusk). They were taken from that picture laid exactly over
-# the scene (a smooth warp matched the two pictures' edges), as the median
-# of each colour's shapes, then set so that with the light over the land
-# (rim, haze, mist, the foot's fade) each shape comes out as in the picture.
-# A few colours are painted differently in two places in that picture (a
-# shadow on Seceda and a slope in the far mountains, say): the shapes of
-# such a colour right of the given x (scene units) get a class of their own
-# (SPLITS), so Devon can colour the two apart; the other periods colour
-# both alike.
-DUSK_LAND = "tools/about-dusk-land.json"
-SPLITS = {"#4D4844": 1043, "#4F3E20": 1421, "#534021": 1574, "#544C49": 1027, "#604D25": 1517,
-          "#644D27": 1542, "#644F25": 1468, "#665126": 1442, "#6C4F28": 1597, "#6D5F5A": 416,
-          "#716144": -741, "#79655C": 756, "#7D6257": 1134, "#7D6B40": -277, "#7E683F": -420,
-          "#7F6758": -1261, "#827068": 838, "#907465": 381, "#996F5B": 819, "#A09085": 976,
-          "#A28571": 574, "#B7906B": -172, "#C69B80": -26, "#D9A37C": 330, "#DDA67C": 328}
-
-# The light of the dusk, as in the owner's picture of their scene (2026-12-13,
-# "make the about me section lighting more dynamic ... recreate it entirely
-# like the image"). The sun has just gone down behind the Tre Cime (SUN,
-# scene units). Behind the land: a broad, soft glow round it (no disc) and a
-# few long, soft beams fanning out from behind the towers, low across the sky
-# to both sides (RAYS: angle in degrees from straight up, positive to the
-# right, width in degrees, length in units, strength). Over the land: the
-# ridges lit from behind (a soft rim along the skyline, RIM units wide,
-# strongest near the sun), a haze of its light over the far mountains, mist
-# lying in the valleys and on the lake below the towers (MIST: centre, half
-# width, half height, strength), and the lit huts of two little villages in
-# the meadows (HUTS: foot of the hut, width, which way it faces). Each colour
-# and strength is set per period in the page's CSS (--atmo-*), so the light
-# takes every period's own tint.
-SUN = (300, 380)
-RAYS = [(-76, 6.0, 1800, 0.7), (-67, 8.0, 1900, 0.85), (-58, 6.0, 1700, 0.55),
-        (52, 6.0, 2600, 0.55), (61, 8.0, 3100, 0.95), (69, 5.0, 3200, 0.8), (77, 7.0, 3200, 0.9),
-        (84, 5.0, 3000, 0.6)]
-RIM = 7
-MIST = [(800, 1092, 560, 40, 1.0), (-470, 870, 380, 110, 0.9), (1250, 862, 380, 45, 0.8)]
-HUTS = [(-78, 1141, 27, 1), (-28, 1130, 20, -1), (14, 1156, 27, 1), (54, 1150, 21, 1), (128, 1151, 25, -1),
-        (832, 1200, 26, 1), (873, 1198, 21, -1), (1002, 1167, 23, 1), (1066, 1157, 20, -1)]
+# The light of the dusk, after the owner's picture of their scene (2026-12-16:
+# "Light is like shining in one direction instead of coming from behind the
+# mountains ... some sun rays coming in one direction and some different
+# colors"; "Only the atmosphere behind the mountains"). Long, soft beams of
+# the low sun cross the sky, all in one direction: rising to the right at
+# BEAM_ANGLE degrees, as the streaks in that picture do. Each comes out from
+# behind the mountains at its lower-left end (BEAMS: x, y of that end in
+# scene units, its length, its width there, its strength) and widens a
+# little as it goes (SPREAD: its width at the far end, as a share of its
+# width at the start); its light is strongest a little way out and dies
+# away towards the far end. Faint shadows lie between some of them
+# (SHADOWS, alike), as between real sunbeams. All of it is drawn behind the
+# land, so the mountains keep the owner's own colours; each colour and
+# strength is set per period in the page's CSS (--atmo-*).
+BEAM_ANGLE = 18
+SPREAD = 1.6
+BEAMS = [
+    # between Seceda and the Tre Cime, out from behind the far mountains
+    (-1250, 560, 2150, 95, 0.9), (-1020, 610, 2200, 55, 0.75), (-860, 520, 1850, 150, 0.55),
+    (-620, 640, 2000, 70, 0.85),
+    # right of the Tre Cime, out from behind the far hills
+    (420, 720, 2350, 115, 0.65), (700, 780, 2150, 65, 0.8), (1020, 740, 1850, 170, 0.5),
+    # a long wisp high on the right
+    (1500, 330, 1250, 60, 0.6),
+    # out from behind Seceda's far side
+    (-2780, 650, 1600, 105, 0.6), (-2560, 720, 1450, 60, 0.5),
+]
+SHADOWS = [(-1140, 600, 2050, 60, 0.7), (560, 760, 2200, 80, 0.6), (-2660, 690, 1500, 55, 0.5)]
 
 
 # ── colour ────────────────────────────────────────────────────────────────
@@ -324,23 +314,14 @@ def hex_lab(h):
     return srgb_to_oklab(hex_rgb(h))
 
 
-def dusk_land():
-    if not hasattr(dusk_land, "table"):
-        dusk_land.table = json.load(open(DUSK_LAND)) if os.path.exists(DUSK_LAND) else {}
-    return dusk_land.table
-
-
 def theme_colour(theme, hexcol):
-    """Map one colour of the picture into a period's palette (hexcol: the
-    colour, with "/2" after it for the part of a SPLITS colour right of its
-    split). Devon takes DUSK_LAND's colour for it.
+    """Map one colour of the picture into a period's palette.
 
     The picture is a sunset: rock is orange-brown (hue about 55), grass is
     olive (about 85). Each rule keeps the lightness order and the difference
     between rock and grass, and moves them to the period's hues."""
-    key, hexcol = hexcol.upper(), hexcol.split("/")[0]
     if theme == "devonian":
-        return dusk_land().get(key, hexcol).lower()
+        return hexcol.lower()
     L, a, b = hex_lab(hexcol)
     C = float(np.hypot(a, b))
     h = float(np.degrees(np.arctan2(b, a)) % 360)
@@ -431,47 +412,6 @@ def path_d(pts):
 
 # ── trees ─────────────────────────────────────────────────────────────────
 
-def path_points(d):
-    """The points of an SVG path's data (ends and control points), absolute:
-    enough for its bounding box. Knows M L H V C Z, absolute and relative."""
-    toks = re.findall(r"[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", d)
-    pts, i, cmd = [], 0, "M"
-    x = y = sx = sy = 0.0
-
-    def num():
-        nonlocal i
-        i += 1
-        return float(toks[i - 1])
-    while i < len(toks):
-        if toks[i].isalpha():
-            cmd = toks[i]
-            i += 1
-            if cmd in "Zz":
-                x, y = sx, sy
-                continue
-        rel, c = cmd.islower(), cmd.upper()
-        if c in "ML":
-            nx, ny = num(), num()
-            x, y = (x + nx, y + ny) if rel else (nx, ny)
-            if c == "M":
-                sx, sy = x, y
-                cmd = "l" if rel else "L"            # pairs after a moveto are linetos
-        elif c == "H":
-            x = num() + (x if rel else 0)
-        elif c == "V":
-            y = num() + (y if rel else 0)
-        elif c == "C":
-            v = [num() for _ in range(6)]
-            if rel:
-                v = [v[k] + (x if k % 2 == 0 else y) for k in range(6)]
-            pts += [(v[0], v[1]), (v[2], v[3])]
-            x, y = v[4], v[5]
-        else:
-            sys.exit(f"path command {cmd} not handled")
-        pts.append((x, y))
-    return np.array(pts)
-
-
 def spruce(cx, top, w, h):
     """A narrow spruce: a wedge, wide at the foot and pointed at the top,
     with a few short branch tips along each side and a stub of trunk."""
@@ -535,6 +475,14 @@ def dusk_sky(xs, ys):
                                cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for c in range(3)], -1).astype(float)
 
 
+def dusk_vivid(dev):
+    """Devon's sky: the picture's, with more colour in its glow (DUSK_VIVID)."""
+    k = 1 + (DUSK_VIVID - 1) * smoothstep((dev[..., 0] - 0.35) / 0.35)
+    out = dev.copy()
+    out[..., 1:] *= k[..., None]
+    return out
+
+
 def period_sky(theme, dev):
     """A period's sky from Devon's (OKLab): the same light, in its colours."""
     tones = SKY_TONES[theme]
@@ -563,7 +511,7 @@ def sky_images():
     dev = dusk_sky(xs, ys)
     out = {}
     for th in THEMES:
-        img = dev if th == "devonian" else period_sky(th, dev)
+        img = dusk_vivid(dev) if th == "devonian" else period_sky(th, dev)
         rgb = np.clip(np.round(oklab_to_srgb(img.reshape(-1, 3))), 0, 255).reshape(fh, fw, 3).astype(np.uint8)
         _, png = cv2.imencode(".png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 9])
         out[th] = base64.b64encode(png.tobytes()).decode()
@@ -809,76 +757,33 @@ def build():
 
 
 def atmosphere():
-    """The dusk's light (SUN, RAYS, RIM, MIST, HUTS): its gradients and
-    filters, the layers drawn behind the land, and the layers drawn over it."""
-    sx, sy = SUN
+    """The dusk's light (BEAMS, SHADOWS): its gradients and filter, and the
+    layers drawn behind the land. Nothing is drawn over the land."""
     stops = lambda name, n: "".join(f'<stop class="{name}-{i}" offset="{o}"/>' for i, o in enumerate(n))
     defs = [
-        # the glow round the sun: broad and soft, with no disc in it
-        f'<radialGradient id="about-sun" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="1700" '
-        f'gradientTransform="translate({sx} {sy}) scale(1 0.5) translate({-sx} {-sy})">'
-        + stops("sun", (0, 0.15, 0.32, 0.5, 0.75, 1)) + "</radialGradient>",
-        # the beams fade out away from the sun
-        f'<radialGradient id="about-ray" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="3200">'
-        + stops("ray", (0, 0.2, 0.55, 1)) + "</radialGradient>",
-        # how strongly the land takes the light from behind: most near the
-        # sun, less out at Seceda and Cinque Torri, nothing down in the
-        # foreground
-        f'<radialGradient id="about-near" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy}" r="3300" '
-        f'gradientTransform="translate({sx} {sy}) scale(1 0.3) translate({-sx} {-sy})">'
-        '<stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.75"/>'
-        '<stop offset="0.65" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
-        "</radialGradient>",
-        f'<mask id="about-near-mask" maskUnits="userSpaceOnUse" x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}">'
-        f'<rect x="{X0}" y="{TOP - 600}" width="{W - SHIFT - X0}" height="{H - TOP + 600}" fill="url(#about-near)"/></mask>',
-        # the haze of the sun's light over the far mountains
-        f'<radialGradient id="about-haze" gradientUnits="userSpaceOnUse" cx="{sx}" cy="{sy + 250}" r="1900" '
-        f'gradientTransform="translate({sx} {sy + 250}) scale(1 0.3) translate({-sx} {-sy - 250})">'
-        + stops("haze", (0, 0.35, 1)) + "</radialGradient>",
-        # mist: a soft band, densest in its middle
-        '<radialGradient id="about-mist">' + stops("mist", (0, 0.5, 1)) + "</radialGradient>",
-        # the light round a hut's window
-        '<radialGradient id="about-lamp">' + stops("lamp", (0, 0.3, 1)) + "</radialGradient>",
-        # soft edges for the beams
-        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="48"/></filter>',
-        # the land lit from behind: a soft band just inside its skyline and
-        # a glow just outside it, in the light's colour
-        f'<filter id="about-rim" filterUnits="userSpaceOnUse" x="{X0 - 50}" y="{TOP - 600}" width="{W - SHIFT - X0 + 100}" '
-        f'height="{H - TOP + 800}" color-interpolation-filters="sRGB">'
-        f'<feGaussianBlur in="SourceAlpha" stdDeviation="{RIM}" result="b"/>'
-        '<feComposite in="SourceAlpha" in2="b" operator="out" result="inner"/>'
-        '<feComposite in="b" in2="SourceAlpha" operator="out" result="outer"/>'
-        '<feComponentTransfer in="outer" result="halo"><feFuncA type="linear" slope="0.45"/></feComponentTransfer>'
-        '<feMerge result="edge"><feMergeNode in="inner"/><feMergeNode in="inner"/><feMergeNode in="halo"/></feMerge>'
-        '<feFlood class="rim-flood"/><feComposite in2="edge" operator="in"/></filter>',
+        # along a beam (drawn lying along x): from nothing where it comes out
+        # from behind the mountains, strongest a little way out, dying away
+        # towards its far end
+        '<linearGradient id="about-beam" x1="0" y1="0" x2="1" y2="0">'
+        + stops("beam", (0, 0.14, 0.42, 0.75, 1)) + "</linearGradient>",
+        '<linearGradient id="about-shadow" x1="0" y1="0" x2="1" y2="0">'
+        + stops("shadow", (0, 0.2, 0.55, 1)) + "</linearGradient>",
+        # soft edges, as light in haze
+        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="30"/></filter>',
     ]
-    back = ['<g class="atmo atmo-back">',
-            f'<rect class="sun" x="{X0}" y="{TOP - 1500}" width="{W - SHIFT - X0}" height="{H - TOP + 1500}" fill="url(#about-sun)"/>',
-            '<g class="rays" filter="url(#about-soft)">']
-    for ang, wid, ln, a in RAYS:
-        a0, a1 = np.radians(ang - wid / 2), np.radians(ang + wid / 2)
-        p0 = (sx + ln * np.sin(a0), sy - ln * np.cos(a0))
-        p1 = (sx + ln * np.sin(a1), sy - ln * np.cos(a1))
-        back.append(f'<path d="M{sx},{sy} L{p0[0]:.0f},{p0[1]:.0f} L{p1[0]:.0f},{p1[1]:.0f} Z" fill="url(#about-ray)" opacity="{a}"/>')
+
+    def beam(x, y, length, width, a, cls, fill):
+        # a long, slightly widening band, laid along x and turned up to the
+        # right by BEAM_ANGLE about its lower-left end
+        w0, w1 = width / 2, width * SPREAD / 2
+        return (f'<path class="{cls}" transform="translate({x} {y}) rotate({-BEAM_ANGLE})" '
+                f'd="M0,{-w0:g} L{length},{-w1:g} L{length},{w1:g} L0,{w0:g} Z" fill="url(#{fill})" opacity="{a}"/>')
+
+    back = ['<g class="atmo atmo-back">', '<g class="beams" filter="url(#about-soft)">']
+    back += [beam(*b, "shadow", "about-shadow") for b in SHADOWS]
+    back += [beam(*b, "beam", "about-beam") for b in BEAMS]
     back += ["</g>", "</g>"]
-    front = ['<g class="atmo atmo-front">',
-             '<use class="rim" href="#about-land" filter="url(#about-rim)" mask="url(#about-near-mask)"/>',
-             f'<rect class="haze" x="{X0}" y="{TOP}" width="{W - SHIFT - X0}" height="{H - TOP}" fill="url(#about-haze)"/>']
-    for k, (mx, my, rx, ry, a) in enumerate(MIST):
-        front.append(f'<ellipse class="mist" cx="{mx}" cy="{my}" rx="{rx}" ry="{ry}" fill="url(#about-mist)" opacity="{a}"/>')
-    # the huts: a little cabin seen from the side, its gable end (on the
-    # side it faces) lit from inside, and that light round it
-    front.append('<g class="huts">')
-    for x, y, w, f in HUTS:
-        pt = lambda u, v: f"{x + f * u * w:.1f},{y + v * w:.1f}"
-        gable = [(0.12, 0), (0.12, -0.34), (0.31, -0.62), (0.5, -0.34), (0.5, 0)]
-        side = [(-0.5, 0), (-0.5, -0.34), (-0.31, -0.62), (0.31, -0.62), (0.12, -0.34), (0.12, 0)]
-        gx, gy = x + f * 0.31 * w, y - 0.25 * w
-        front.append(f'<circle class="lamp" cx="{gx:.1f}" cy="{gy:.1f}" r="{1.3 * w:.1f}" fill="url(#about-lamp)"/>')
-        front.append('<path class="hut" d="M' + " L".join(pt(u, v) for u, v in side) + ' Z"/>')
-        front.append('<path class="hut-lit" d="M' + " L".join(pt(u, v) for u, v in gable) + ' Z"/>')
-    front += ["</g>", "</g>"]
-    return defs, back, front
+    return defs, back
 
 
 def svg_markup(parts, skies, box):
@@ -931,14 +836,8 @@ def edited_markup(skies, box):
     ns = "{http://www.w3.org/2000/svg}"
     root = ET.parse(EDITED).getroot()
     land = next(g for g in root.iter(ns + "g") if g.get("class") == "land")
-    classes, split = {}, {}
-
-    def cls(fill, e):
-        key = fill.upper()
-        name = classes.setdefault(key, f"c{len(classes)}")
-        if key in SPLITS and centre_x[e] >= SPLITS[key]:
-            return split.setdefault(key + "/2", f"cS{len(split)}")     # numbered after the others
-        return name
+    classes = {}
+    cls = lambda fill: classes.setdefault(fill.upper(), f"c{len(classes)}")
     squeeze = lambda d: re.sub(r"\s+", " ", d.strip())
 
     def fill_of(e):
@@ -959,7 +858,7 @@ def edited_markup(skies, box):
                 walk(c, out)
             out.append("</g>")
         elif tag == "path":
-            out.append(f'<path class="{cls(fill_of(e), e)}" d="{squeeze(e.get("d"))}"'
+            out.append(f'<path class="{cls(fill_of(e))}" d="{squeeze(e.get("d"))}"'
                        f'{attrs(e, ("transform",))}/>')
         else:
             sys.exit(f"{EDITED}: unexpected <{tag}> in the land")
@@ -1009,13 +908,6 @@ def edited_markup(skies, box):
         return m
 
     to_scene = np.linalg.inv(placement(land))
-    # where each shape lies across the scene (the middle of its box), for SPLITS
-    centre_x = {}
-    for e in root.iter(ns + "path"):
-        pts = path_points(e.get("d") or "")
-        if len(pts):
-            cx, cy = (pts.min(0) + pts.max(0)) / 2
-            centre_x[e] = float((to_scene @ placement(e) @ [cx, cy, 1])[0])
     way = set()
     n = land
     while n is not None:
@@ -1042,21 +934,16 @@ def edited_markup(skies, box):
     body = []
     walk(land, body)
     body = body[:1] + before + body[1:-1] + after + body[-1:]
-    # the split-off classes take the numbers after the others
-    names = {v: f"c{len(classes) + k}" for k, v in enumerate(split.values())}
-    body = [re.sub(r'class="(cS\d+)"', lambda m: f'class="{names[m.group(1)]}"', ln) for ln in body]
-    classes.update({key: names[v] for key, v in split.items()})
     vb = f"{X0} {TOP} {W - SHIFT - X0} {H - TOP}"
     bx, by, bw, bh = box
-    a_defs, a_back, a_front = atmosphere()
+    a_defs, a_back = atmosphere()
     lines = [f'<svg class="about-scene" viewBox="{vb}" preserveAspectRatio="xMidYMax slice" '
              'aria-hidden="true" focusable="false">', "<defs>"] + defs + a_defs + ["</defs>"]
     for th in THEMES:
         lines.append(f'<image class="sky sky-{th}" x="{bx}" y="{by}" width="{bw}" height="{bh}" '
                      f'preserveAspectRatio="none" href="data:image/png;base64,{skies[th]}"/>')
-    # the land gets an id, so the light over it can follow its skyline
-    body[0] = body[0].replace('<g class="land"', '<g class="land" id="about-land"', 1)
-    lines += a_back + body + a_front + ["</svg>"]
+    # the light lies behind the land; nothing is drawn over it
+    lines += a_back + body + ["</svg>"]
     colours = {c: {th: theme_colour(th, fill) for th in THEMES} for fill, c in classes.items()}
     return "\n".join(lines), colours
 

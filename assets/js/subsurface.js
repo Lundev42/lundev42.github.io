@@ -812,9 +812,26 @@
     var drape = new Float64Array(N), SLOPE = 2.4 * STEP;
     for (i = 0; i < N; i++) drape[i] = Math.min(tops0[SALT][i], i ? drape[i - 1] + SLOPE : Infinity);
     for (i = N - 2; i >= 0; i--) drape[i] = Math.min(drape[i], drape[i + 1] + SLOPE);
+    // On the dome's west flank, though, the lower beds do not climb its wall
+    // and crowd into the hollow under the overhang: they rise only gently
+    // (no faster than TRUNC) and run on into the salt, which cuts them off,
+    // as at an unconformity; the upper beds still bend up over the dome with
+    // the unit's top, and towards the crest all of them lie over it again
+    // (the owner asked for this, 2026-12-16: "the layers are like going
+    // slightly up and cutting, and it's getting cut by the salt ... I still
+    // want to retain some of this bend"). East of the crest nothing changes.
+    var foot12 = new Float64Array(N), TRUNC = 0.3 * STEP, iCrest = 0, lag = 0;
+    for (i = 1; i < N; i++) if (tops0[SALT][i] < tops0[SALT][iCrest]) iCrest = i;
+    var xBend = xs[iCrest] - 0.08 * W;
+    for (i = 0; i < N; i++) {
+      lag = i ? Math.max(drape[i], lag - TRUNC) : drape[0];
+      foot12[i] = drape[i] + (1 - smooth((xs[i] - xBend) / (xs[iCrest] - xBend))) * (lag - drape[i]);
+    }
+    // the foot that the beds of unit kk at share f run down towards
+    function footOf(kk, f) { return kk === 12 && f < 1 ? foot12 : tops0[kk + 1]; }
     function frac0(kk, f) { // a line at a share of unit kk, before the faults moved it
       // (the beds of the Nordland Gp run on level under the mound)
-      var p = [], foot = kk === 12 && f < 1 ? drape : tops0[kk + 1];
+      var p = [], foot = footOf(kk, f);
       for (var q = 0; q < N; q++) p.push([xs[q], lvl(kk, tops0[kk][q] + (kk === 0 && f > 0 ? mound[q] : 0), foot[q], f)]);
       return p;
     }
@@ -840,9 +857,40 @@
       return p;
     }
     tl[SALT] = cut(saltLine(SALT_TOP));
+    // the salt as drawn, which the Smith Bank Fm's lower beds run into on
+    // the dome's west flank: whether a point lies in it, and whether within
+    // m px of it. Its traced top runs in under each overhang, so straight up
+    // from a point in the salt that line is crossed an odd number of times,
+    // from one over it (or in the hollow under an overhang) an even number.
+    // (Nothing moved the salt: the faults all end above it.)
+    var saltPts = saltLine(SALT_TOP), saltCols = {}, saltTopY = Infinity;
+    saltPts.forEach(function (pp) { saltTopY = Math.min(saltTopY, pp[1]); });
+    function saltHas(xx, yy) {
+      if (yy < saltTopY || yy >= at0(tops0[SALT + 1], xx)) return false;
+      var key = Math.round(xx * 4), c = saltCols[key], n = 0, q;
+      if (!c) {
+        var x4 = key / 4;
+        c = saltCols[key] = [];
+        for (q = 1; q < saltPts.length; q++) {
+          var a = saltPts[q - 1], b = saltPts[q];
+          if ((a[0] > x4) !== (b[0] > x4)) c.push(a[1] + (b[1] - a[1]) * (x4 - a[0]) / (b[0] - a[0]));
+        }
+      }
+      for (q = 0; q < c.length; q++) if (c[q] < yy) n++;
+      return n % 2 === 1;
+    }
+    function nearSalt(p, m) {
+      return saltHas(p[0], p[1]) || saltHas(p[0] - m, p[1]) || saltHas(p[0] + m, p[1]) || saltHas(p[0], p[1] - m) || saltHas(p[0], p[1] + m);
+    }
+    var SALT_GAP = 0.8;
 
     function at(arr2, xx) { return at0(arr2, xx); }
-    function mid(ui, xx, f) { return lvl(ui, at(tops[ui], xx), at(tops[ui + 1], xx), f == null ? 0.5 : f); }
+    // (the Smith Bank Fm's beds run down towards foot12, which the faults
+    // moved as they moved the tops, where it lies in the salt on the dome's
+    // west flank; elsewhere towards the salt's top, as the other units' do)
+    var foot12T = new Float64Array(N);
+    for (i = 0; i < N; i++) foot12T[i] = foot12[i] > drape[i] + 0.01 ? foot12[i] + move(xs[i], foot12[i], -1)[1] : tops[SALT][i];
+    function mid(ui, xx, f) { return lvl(ui, at(tops[ui], xx), at(ui === 12 ? foot12T : tops[ui + 1], xx), f == null ? 0.5 : f); }
     // where nothing goes: behind the text and its dates, and left of them
     // above the Rotliegend Gp, where the rocks are cleared away
     function inQuiet(xx, yy, pad) {
@@ -1100,13 +1148,16 @@
        foot, like a gradient bent along the layer), with paler and darker
        beds that follow the layering. Nothing is outlined. */
     var fills = [];
+    // (the Smith Bank Fm's shading and beds are kept inside it, where the
+    // salt cuts them off on the dome's west flank)
+    defs.push(tag("clipPath", { id: "geo-smith-clip" }, tag("path", { d: bandPath(tl[12], tl[SALT]) })));
     var GRAD = [[0, 0.09, "is-l2"], [0.09, 0.24, "is-l1"], [0.56, 0.74, "is-d1"], [0.74, 0.9, "is-d2"], [0.9, 1, "is-d3"]];
     for (k = 0; k < 15; k++) {
       var un = UNITS[k];
       fills.push(tag("path", { class: "geo-u geo-u-" + un.id, d: bandPath(tl[k], tl[k + 1]) }));
       if (k !== SALT && k !== TZ) {
         var gl = GRAD.map(function (g) { return [g, g[0] === 0 ? tl[k] : cut(frac0(k, g[0])), g[1] === 1 ? tl[k + 1] : cut(frac0(k, g[1]))]; });
-        gl.forEach(function (g) { fills.push(tag("path", { class: "geo-grad " + g[0][2], d: bandPath(g[1], g[2]) })); });
+        gl.forEach(function (g) { fills.push(tag("path", { class: "geo-grad " + g[0][2], d: bandPath(g[1], g[2]), "clip-path": k === 12 ? "url(#geo-smith-clip)" : null })); });
       }
     }
     /* along each fault the rock is shaded: darker in a narrow strip on the
@@ -1133,7 +1184,7 @@
     [[0, 0.3, 0.42, 1], [0, 0.6, 0.7, 0], [1, 0.16, 0.28, 0], [1, 0.46, 0.56, 1], [1, 0.72, 0.8, 0],
       [HOD, 0.12, 0.26, 0], [HOD, 0.42, 0.56, 0], [HOD, 0.72, 0.84, 0], [10, 0.3, 0.5, 1],
       [11, 0.22, 0.4, 0], [11, 0.62, 0.74, 1], [12, 0.25, 0.4, 1], [12, 0.62, 0.7, 0]].forEach(function (t) {
-      fills.push(tag("path", { class: "geo-tone " + (t[3] ? "is-light" : "is-dark"), d: fracBand(t[0], t[1], t[2]) }));
+      fills.push(tag("path", { class: "geo-tone " + (t[3] ? "is-light" : "is-dark"), d: fracBand(t[0], t[1], t[2]), "clip-path": t[0] === 12 ? "url(#geo-smith-clip)" : null }));
     });
 
     /* the salt: the owner's own drawing of it, each of its shapes laid over
@@ -1226,6 +1277,8 @@
         var f = fa + R2() * (fb - fa), yy = mid(kk, xx, f);
         if (blocked(xx - 4, yy, 5) || blocked(xx + 2 * dl + sp + 4, yy, 5) || nearFault(xx, yy, 8) || nearFault(xx + 2 * dl + sp, yy, 8)) continue;
         var thick = at(tops[kk + 1], xx) - at(tops[kk], xx), dy = Math.min(3.2, thick * 0.12);
+        // (none where the salt cuts the Smith Bank Fm's beds off)
+        if (kk === 12 && [xx, xx + dl + sp / 2, xx + 2 * dl + sp].some(function (x2) { return nearSalt([x2, mid(kk, x2, f) + dy / 2], dy / 2 + 2); })) continue;
         [[0, 0], [dl + sp, 0], [(dl + sp) / 2, 1]].forEach(function (d) {
           var x0 = xx + d[0], x1 = x0 + dl;
           addMark(cls, "M" + r1(x0) + "," + r1(mid(kk, x0, f) + d[1] * dy) + "L" + r1(x1) + "," + r1(mid(kk, x1, f) + d[1] * dy));
@@ -1299,14 +1352,19 @@
        layers should look (2026-12-13): fine laminae, dark and pale, in the
        bedded units; stringers of grit in the young mud and in a few beds
        further down; the Våle Fm's marl, the Tor Fm's chalk and the
-       Zechstein limestone laid in bricks, as limestone is drawn; mud
-       cracks in the Smith Bank Fm; speckles in the silty and sandy units;
+       Zechstein limestone laid in bricks, as limestone is drawn; speckles
+       in the silty and sandy units;
        and a thin dark line where one unit meets the next. All of it
        follows the beds as the faults left them, and keeps clear of the
        text and the faults; it runs on behind the names and along the
        well's path, as the owner asked (2026-12-14). The salt has none of
        it: it is the owner's drawing, as they made it. ── */
     var TXr = rng(1213), tex = {}, texOrder = [], spkEls = "";
+    // (the Smith Bank Fm's beds, which the salt now cuts on the dome's west
+    // flank, take their random draws from TX12; TXr still makes the draws of
+    // the beds as they ran before, so that the texture of every other unit
+    // keeps its place)
+    var TX12 = rng(1216);
     function addTex(cls, d) {
       if (!d) return;
       if (!(cls in tex)) { tex[cls] = ""; texOrder.push(cls); }
@@ -1314,19 +1372,23 @@
     }
     // a level at share f of unit kk at x, before the faults moved it (as in
     // frac0), and where the faults put it
-    function lvl0(kk, xx, f) {
+    // (foot, if given, in place of footOf's: the Smith Bank Fm's beds as
+    // they ran before the salt cut them, for the random draws they made)
+    function lvl0(kk, xx, f, foot) {
       var t0 = at0(tops0[kk], xx) + (kk === 0 && f > 0 ? at0(mound, xx) : 0);
-      return lvl(kk, t0, at0(kk === 12 && f < 1 ? drape : tops0[kk + 1], xx), f);
+      return lvl(kk, t0, at0(foot || footOf(kk, f), xx), f);
     }
-    function bedPt(kk, xx, f) { return shift([xx, lvl0(kk, xx, f)]); }
+    function bedPt(kk, xx, f, foot) { return shift([xx, lvl0(kk, xx, f, foot)]); }
     // whether a mark may go at a point: not where it would be hidden anyway
     // (behind the text, or in the cleared ground left of it), nor on a
     // fault. It runs on behind the names and along the well's path, which
     // is as full of rock as the ground round it until the bit cuts through
     function texOk(p, padF) { return !blocked(p[0], p[1], 0, false) && !nearFault(p[0], p[1], padF == null ? 2.5 : padF); }
-    // the stretches of a line that may be drawn, each its own subpath
-    function texRuns(p, minLen, padF) {
-      var o = "", cur = [];
+    // the stretches of a line that may be drawn, each its own subpath; with
+    // salt, they keep SALT_GAP px clear of the salt too, and a stretch that
+    // runs into it ends right at that distance from its edge, cut off by it
+    function texRuns(p, minLen, padF, salt) {
+      var o = "", cur = [], prev = null, prevT = false, prevS = false;
       function flush() {
         if (cur.length > 1) {
           var Lr = 0;
@@ -1335,7 +1397,25 @@
         }
         cur = [];
       }
-      for (var q = 0; q < p.length; q++) { if (texOk(p[q], padF)) cur.push(p[q]); else flush(); }
+      // (between a, clear of the salt, and b, too near it: the last point clear of it)
+      function edge(a, b) {
+        for (var it = 0; it < 8; it++) {
+          var mp = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          if (nearSalt(mp, SALT_GAP)) b = mp; else a = mp;
+        }
+        return a;
+      }
+      for (var q = 0; q < p.length; q++) {
+        var t = texOk(p[q], padF), sN = salt ? nearSalt(p[q], SALT_GAP) : false;
+        if (t && !sN) {
+          if (prev && prevT && prevS) cur.push(edge(p[q], prev));
+          cur.push(p[q]);
+        } else {
+          if (prev && t && sN && prevT && !prevS) cur.push(edge(prev, p[q]));
+          flush();
+        }
+        prev = p[q]; prevT = t; prevS = sN;
+      }
       flush();
       return o;
     }
@@ -1356,8 +1436,9 @@
     // the parts of it that may show, each cut at the faults on its own.
     // (A point is left out only where it is hidden for sure, wherever a
     // fault may move it: M px inside the text's box, or left of it.)
-    function bedParts(kk, f, wave) {
-      var parts = [], cur = [], foot = kk === 12 && f < 1 ? drape : tops0[kk + 1], M = 14;
+    function bedParts(kk, f, wave, foot) {
+      var parts = [], cur = [], M = 14;
+      foot = foot || footOf(kk, f);
       function brk() { if (cur.length > 1) parts.push(cur); cur = []; }
       for (var q = 0; q < N; q++) {
         var x2 = xs[q];
@@ -1431,7 +1512,10 @@
     // [unit, from, to, tile, strength]
     [[1, 0.4, 0.52, "d", 0.7], [2, 0, 1, "l", 0.7], [4, 0, 1, "d", 0.85], [HOD, 0, 1, "d", 0.75], [HOD, 0, 1, "l", 0.55],
       [10, 0.12, 0.42, "l", 0.85], [10, 0.58, 0.84, "l", 0.7], [11, 0, 1, "d2", 0.6], [12, 0.03, 0.2, "d", 0.9]].forEach(function (sp) {
-      spkEls += tag("path", { class: "geo-spk", d: fracBand(sp[0], sp[1], sp[2]), fill: "url(#geo-spk-" + sp[3] + ")", "fill-opacity": sp[4] });
+      // (the Smith Bank Fm's kept over the salt, where its beds run into it)
+      var over = sp[0] !== 12 ? null : function (line) { return line.map(function (pp) { return [pp[0], Math.min(pp[1], at0(tops0[SALT], pp[0]) - 1)]; }); };
+      var band = over ? bandPath(over(cut(frac0(12, sp[1]))), over(cut(frac0(12, sp[2])))) : fracBand(sp[0], sp[1], sp[2]);
+      spkEls += tag("path", { class: "geo-spk", d: band, fill: "url(#geo-spk-" + sp[3] + ")", "fill-opacity": sp[4] });
     });
 
     // fine laminae in rows along the beds, each row broken into streaks of
@@ -1445,11 +1529,18 @@
         var f = L[3] + (L[4] - L[3]) * (r + 0.5 + (TXr() - 0.5) * 0.7) / n;
         var dark = TXr() < L[2], thick = dark && TXr() < 0.25;
         var a = (0.4 + TXr() * 0.6) * u, wq = (120 + TXr() * 140) * u, ph1 = TXr() * 6.283;
-        var d = "";
-        bedParts(kk, f, function (x2) { return a * Math.sin(x2 / wq + ph1); }).forEach(function (line) {
-          piecesOf(line, dark ? function () { return (40 + TXr() * 180) * u; } : function () { return (25 + TXr() * 90) * u; },
-            dark ? function () { return (10 + TXr() * 60) * u; } : function () { return (30 + TXr() * 110) * u; }).forEach(function (pc) { d += texRuns(pc, 6); });
+        var d = "", smith = kk === 12, TXmain = TXr;
+        var wave = function (x2) { return a * Math.sin(x2 / wq + ph1); };
+        var len = dark ? function () { return (40 + TXr() * 180) * u; } : function () { return (25 + TXr() * 90) * u; };
+        var gap = dark ? function () { return (10 + TXr() * 60) * u; } : function () { return (30 + TXr() * 110) * u; };
+        if (smith) {
+          bedParts(kk, f, wave, drape).forEach(function (line) { piecesOf(line, len, gap); });
+          TXr = TX12;
+        }
+        bedParts(kk, f, wave).forEach(function (line) {
+          piecesOf(line, len, gap).forEach(function (pc) { d += texRuns(pc, 6, null, smith); });
         });
+        TXr = TXmain;
         addTex(dark ? "geo-lam " + (thick ? "is-d2" : "is-d") : "geo-lam is-l geo-p-" + UNITS[kk].id, d);
       }
     });
@@ -1458,18 +1549,24 @@
     // a thin band along a bed, with a pale streak through it: [unit, share]
     var gritD = {};
     [[0, 0.3], [0, 0.56], [0, 0.82], [1, 0.36], [1, 0.62], [HOD, 0.62], [10, 0.3], [10, 0.71], [12, 0.11]].forEach(function (G) {
-      var kk = G[0], hw = 2.4;
-      bedParts(kk, G[1]).forEach(function (line) {
-       piecesOf(line, function () { return (90 + TXr() * 320) * u; }, function () { return (25 + TXr() * 160) * u; }).forEach(function (pc) {
-        addTex("geo-grit-streak geo-p-" + UNITS[kk].id, texRuns(pc, 10));
-        along(pc, function () { return 1.4 + TXr() * 2.6; }, function (xx, yy) {
-          var p = [xx, yy + (TXr() + TXr() - 1) * hw];
-          if (!texOk(p)) return;
-          var key = (TXr() < 0.55 ? "is-d" : "is-l") + " " + (TXr() < 0.6 ? "is-s" : TXr() < 0.75 ? "is-m" : "is-g");
-          gritD[key] = (gritD[key] || "") + "M" + r1(p[0]) + "," + r1(p[1]) + "h0.01";
+      var kk = G[0], hw = 2.4, smith = kk === 12, TXmain = TXr;
+      // (out: whether to draw it, or only make its draws)
+      function row(foot, out) {
+       bedParts(kk, G[1], null, foot).forEach(function (line) {
+        piecesOf(line, function () { return (90 + TXr() * 320) * u; }, function () { return (25 + TXr() * 160) * u; }).forEach(function (pc) {
+         if (out) addTex("geo-grit-streak geo-p-" + UNITS[kk].id, texRuns(pc, 10, null, smith));
+         along(pc, function () { return 1.4 + TXr() * 2.6; }, function (xx, yy) {
+           var p = [xx, yy + (TXr() + TXr() - 1) * hw];
+           if (!texOk(p)) return;
+           var key = (TXr() < 0.55 ? "is-d" : "is-l") + " " + (TXr() < 0.6 ? "is-s" : TXr() < 0.75 ? "is-m" : "is-g");
+           if (out && !(smith && nearSalt(p, SALT_GAP))) gritD[key] = (gritD[key] || "") + "M" + r1(p[0]) + "," + r1(p[1]) + "h0.01";
+         });
         });
        });
-      });
+      }
+      if (smith) { row(drape, false); TXr = TX12; }
+      row(null, true);
+      TXr = TXmain;
     });
 
     // bricks: the beds between rows of them, and the joints between the
@@ -1518,16 +1615,17 @@
     bricks(TOR, 8.4, 2.9);
     bricks(14, 7.2, 4);
 
-    // mud cracks in the Smith Bank Fm, in a few of its beds: short dark
-    // cracks hanging down from a bed, a little crooked, now and then forked
-    // (some reaching down through one bed, some through two; some meeting a
-    // short crack along the bed at their top or foot)
+    // The Smith Bank Fm had mud cracks here, short dark cracks hanging down
+    // from a few of its beds; the owner asked for none (2026-12-16: "Remove
+    // the black lines here that are going vertical ... remove them
+    // entirely"), so none is drawn. Their random draws stay (along the beds
+    // as they ran before the salt cut them), so that all the texture drawn
+    // after them keeps its place.
     [[0.18, 0.3, 0.42], [0.44, 0.56, 0.66], [0.68, 0.79, 0.9]].forEach(function (lv) {
-      // (fewer of them since 2026-12-14: the owner found them too many)
       for (var xx = TXr() * 20 * u; xx < W; xx += (10 + TXr() * 56) * u) {
         var f0 = lv[0] + (TXr() - 0.5) * 0.04, f1 = TXr() < 0.3 ? lv[2] : lv[1] + (TXr() - 0.5) * 0.06;
         if (TXr() < 0.3) f1 = f0 + (f1 - f0) * (0.35 + TXr() * 0.3);
-        var A = bedPt(12, xx, f0), Bq = bedPt(12, xx + (TXr() - 0.5) * 3, f1);
+        var A = bedPt(12, xx, f0, drape), Bq = bedPt(12, xx + (TXr() - 0.5) * 3, f1, drape);
         var pts = [A], nz = 2 + Math.floor(TXr() * 3), q;
         for (q = 1; q < nz; q++) pts.push([A[0] + (Bq[0] - A[0]) * q / nz + (TXr() - 0.5) * 2.6, A[1] + (Bq[1] - A[1]) * q / nz]);
         pts.push(Bq);
@@ -1538,10 +1636,9 @@
           if (texOk(tip, 4)) d += "M" + xy(mp) + "L" + xy(tip);
         }
         if (TXr() < 0.25) {
-          var e0 = TXr() < 0.5 ? A : Bq, fe = e0 === A ? f0 : f1, xe = xx + (TXr() < 0.5 ? -1 : 1) * (3 + TXr() * 5) * u, e1 = bedPt(12, xe, fe);
+          var e0 = TXr() < 0.5 ? A : Bq, fe = e0 === A ? f0 : f1, xe = xx + (TXr() < 0.5 ? -1 : 1) * (3 + TXr() * 5) * u, e1 = bedPt(12, xe, fe, drape);
           if (texOk(e1, 4)) d += "M" + xy(e0) + "L" + xy(e1);
         }
-        addTex("geo-crack", d);
       }
     });
 
@@ -1718,7 +1815,7 @@
         var wl2 = (70 + SRr() * 60) * u, ph2 = SRr() * 6.283;
         var line = frac0(k, clamp(fq, 0.08, 0.92)).map(function (pp) { return [pp[0], pp[1] + amp * Math.sin(pp[0] / wq + phq) + 0.6 * amp * Math.sin(pp[0] / wl2 + ph2)]; });
         var rh = Math.floor(SRr() * 3), lineC = cut(line);
-        striSvg += tag("path", { class: "geo-stri geo-p-" + UNITS[k].id, d: "M" + poly(lineC), style: striDash(lineC, rh) });
+        striSvg += tag("path", { class: "geo-stri geo-p-" + UNITS[k].id, d: "M" + poly(lineC), style: striDash(lineC, rh), "clip-path": k === 12 ? "url(#geo-smith-clip)" : null });
       }
     }
 
@@ -3022,15 +3119,25 @@
   // waves e high: two trains running to the right, the shorter one slower,
   // their crests a little sharper than their troughs are deep; and under
   // them a long, low swell, running on faster, twice as long as the boat,
-  // which lifts its bow and then its stern as it passes under it
-  function waveAt(w, x, e) {
+  // which lifts its bow and then its stern as it passes under it. (With
+  // feel, only that share of each of the three is taken: the water as the
+  // boat feels it.)
+  function waveAt(w, x, e, feel) {
     if (e == null) e = waveEnv(w, x);
     if (e <= 0) return 0;
-    var uu = Math.max(0.75, w.u), t = w.t;
+    var uu = Math.max(0.75, w.u), t = w.t, k1 = feel ? feel[0] : 1, k2 = feel ? feel[1] : 1, k3 = feel ? feel[2] : 1;
     var t1 = 2 * Math.PI * (x - 18 * uu * t) / (64 * uu), t2 = 2 * Math.PI * (x - 11.7 * uu * t) / (27 * uu) + 1.3;
     var t3 = 2 * Math.PI * (x - 30 * uu * t) / (180 * uu) + 0.7;
-    return -e * (0.72 * (Math.cos(t1) + 0.22 * Math.cos(2 * t1)) + 0.28 * (Math.cos(t2) + 0.2 * Math.cos(2 * t2)) + 0.42 * (Math.cos(t3) + 0.12 * Math.cos(2 * t3)));
+    return -e * (k1 * 0.72 * (Math.cos(t1) + 0.22 * Math.cos(2 * t1)) + k2 * 0.28 * (Math.cos(t2) + 0.2 * Math.cos(2 * t2)) + k3 * 0.42 * (Math.cos(t3) + 0.12 * Math.cos(2 * t3)));
   }
+  // the boat's hull is longer than the two trains' waves: it bridges the
+  // short one and feels the other only in part, so that it rides the swell,
+  // heaving as it rocks and never quite still. (When it felt all of them in
+  // full they now and then cancelled under it, and it stood still for up to
+  // a second before it rocked on, which the owner saw as the end of a loop:
+  // 2026-12-16, "it's got to be continually".) It heaves and tilts a little
+  // more on what it feels, as much as it did before.
+  var BOAT_FEEL = [0.4, 0, 1], BOAT_HEAVE = 1.4, BOAT_TILT = 1.1;
   function seaFrame(dt) {
     var b = built, sea = b && b.sea;
     if (!sea) return;
@@ -3061,12 +3168,15 @@
     // rises and falls a little with them. It follows on springs, so that it
     // lags a little behind, overshoots and settles (held still, it lies on
     // the water at its middle, tilted as the water lies along it)
-    var mx = 0, my = 0, mxx = 0, mxy = 0, nh = sea.hullX.length;
+    // (held still it lies on the water as it is; moving, on the water as it
+    // feels it: BOAT_FEEL)
+    var feel = still ? null : BOAT_FEEL, mx = 0, my = 0, mxx = 0, mxy = 0, nh = sea.hullX.length;
     for (q = 0; q < nh; q++) {
-      var hx = sea.hullX[q], hy = waveAt(w, hx);
+      var hx = sea.hullX[q], hy = waveAt(w, hx, null, feel);
       mx += hx; my += hy; mxx += hx * hx; mxy += hx * hy;
     }
-    var wMid = waveAt(w, sea.bx), hT = 0.3 * wMid + 0.7 * my / nh, pT = Math.atan((mxy - mx * my / nh) / (mxx - mx * mx / nh)) * 180 / Math.PI * 1.2;
+    var wMid = waveAt(w, sea.bx, null, feel), hT = 0.3 * wMid + 0.7 * my / nh, pT = Math.atan((mxy - mx * my / nh) / (mxx - mx * mx / nh)) * 180 / Math.PI * 1.2;
+    if (!still) { hT *= BOAT_HEAVE; pT *= BOAT_TILT; }
     // (never more than a few degrees, however small it is on the waves)
     var ex = Math.exp(2 * pT / 3);
     pT = 3 * (ex - 1) / (ex + 1);
