@@ -1325,7 +1325,9 @@ test.describe("Round profile photo", () => {
     });
   }
 
-  test("the photo sits right of the intro text on a computer and is a square picture", async ({ page }) => {
+  test("on a computer the photo sits where the old photo was: right edge of the content, level with the text", async ({ page }) => {
+    // no scroll-reveal slide, so every box is measured at rest
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     const img = page.locator("#om-meg .profile-photo img");
@@ -1339,6 +1341,14 @@ test.describe("Round profile photo", () => {
     expect(photo.x).toBeGreaterThan(text.x + text.width);
     expect(photo.y).toBeLessThan(intro.y + intro.height);
     expect(photo.y + photo.height).toBeGreaterThan(intro.y);
+    // the old photo's place (until 2026-11-30): a 250 px column at the right
+    // edge of the content, centred on the text; the round photo is centred in it
+    const col = await page.locator("#om-meg .media-col").boundingBox();
+    const inner = await page.locator("#om-meg .section-inner").boundingBox();
+    expect(Math.round(col.width)).toBe(250);
+    expect(Math.abs(col.x + col.width - (inner.x + inner.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(photo.x + photo.width / 2 - (col.x + col.width / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(photo.y + photo.height / 2 - (inner.y + inner.height / 2))).toBeLessThanOrEqual(1);
   });
 });
 

@@ -1739,18 +1739,19 @@
        stay clear in every period. */
     #om-meg .text-col p { color: var(--text-heading); }
 
-    /* Round portrait right beside the intro text: face, neck and a bit of
-       the t-shirt, inside a thin ring in the period's accent colour (gold in
-       Devon). */
-    #om-meg .section-inner { justify-content: flex-start; gap: 56px; }
-
+    /* Round portrait: face, neck and a bit of the t-shirt, inside a thin
+       ring in the period's accent colour (gold in Devon). On a computer it
+       sits where the old photo was: in the 250 px column at the right edge
+       of the content, level with the text. */
     #om-meg .media-col {
-      flex: 0 0 220px;
-      max-width: 220px;
+      flex: 0 1 250px;
+      max-width: 250px;
     }
 
     #om-meg .profile-photo {
-      margin: 0;
+      width: 220px;
+      max-width: 100%;
+      margin: 0 auto;
       aspect-ratio: 1;
       border-radius: 50%;
       overflow: hidden;
