@@ -33,6 +33,16 @@
   src: url('../fonts/cormorant-sc-latin-700.woff2') format('woff2');
 }
 
+/* the hand on the sketches beside Jobberfaring: Ubuntu Sans Italic (Ubuntu
+   Font Licence 1.0), one weight, Latin only */
+@font-face {
+  font-family: 'Ubuntu Sans';
+  font-style: italic;
+  font-weight: 560;
+  font-display: swap;
+  src: url('../fonts/ubuntu-sans-italic-latin-560.woff2') format('woff2');
+}
+
 @font-face {
   font-family: 'EB Garamond';
   font-style: italic;

@@ -899,11 +899,28 @@
     var foot12T = new Float64Array(N);
     for (i = 0; i < N; i++) foot12T[i] = foot12[i] > drape[i] + 0.01 ? foot12[i] + move(xs[i], foot12[i], -1)[1] : tops[SALT][i];
     function mid(ui, xx, f) { return lvl(ui, at(tops[ui], xx), at(ui === 12 ? foot12T : tops[ui + 1], xx), f == null ? 0.5 : f); }
-    // where nothing goes: behind the text and its dates, and left of them
-    // above the Rotliegend Gp, where the rocks are cleared away
+    // the owner's line (drawn on their sketch of the page, 2026-12-17):
+    // left of the text and under it the rocks are cleared away above it
+    // and come in softly under it. It starts under the last job, two
+    // thirds of the way across its words, a little under them, and runs
+    // down to the left, ever flatter, to two thirds of the way down to the
+    // Rotliegend Gp near the page's left edge, then on flat to the edge.
+    // (Past its right end it rises on as steeply, under the words, where
+    // the rocks fade out into them anyway, and stops.)
+    var FLx1 = m.cl + 0.662 * (m.cr - m.cl), FLy1 = Q.b + 15;
+    var FLx0 = 0.1212 * FLx1, FLy0 = FLy1 + 0.66 * (at(tops[15], FLx0) - FLy1);
+    var FL_UP = 24, FL_DN = 36, FLend = FLx1 + 60;  // (gone 24 px over it, all there 36 px under it)
+    function lineS(t) { return 1 + t * (-0.3047 + t * (-0.95696 + t * 0.26168)); }  // (its shape: 1 at the left, 0 at the right)
+    var FLslope = -1.4336 * (FLy0 - FLy1) / (FLx1 - FLx0);
+    function fadeLineY(xx) {
+      if (xx <= FLx0) return FLy0;
+      if (xx <= FLx1) return FLy1 + lineS((xx - FLx0) / (FLx1 - FLx0)) * (FLy0 - FLy1);
+      return FLy1 + FLslope * (xx - FLx1);
+    }
+    // where nothing goes: behind the text and its dates, and over that line
     function inQuiet(xx, yy, pad) {
       pad = pad || 0;
-      return (xx > Q.l - pad && xx < Q.r + pad && yy > Q.t - pad && yy < Q.b + pad) || (xx < Q.l + pad && yy < at(tops[15], xx) + pad);
+      return (xx > Q.l - pad && xx < Q.r + pad && yy > Q.t - pad && yy < Q.b + pad) || (xx < FLend + pad && yy < fadeLineY(xx) - FL_UP + pad);
     }
     var seabedAt = function (xx) { return at(tops[0], xx); };
     function bandPath(a, b) { return "M" + poly(a) + " L" + poly(b.slice().reverse()) + "Z"; }
@@ -1092,40 +1109,29 @@
     var FB = clamp(0.3 * (W - Q.r), 60, 170), FA = 0.76 * FB;          // (right: out of the text, and into it)
     var FD = clamp(0.42 * (rotMin - Q.b), 50, 160), FC = 30;           // (under it, and into its last lines' margin)
     var QW = { l: Q.l, r: Q.r - FA, t: Q.t, b: Q.b - FC }, QWF = { l: 20, r: FA + FB, t: 20, b: FC + FD };
-    // left of the text and its dates every layer is cleared away, from the
-    // top down to the top of the Rotliegend Gp, which stays in view with the
-    // basement under it. Under the text the rocks fade out towards the
-    // cleared side as slowly as they do into the text, and the Rotliegend
-    // comes in softly at its top.
+    // left of the text and under it the rocks are cleared away over the
+    // owner's line (fadeLineY): everything over it is gone, and under it
+    // the rocks come in softly, from FL_UP px over it to FL_DN px under it.
+    // Towards its right end, under the words, the soft band itself fades
+    // out, and the rocks fade into the text as they always have.
     var clearD = "";
-    function rotTop(xx) { return at(tops[15], xx); }
-    var CL0 = Q.l, CL1 = Q.l + FB;                     // (hidden left of CL0, shown from CL1)
-    function clearAt(xx) { return 1 - smooth((xx - CL0) / (CL1 - CL0)); }
     if (Q.l > 2) {
-      var CA = 6, CB = 10, cl = [], cf = [], xq, q3;
-      // (cleared outright, and beside that fading out, down to a little over
-      // the Rotliegend's top ...)
-      for (xq = -24; xq < CL1; xq += 4) (xq < CL0 ? cl : cf).push([xq, rotTop(xq) - CA]);
-      cl.push([CL0, rotTop(CL0) - CA]);
-      cf.unshift([CL0, rotTop(CL0) - CA]);
-      cf.push([CL1, rotTop(CL1) - CA]);
-      var cxs = "";
-      for (q3 = 0; q3 <= 12; q3++) cxs += tag("stop", { offset: r1(q3 / 12 * 1000) / 1000, "stop-color": "#000", "stop-opacity": r1(clearAt(CL0 + (CL1 - CL0) * q3 / 12) * 1000) / 1000 });
-      defs.push(tag("linearGradient", { id: "geo-clear-x", gradientUnits: "userSpaceOnUse", x1: r1(CL0), x2: r1(CL1), y1: 0, y2: 0 }, cxs));
-      defs.push(tag("linearGradient", { id: "geo-clear-y", x1: 0, x2: 0, y1: 0, y2: 1 },
-        tag("stop", { offset: 0, "stop-color": "#000" }) + tag("stop", { offset: 1, "stop-color": "#000", "stop-opacity": 0 })));
-      // (... and from there on fading out down to a little under it, in
-      // narrow upright strips that follow its top)
-      var strips = "";
-      for (xq = -24; xq < CL1; xq += q3) {
-        q3 = xq < CL0 - 4 ? 4 : 2;
-        var xm = xq + q3 / 2, yt = rotTop(xm);
-        strips += tag("rect", { x: r1(xq), y: r1(yt - CA), width: q3, height: CA + CB, fill: "url(#geo-clear-y)",
-          "fill-opacity": xm <= CL0 ? null : r1(clearAt(xm) * 100) / 100 });
+      var clp = [], xq, q3, strips = "", cys = "";
+      // (cleared outright down to the band, a little into it, so that no
+      // seam shows where the two meet ...)
+      for (xq = -24; xq < FLend; xq += 4) clp.push([xq, fadeLineY(xq) - FL_UP + 2]);
+      clp.push([FLend, fadeLineY(FLend) - FL_UP + 2]);
+      for (q3 = 0; q3 <= 12; q3++) cys += tag("stop", { offset: r1(q3 / 12 * 1000) / 1000, "stop-color": "#000", "stop-opacity": r1((1 - smooth(q3 / 12)) * 1000) / 1000 });
+      defs.push(tag("linearGradient", { id: "geo-clear-y", x1: 0, x2: 0, y1: 0, y2: 1 }, cys));
+      // (... and the band, in narrow upright strips that follow the line)
+      for (xq = -24; xq < FLend; xq += 4) {
+        var xm = xq + 2, yl = fadeLineY(xm);
+        var fo = 1 - smooth((xm - (FLx1 - 60)) / 120);
+        strips += tag("rect", { x: r1(xq), y: r1(yl - FL_UP), width: 4, height: FL_UP + FL_DN, fill: "url(#geo-clear-y)",
+          "fill-opacity": fo < 1 ? r1(fo * 100) / 100 : null });
       }
       clearD = tag("g", { class: "geo-cleared" },
-        tag("path", { d: "M-24,-40 L" + r1(CL0) + ",-40 L" + poly(cl.slice().reverse()) + "Z", fill: "#000" }) +
-        tag("path", { d: "M" + r1(CL0) + ",-40 L" + r1(CL1) + ",-40 L" + poly(cf.slice().reverse()) + "Z", fill: "url(#geo-clear-x)" }) +
+        tag("path", { d: "M-24,-40 L" + r1(FLend) + ",-40 L" + poly(clp.slice().reverse()) + "Z", fill: "#000" }) +
         tag("g", { "shape-rendering": "crispEdges" }, strips));
     }
     defs.push(tag("mask", { id: "geo-mask-fill", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },

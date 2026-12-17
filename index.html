@@ -3680,6 +3680,125 @@
         color: var(--accent-ink);
       }
     }
+
+    /* ── Jobberfaring: the owner's sketches left of the timeline (from
+       their own Inkscape file, cleaned by tools/work-sketches.py): the
+       Ekofisk Field's contour map, an ammonite, a core sample, a PDC bit,
+       the well logs and a note on the sand, in one ink and one hand.
+       Each sits where the owner put it on a 1920 px window, as far down
+       the timeline (--t, px, and its label --dt from it) and as far left
+       of it (--r, px at that width). A narrower window draws them
+       smaller, towards the timeline, and with no room for them (under
+       1600 px) they are left out. The
+       drawings are masks, coloured by the period's ink. ── */
+    #bakgrunn {
+      --sketch-ink: #e8d4a8;
+      --sketch-a: 0.86;
+      --sketch-blue: #6db3dd;
+      --sketch-red: #e27464;
+      --sketch-green: #9bc985;
+    }
+
+    [data-mode="light"] #bakgrunn {
+      --sketch-ink: #3b3127;
+      --sketch-a: 0.84;
+      --sketch-blue: #1b5c99;
+      --sketch-red: #b3261e;
+      --sketch-green: #3f7a35;
+    }
+
+    .work-sketches {
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      /* from 6 px inside the window's left edge to just right of the
+         dates, at most as wide as on a 1920 px window */
+      left: calc(606px - 50vw);
+      right: calc(100% - 52px);
+      max-width: 410px;
+      margin-left: auto;
+      height: 1100px;
+      container-type: inline-size;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* (--t, unscaled, keeps each drawing beside its job; --dt, scaled
+       like the drawings, keeps each label with its drawing) */
+    .work-sketches .ws {
+      --u: calc(100cqw / 410);
+      position: absolute;
+      right: calc(var(--r) * var(--u));
+      top: calc(var(--t) * 1px + var(--dt, 0) * var(--u));
+      opacity: var(--sketch-a);
+    }
+
+    .work-sketches .ws-m {
+      width: calc(var(--w) * var(--u));
+      height: calc(var(--h) * var(--u));
+      background: var(--sketch-ink);
+      -webkit-mask: var(--m) center / 100% 100% no-repeat;
+      mask: var(--m) center / 100% 100% no-repeat;
+    }
+
+    .work-sketches .ws-t {
+      margin: 0;
+      font-family: 'Ubuntu Sans', 'Inter', system-ui, sans-serif;
+      font-style: italic;
+      font-weight: 560;
+      font-size: calc(var(--f) * var(--u));
+      line-height: calc(var(--lh, var(--f)) * var(--u));
+      letter-spacing: 0;
+      color: var(--sketch-ink);
+      white-space: nowrap;
+    }
+
+    /* (turned as the owner turned them, about the start of their line) */
+    .work-sketches .ws-turn {
+      transform: rotate(var(--rot));
+      transform-origin: 0 84%;
+    }
+
+    .ws-map { --m: url(assets/img/sketches/ekofisk-map.webp); }
+    .ws-core { --m: url(assets/img/sketches/core-sample.webp); }
+    .ws-bit { --m: url(assets/img/sketches/pdc-bit.webp); }
+    .ws-logs { --m: url(assets/img/sketches/well-logs.webp); }
+    .ws-logs-blue { --m: url(assets/img/sketches/well-logs-blue.webp); }
+    .work-sketches .ws-logs-blue { background: var(--sketch-blue); }
+    .ws-ammonite { --m: url(assets/img/sketches/ammonite.webp); }
+    .ws-strike { --m: url(assets/img/sketches/strike.svg); }
+    .work-sketches .ws-strike { background: var(--sketch-red); }
+    .ws-check { --m: url(assets/img/sketches/check.svg); }
+    .work-sketches .ws-check { background: var(--sketch-green); }
+
+    /* the ammonite, small and turned as the owner turned it, its name
+       under it */
+    .work-sketches .ws-amm {
+      width: calc(43.3 * var(--u));
+      height: calc(52.8 * var(--u));
+      transform: rotate(23.6deg);
+    }
+
+    .work-sketches .ws-amm .ws-m {
+      position: absolute;
+      inset: 0;
+      width: auto;
+      height: auto;
+    }
+
+    .work-sketches .ws-amm .ws-t {
+      position: absolute;
+      left: 50%;
+      top: calc(37 * var(--u));
+      --f: 9;
+      --lh: 9.4;
+      text-align: center;
+      transform: translateX(-50%);
+    }
+
+    @media (max-width: 1599px) {
+      .work-sketches { display: none; }
+    }
   </style>
 </head>
 <body class="no-transition">
@@ -5653,6 +5772,28 @@
               <div class="geo-scene" role="img" aria-label="Tegning av undergrunnen under Nordsjøen: havbunnen og lagene under den, ned til grunnfjellet av gneis, brutt opp i skråstilte blokker. Til høyre løfter en saltdom kalken i Ekofisk- og Torformasjonen opp i en kuppel, skåret av noen forkastninger. Under en liten gasslomme er det olje i Ekofiskformasjonen, en tett sone under den, og rikere olje i Torformasjonen. En plattform borer en brønn ned i kuppelen mens du blar nedover, og et forsyningsskip ligger ved siden av." data-i18n-aria-label="geo.aria" hidden>
                 <svg class="geo-rock" aria-hidden="true" focusable="false"></svg>
                 <svg class="geo-front" aria-hidden="true" focusable="false"></svg>
+              </div>
+
+              <!-- The owner's sketches left of the timeline, where they put
+                   them (cleaned by tools/work-sketches.py) -->
+              <div class="work-sketches" aria-hidden="true">
+                <span class="ws ws-t" style="--r: 222.1; --t: 50.1; --dt: -28.6; --f: 26.4">Ekofisk Field</span>
+                <span class="ws ws-m ws-map" style="--r: 144.6; --t: 50.1; --w: 243.1; --h: 464.9"></span>
+                <span class="ws ws-m ws-core" style="--r: 3.8; --t: 234.4; --w: 120.7; --h: 180.6"></span>
+                <span class="ws ws-t" style="--r: 12.9; --t: 234.4; --dt: 124.1; --f: 16; --lh: 19; text-align: center">Kjerneprøve /<br>Core Sample #4</span>
+                <span class="ws ws-amm" style="--r: 63.75; --t: 150.6"><span class="ws-m ws-ammonite"></span><span class="ws-t">Ammonitt<br>(Index Fossil)</span></span>
+                <span class="ws ws-m ws-bit" style="--r: 251.5; --t: 575; --w: 125.1; --h: 139.3"></span>
+                <span class="ws ws-t" style="--r: 139.9; --t: 575; --dt: -22.8; --f: 23; --lh: 32.5">Borekrone<br>12¼" PDC bit</span>
+                <span class="ws ws-m ws-logs" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
+                <span class="ws ws-m ws-logs-blue" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
+                <span class="ws ws-t ws-turn" style="--r: 59.1; --t: 726.8; --dt: 3.8; --f: 17; --rot: 11.2deg">Petrofysiske logger / CPI</span>
+                <span class="ws ws-t ws-turn" style="--r: 189.3; --t: 726.8; --dt: 39.3; --f: 9.6; --rot: 11.2deg">Gamma Ray</span>
+                <span class="ws ws-t ws-turn" style="--r: 138.7; --t: 726.8; --dt: 51.8; --f: 9.6; --rot: 11.2deg">Resistivity</span>
+                <span class="ws ws-t ws-turn" style="--r: 95.3; --t: 726.8; --dt: 62.9; --f: 9.6; --rot: 11.2deg">RHOB</span>
+                <span class="ws ws-t" style="--r: 114.8; --t: 996.6; --f: 39.5; --lh: 33.6">Clean sandstone</span>
+                <span class="ws ws-m ws-strike" style="--r: 110.4; --t: 996.6; --dt: 8.4; --w: 296; --h: 21.7"></span>
+                <span class="ws ws-t" style="--r: 119; --t: 996.6; --dt: 33.6; --f: 39.5; --lh: 33.6">Shaly sandstone</span>
+                <span class="ws ws-m ws-check" style="--r: 76; --t: 996.6; --dt: 41.4; --w: 27.2; --h: 23.3"></span>
               </div>
             </div>
 
