@@ -1724,8 +1724,8 @@
       justify-content: space-between;
     }
 
-    /* Keeps the section as tall as it was with the profile photo (250 x 296 px)
-       while the photo is out, so the mountain picture keeps its place. */
+    /* Keeps the section as tall as it was with the old profile photo
+       (250 x 296 px), so the mountain picture keeps its place. */
     @media (min-width: 769px) {
       #om-meg .section-inner { min-height: 297px; }
     }
@@ -1739,33 +1739,34 @@
        stay clear in every period. */
     #om-meg .text-col p { color: var(--text-heading); }
 
+    /* Round portrait right beside the intro text: face, neck and a bit of
+       the t-shirt, inside a thin ring in the period's accent colour (gold in
+       Devon). */
+    #om-meg .section-inner { justify-content: flex-start; gap: 56px; }
+
     #om-meg .media-col {
-      flex: 0 1 250px;
-      max-width: 250px;
+      flex: 0 0 220px;
+      max-width: 220px;
     }
 
-    #om-meg .media-col figure {
+    #om-meg .profile-photo {
       margin: 0;
-      border-radius: var(--radius);
+      aspect-ratio: 1;
+      border-radius: 50%;
       overflow: hidden;
-      border: 1px solid var(--card-border);
-      box-shadow: 0 12px 40px rgba(255, 255, 255, 0.06);
+      border: 2px solid var(--accent);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
     }
 
-    [data-mode="light"] #om-meg .media-col figure {
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
-    }
-
-    #om-meg .media-col img {
+    #om-meg .profile-photo img {
       width: 100%;
-      height: auto;
+      height: 100%;
+      object-fit: cover;
       display: block;
-      border-radius: 0;
+      border-radius: 50%;
     }
 
-    #om-meg .media-col img:hover {
-      transform: none;
-    }
+    #om-meg .profile-photo img:hover { transform: none; }
 
     #om-meg .media-col figcaption {
       text-align: center;
@@ -3408,7 +3409,7 @@
       #om-meg .media-col {
         flex: 0 0 auto;
         width: 100%;
-        max-width: 220px;
+        max-width: 170px;
         align-self: center;
       }
 
@@ -5341,6 +5342,18 @@
           <p data-i18n="about.text">Hei, mitt navn er Vetle! Jeg er 23 år og kommer fra Stavanger.</p>
           <p data-i18n="about.text2">Siden barndommen har jeg hatt en stor interesse for geologi. Ønsket om å forstå hvorfor landskapet ser ut slik som det gjør, har vært en viktig drivkraft i min interesse for faget.</p>
         </div>
+        <div class="media-col">
+          <figure class="profile-photo">
+            <img
+              src="images/optimized/vetle-portrett-600.webp"
+              alt="Portrett av Vetle"
+              data-i18n-alt="about.portrait.alt"
+              decoding="async"
+              width="600"
+              height="600"
+            />
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -5710,6 +5723,7 @@
         "peaks.cinque.name": "Cinque Torri",
         "about.title": "Om meg",
         "about.text": "Hei, mitt navn er Vetle! Jeg er 23 år og kommer fra Stavanger.",
+        "about.portrait.alt": "Portrett av Vetle",
         "about.text2": "Siden barndommen har jeg hatt en stor interesse for geologi. Ønsket om å forstå hvorfor landskapet ser ut slik som det gjør, har vært en viktig drivkraft i min interesse for faget.",
         "about.job1.title": "ConocoPhillips",
         "about.job1.text": "Arbeidet mitt besto av å hjelpe reservoarkarakteriserings teamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten bestod av databehandling i Excel etterfulgt av analysearbeid i Spotfire.",
@@ -5793,6 +5807,7 @@
         "peaks.cinque.name": "Cinque Torri",
         "about.title": "About me",
         "about.text": "Hi, my name is Vetle! I’m 23 years old and from Stavanger.",
+        "about.portrait.alt": "Portrait of Vetle",
         "about.text2": "Since childhood, I’ve had a great interest in geology. The desire to understand why the landscape looks the way it does has been an important driving force in my interest in the subject.",
         "about.job1.title": "ConocoPhillips",
         "about.job1.text": "My work consisted of helping the reservoir characterisation team to create a usable biostratigraphic database. This work supports the geological interpretation following the drilling campaign on the Tommeliten A gas condensate field, and contributed to the complete model update for 2024/2025. The workflow consisted of data processing in Excel followed by analysis work in Spotfire.",

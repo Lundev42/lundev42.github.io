@@ -1300,30 +1300,45 @@ test.describe('Motion design (impeccable skill)', function () {
 
 /* ── CSS Fix Tests ── */
 
-// Skipped while the About me section has no photo; re-enable when the new one is added.
-test.describe.skip("Profile image dark-mode shadow (Fix 1)", () => {
-  test("dark mode uses light shadow", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    await page.evaluate(() => {
-      document.documentElement.setAttribute("data-theme", "cretaceous");
-      document.documentElement.setAttribute("data-mode", "dark");
+// The owner's round portrait (2026-12-17): face, hair, neck and a little of
+// the t-shirt, right of the intro text, in a thin ring in the period's colour.
+test.describe("Round profile photo", () => {
+  for (const theme of ["cretaceous", "devonian", "quaternary"]) {
+    test(`the photo is round, with a thin ring in the period's accent colour (${theme})`, async ({ page }) => {
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      await page.goto(PAGE_URL);
+      const r = await page.locator("#om-meg .profile-photo").evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const probe = document.createElement("span");
+        probe.style.color = "var(--accent)";
+        el.appendChild(probe);
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        const box = el.getBoundingClientRect();
+        return { radius: cs.borderTopLeftRadius, width: cs.borderTopWidth, style: cs.borderTopStyle, color: cs.borderTopColor, accent, w: box.width, h: box.height };
+      });
+      expect(r.radius).toBe("50%");
+      expect(r.width).toBe("2px");
+      expect(r.style).toBe("solid");
+      expect(r.color).toBe(r.accent);
+      expect(Math.abs(r.w - r.h)).toBeLessThanOrEqual(0.5);
     });
-    const figure = page.locator("#om-meg .media-col figure");
-    const shadow = await figure.evaluate(el => getComputedStyle(el).boxShadow);
-    // Dark mode default: light rgba(255,255,255,0.08) shadow
-    expect(shadow).toMatch(/rgba?\(255,\s*255,\s*255/);
-  });
+  }
 
-  test("light mode uses dark shadow", async ({ page }) => {
+  test("the photo sits right of the intro text on a computer and is a square picture", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await page.evaluate(() => {
-      document.documentElement.setAttribute("data-theme", "quaternary");
-      document.documentElement.setAttribute("data-mode", "light");
-    });
-    const figure = page.locator("#om-meg .media-col figure");
-    const shadow = await figure.evaluate(el => getComputedStyle(el).boxShadow);
-    // Light mode: dark rgba(0,0,0,0.25) shadow
-    expect(shadow).toMatch(/rgba?\(0,\s*0,\s*0/);
+    const img = page.locator("#om-meg .profile-photo img");
+    await expect(img).toHaveAttribute("src", "images/optimized/vetle-portrett-600.webp");
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBe(600);
+    expect(await img.evaluate((el) => el.naturalHeight)).toBe(600);
+    const photo = await page.locator("#om-meg .profile-photo").boundingBox();
+    const intro = await page.locator('#om-meg [data-i18n="about.text"]').boundingBox();
+    const text = await page.locator("#om-meg .text-col").boundingBox();
+    expect(photo.x).toBeGreaterThan(text.x + text.width);
+    expect(photo.y).toBeLessThan(intro.y + intro.height);
+    expect(photo.y + photo.height).toBeGreaterThan(intro.y);
   });
 });
 
@@ -1380,8 +1395,9 @@ test.describe("Navigation bar vertical centering (Fix 3)", () => {
 test.describe("About me photos", () => {
   test("only the profile photo is left; the three small photos and the viewer are gone", async ({ page }) => {
     await page.goto(PAGE_URL);
-    // The profile photo is removed until a new one is chosen.
-    await expect(page.locator("#om-meg img")).toHaveCount(0);
+    // The round portrait is the only photo in the section.
+    await expect(page.locator("#om-meg img")).toHaveCount(1);
+    await expect(page.locator("#om-meg .profile-photo img")).toHaveCount(1);
     await expect(page.locator(".about-sub-gallery")).toHaveCount(0);
     await expect(page.locator("#lightbox")).toHaveCount(0);
     await expect(page.locator("[data-lightbox]")).toHaveCount(0);
@@ -1973,16 +1989,14 @@ test.describe("Hero and About cleanup", () => {
     await expect(page.locator("#om-meg")).not.toContainText("three-year bachelor");
   });
 
-  // Skipped while the About me section has no photo; re-enable when the new one is added.
-  test.skip("the profile photo is smaller: 250 px wide on desktop, 220 px on phones", async ({ page }) => {
+  test("the profile photo is 220 px wide on desktop, 170 px on phones", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    let box = await page.locator("#om-meg .media-col img").boundingBox();
-    expect(Math.round(box.width)).toBeLessThanOrEqual(250);
-    expect(box.width).toBeGreaterThan(200);
+    let box = await page.locator("#om-meg .profile-photo").boundingBox();
+    expect(Math.round(box.width)).toBe(220);
     await page.setViewportSize({ width: 390, height: 844 });
-    box = await page.locator("#om-meg .media-col img").boundingBox();
-    expect(Math.round(box.width)).toBeLessThanOrEqual(220);
+    box = await page.locator("#om-meg .profile-photo").boundingBox();
+    expect(Math.round(box.width)).toBe(170);
   });
 });
 
@@ -2462,8 +2476,7 @@ test.describe("Mountain names over the About picture", () => {
     await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak-alt').nth(1)).toHaveText("2999 m");
   });
 
-  // Skipped while the About me section has no photo; re-enable when the new one is added.
-  test.skip("names never cover the profile photo on a phone, even when open", async ({ page }) => {
+  test("names never cover the profile photo on a phone, even when open", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PAGE_URL);
     await showNames(page);
