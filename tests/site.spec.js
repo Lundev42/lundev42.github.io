@@ -3837,6 +3837,47 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(moved[moved.length - 1], JSON.stringify(moved)).toBeGreaterThan(moved[0]);
   });
 
+  test("nothing under a mask is drawn on a layer of its own, so its mask can never be missing for a frame (the owner saw the rocks' lines flash right across the page while scrolling)", async ({ page }) => {
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.getDocument", { depth: -1 });
+    let layers = null;
+    cdp.on("LayerTree.layerTreeDidChange", (e) => { if (e.layers) layers = e.layers; });
+    await cdp.send("LayerTree.enable");
+    // the sea and the first job, then the rocks down by the last job
+    for (const at of ["first", "last"]) {
+      await page.locator(`#bakgrunn .timeline-entry:${at}-child`).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(700);
+      await expect.poll(() => layers !== null).toBe(true);
+      // the browser's layers, each by the element it begins with: every
+      // group under a mask must be drawn in one piece with its mask (in
+      // one layer, or in the layer of what lies round it)
+      const per = {};
+      for (const l of layers) {
+        if (!l.drawsContent || !l.backendNodeId) continue;
+        const res = await cdp.send("DOM.resolveNode", { backendNodeId: l.backendNodeId }).catch(() => null);
+        if (!res || !res.object || !res.object.objectId) continue;
+        const { result } = await cdp.send("Runtime.callFunctionOn", {
+          objectId: res.object.objectId, returnByValue: true,
+          functionDeclaration: "function () { var s = document.querySelector('.geo-scene'), all = Array.prototype.slice.call(s.querySelectorAll('[mask]')), out = []; if (!s.contains(this)) return out; for (var e = this; e && e !== s; e = e.parentElement) if (e.hasAttribute && e.hasAttribute('mask')) out.push(all.indexOf(e) + ': ' + (e.getAttribute('class') || '') + ' ' + e.getAttribute('mask')); return out; }",
+        });
+        for (const k of result.value || []) per[k] = (per[k] || 0) + 1;
+      }
+      for (const [k, n] of Object.entries(per)) expect(n, `${at} job: layers for the masked group ${k}`).toBeLessThanOrEqual(1);
+    }
+    // and nothing under a mask or a clip moves by a CSS animation or is
+    // marked to get a layer of its own
+    const r = await page.evaluate(() => {
+      const s = document.querySelector(".geo-scene");
+      return {
+        anims: document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect && a.effect.target && s.contains(a.effect.target) && a.effect.target.matches("[mask] *, [clip-path] *")).map((a) => a.animationName),
+        willChange: Array.from(s.querySelectorAll("[mask] *, [clip-path] *")).filter((e) => getComputedStyle(e).willChange !== "auto").map((e) => e.getAttribute("class")),
+      };
+    });
+    expect(r.anims).toEqual([]);
+    expect(r.willChange).toEqual([]);
+  });
+
   test("in the dark the platform's lights light up the sea round it, and the flare's light flickers", async ({ page }) => {
     await openScene(page, { width: 1440, theme: "devonian" });
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -4049,6 +4090,9 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   });
 
   test("left of the text the rocks are cleared away over the owner's line and come in softly under it, and the Tyne Gp, the Smith Bank Fm, the salt and the limestone stop at an upright line just left of the last job's first word, fading out towards it; no sea is drawn over them", async ({ page }) => {
+    // (two widths, each with a dozen full-page shots: it takes about 30 s
+    // on its own, right at the usual limit)
+    test.setTimeout(75000);
     for (const width of [1440, 1834]) {
       await openScene(page, { width, theme: "cretaceous" });
       const g = await page.evaluate(() => {

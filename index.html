@@ -2542,7 +2542,7 @@
     .geo-brick-bed,
     .geo-brick-joint { fill: none; stroke: var(--geo-brick-bed); stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
     .geo-contact { fill: none; stroke: var(--geo-contact); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
-    .geo-spk { opacity: var(--geo-spk-a); }
+    .geo-spk { fill-opacity: calc(var(--geo-spk-a) * var(--spk-k, 1)); }
     .geo-spk-dot { fill: none; stroke: var(--geo-spk-ink); stroke-linecap: round; }
     .geo-spk-dot.is-l { stroke: var(--geo-spk-pale); }
     .geo-xb { fill: none; stroke-width: 0.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -2823,28 +2823,16 @@
     .geo-swell-glint { fill: var(--surf-lit); }
     .geo-swell-foam { fill: var(--surf-foam); }
     .geo-surf-far-b { fill: var(--surf-far); }
-    /* each row of the far sea drifts to the right, a whole repeat of its
-       waves at a time, the far ones slower, and rises and falls a little, a
-       beat after the one beyond it; the copy of the nearest rows in the
-       waves' band (-b) moves with them. The browser moves them itself,
-       without drawing them again (subsurface.js sets their numbers) */
-    .geo-swell,
-    .geo-swell-b {
-      animation: geo-row-drift var(--row-t) linear infinite, geo-row-bob 4.488s cubic-bezier(0.37, 0, 0.63, 1) var(--row-ph) infinite alternate;
-    }
-    @keyframes geo-row-drift {
-      from { transform: translateX(0); }
-      to { transform: translateX(var(--row-L)); }
-    }
-    @keyframes geo-row-bob {
-      from { translate: 0 calc(-1 * var(--row-bob)); }
-      to { translate: 0 var(--row-bob); }
-    }
-    .geo-scene:not(.is-visible) .geo-swell,
-    .geo-scene:not(.is-visible) .geo-swell-b { animation-play-state: paused; }
     /* (the water's band under the waves, set each frame, on a layer of its
        own: the browser then draws only it again, not all round it) */
     .geo-band { will-change: transform; }
+    /* (the well, its drill and the chips round the bit change every frame
+       while it drills: on a layer of their own, so that the browser draws
+       only them again, not the rock round them) */
+    .geo-well { will-change: transform; }
+    /* (the far sea, its rows moved each frame, on a layer of its own too,
+       its masks drawn with it) */
+    .geo-surf { will-change: transform; }
     .geo-horizon { fill: none; stroke: var(--horizon); stroke-opacity: 0.5; stroke-width: 1; }
     .geo-crest use { fill: none; stroke: var(--crest); stroke-width: 1.1; stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; }
     .geo-sea-water { fill: url(#geo-sea-depth); }
@@ -3054,7 +3042,7 @@
       .geo-oil, .geo-owc, .geo-oil-labels, .geo-bit, .geo-shoe, .geo-td,
       .geo-scene.is-drilling .geo-pipe-wall,
       .geo-scene.is-drilling .geo-pipe-bore { transition: none; }
-      .geo-flame, .geo-flame-core, .geo-flare-glow, .geo-swell, .geo-swell-b { animation: none; }
+      .geo-flame, .geo-flame-core, .geo-flare-glow { animation: none; }
     }
 
     /* the deep part on down behind Ta kontakt, its own drawing behind its

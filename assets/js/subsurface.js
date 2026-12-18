@@ -445,6 +445,7 @@
   var visible = false;
   var lastT = 0;
   var sceneIO = null;
+  var seaIO = null, seaSeen = true;  // the water near the window or not
 
   function offsetIn(node, anc) {
     var x = 0, y = 0;
@@ -1562,7 +1563,12 @@
       // (the Smith Bank Fm's kept over the salt, where its beds run into it)
       var over = sp[0] !== 12 ? null : function (line) { return line.map(function (pp) { return [pp[0], Math.min(pp[1], at0(tops0[SALT], pp[0]) - 1)]; }); };
       var band = over ? bandPath(over(cut(frac0(12, sp[1]))), over(cut(frac0(12, sp[2])))) : fracBand(sp[0], sp[1], sp[2]);
-      spkEls += tag("path", { class: "geo-spk", d: band, fill: "url(#geo-spk-" + sp[3] + ")", "fill-opacity": sp[4] });
+      // (its strength in --spk-k, a fill-opacity, not an opacity of its own:
+      // each opacity cut the lines' group into layers of their own, and the
+      // browser then laid their mask on them only as it painted the screen,
+      // where for a moment it could be missing and the lines showed right
+      // across the page)
+      spkEls += tag("path", { class: "geo-spk", d: band, fill: "url(#geo-spk-" + sp[3] + ")", style: "--spk-k:" + sp[4] });
     });
 
     // fine laminae in rows along the beds, each row broken into streaks of
@@ -2368,7 +2374,7 @@
        rises and falls a little, a beat after the one beyond it. The water
        line cuts it off in front, and left of the text there is none. */
     var ROWS = [0.04, 0.12, 0.23, 0.37, 0.53, 0.72, 0.93];
-    var RW = rng(2468), uw = Math.max(0.75, u), rowSvg = "", rowBand = [], rowX0 = QW.r - 30;
+    var RW = rng(2468), uw = Math.max(0.75, u), rowSvg = "", rowBand = [], rowList = [], rowX0 = QW.r - 30;
     ROWS.forEach(function (v, q) {
       var lam = Math.max(10, 120 * uw * Math.pow(v, 1.1)), amp = Math.max(0.55, 4.8 * uw * Math.pow(v, 1.05));
       var L = 4 * lam, ph1 = RW() * 6.283, ph2 = RW() * 6.283, ph3 = RW() * 6.283, pg1 = RW() * 6.283, pg2 = RW() * 6.283;
@@ -2431,13 +2437,14 @@
         tag("stop", { offset: 1, class: "geo-row-low", "stop-opacity": r1((0.4 + 0.45 * v) * 100) / 100 })));
       var foot = SURFY + 40, body = "M" + poly(pts) + " L" + r1(pts[pts.length - 1][0]) + "," + r1(foot) + " L" + r1(pts[0][0]) + "," + r1(foot) + "Z";
       function op(a) { return r1(a * 100) / 100; }
-      // (it drifts and rises and falls on its own: a CSS animation (see
-      // .geo-swell), which the browser runs without drawing it again; the
-      // copy of it in the waves' band, if any, runs in step with it)
+      // (it drifts and rises and falls, moved each frame by seaFrame, it and
+      // the copy of it in the waves' band, if any, in step. Not a CSS
+      // animation: a row moved by the browser on a layer of its own has its
+      // mask laid on only as the screen is painted, and for a moment that
+      // can be missing, when the far sea flashed up unmasked)
       var bob = 0.25 * amp, drift = 12.8 * uw * v, low = -Infinity;
       pts.forEach(function (p2) { low = Math.max(low, p2[1]); });
-      var rowStyle = "--row-L:" + Math.round(L * 100) / 100 + "px;--row-t:" + Math.round(L / drift * 1000) / 1000 + "s;--row-bob:" + Math.round(bob * 100) / 100 +
-        "px;--row-ph:" + -Math.round((2 * Math.PI - 0.8 * q) / 0.7 * 1000) / 1000 + "s";
+      rowList.push({ L: L, speed: drift, bob: bob, ph: q * 0.8 });
       var rowIn =
         tag("path", { class: "geo-swell-f", d: body }) +
         tag("path", { class: "geo-swell-d", fill: "url(#" + gid + ")", d: body }) +
@@ -2447,10 +2454,10 @@
         tag("path", { class: "geo-swell-lit", d: lit2 || null, "fill-opacity": op(0.3 + 0.3 * v) }) +
         tag("path", { class: "geo-swell-glint", d: hi || null, "fill-opacity": op(0.35 + 0.5 * v) }) +
         tag("path", { class: "geo-swell-foam", d: foam || null, "fill-opacity": op(0.55 + 0.35 * v) });
-      rowSvg += tag("g", { class: "geo-swell", style: rowStyle }, rowIn);
+      rowSvg += tag("g", { class: "geo-swell", "data-q": q }, rowIn);
       // (its body's top at its lowest, risen and fallen, simplified: under
       // it the row hides all beyond it)
-      rowBand.push({ low: low + 0.3 + bob, svg: tag("g", { class: "geo-swell-b", style: rowStyle }, rowIn) });
+      rowBand.push({ low: low + 0.3 + bob, svg: tag("g", { class: "geo-swell-b", "data-q": q }, rowIn) });
     });
     // (under the sky's mask, in two bands: over the waves' band it is drawn
     // as it is, and the waves' band shows it again, cut off at the water
@@ -2858,6 +2865,11 @@
       lineEl: frontSvg.querySelector("#geo-sea-line"), waterEl: frontSvg.querySelector("#geo-water"),
       aboveEl: frontSvg.querySelector(".geo-cut-above"), belowEl: frontSvg.querySelector(".geo-cut-below"),
       calmBot: calmBot,
+      rows: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-swell, .geo-swell-b")).map(function (el) {
+        var o2 = rowList[+el.getAttribute("data-q")];
+        return { el: el, L: o2.L, speed: o2.speed, bob: o2.bob, ph: o2.ph, tr: "" };
+      }),
+      rowAt: -Infinity,
       poses: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ship-pose")),
       spots: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-spot")).map(function (el) { return { el: el, x: parseFloat(el.getAttribute("cx")) }; }),
       halo: frontSvg.querySelector(".geo-halo"), flare: frontSvg.querySelector(".geo-flare-light"),
@@ -3261,7 +3273,17 @@
     sea.waterEl.setAttribute("d", "M" + line + " L" + r1(sea.xs[n - 1]) + "," + r1(sea.calmBot + 2) + " L" + r1(sea.xs[0]) + "," + r1(sea.calmBot + 2) + "Z");
     sea.aboveEl.setAttribute("d", "M-20,-20 L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + ",-20Z");
     sea.belowEl.setAttribute("d", "M-20," + (sea.H + 20) + " L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + "," + (sea.H + 20) + "Z");
-    // (the far sea's rows drift and rise and fall on their own: .geo-swell)
+    // the far sea's rows drift to the right and rise and fall: about 30
+    // times a second (every other frame), as they move only slowly and each
+    // move draws the far sea again
+    if (still || !(t - sea.rowAt < 1 / 36)) {
+      sea.rowAt = t;
+      sea.rows.forEach(function (rw) {
+        var dx = still ? 0 : (rw.speed * t) % rw.L, dy = still ? 0 : rw.bob * Math.sin(t * 0.7 - rw.ph);
+        var tr = "translate(" + (Math.round(dx * 10) / 10) + " " + (Math.round(dy * 100) / 100) + ")";
+        if (tr !== rw.tr) { rw.tr = tr; rw.el.setAttribute("transform", tr); }
+      });
+    }
 
     // the boat: it lies as the water lies along its hull, a rigid thing on
     // the waves: as the swell runs under it from the bow, its bow rises and
@@ -3682,7 +3704,7 @@
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
     lastT = now;
     var busy = stepDrill(dt);
-    if (visible) { stepChips(dt); drawLife(dt); seaFrame(dt); }
+    if (visible) { stepChips(dt); if (seaSeen) { drawLife(dt); seaFrame(dt); } }
     if (visible || busy) requestAnimationFrame(frame);
     else { running = false; lastT = 0; }
   }
@@ -3702,6 +3724,9 @@
 
   function watchScene() {
     if (sceneIO) sceneIO.disconnect();
+    if (seaIO) seaIO.disconnect();
+    seaIO = null;
+    seaSeen = true;
     if (calm.matches) return;
     if (!("IntersectionObserver" in window)) { visible = true; scene.classList.add("is-visible"); ensureRunning(); return; }
     sceneIO = new IntersectionObserver(function (es) {
@@ -3713,6 +3738,16 @@
       });
     }, { rootMargin: "120px 0px" });
     sceneIO.observe(scene);
+    // the sea, its boat, fish and crabs move only while the water is near
+    // the window: each of their moves has the browser draw them again, and
+    // further down, among the rocks, that is work for nothing
+    var water = scene.querySelector(".geo-front .geo-water");
+    if (water) {
+      seaIO = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { seaSeen = e.isIntersecting; });
+      }, { rootMargin: "200px 0px" });
+      seaIO.observe(water);
+    }
   }
 
   function clear() {
