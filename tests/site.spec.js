@@ -4717,10 +4717,11 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
   const DOWN = 60;
   // where the owner put each drawing in their own file (a 1920 px window):
   // its box from the top left of the timeline (Jobberfaring's jobs), DOWN
-  // lower. (The sandstone note's check: made smaller with the note, at the
-  // owner's ask, about the note's middle.)
+  // lower. (The core sample: 12 px lower and further left, and the sandstone
+  // note's check: made smaller with the note, about the note's middle, both
+  // at the owner's ask.)
   const PLACED = {
-    ".ws-map": { x: -335.7, y: 50.1 + DOWN, w: 243.1, h: 464.9 }, ".ws-core": { x: -72.5, y: 234.5 + DOWN, w: 120.7, h: 180.6 },
+    ".ws-map": { x: -335.7, y: 50.1 + DOWN, w: 243.1, h: 464.9 }, ".ws-core": { x: -84.5, y: 246.5 + DOWN, w: 120.7, h: 180.6 },
     ".ws-bit": { x: -324.6, y: 575 + DOWN, w: 125.1, h: 139.3 }, ".ws-logs": { x: -218.4, y: 726.8 + DOWN, w: 221.5, h: 199.2 },
     ".ws-check": { x: -123.4, y: 1094.3, w: 15.7, h: 13.5 },
   };
