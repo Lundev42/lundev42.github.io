@@ -33,14 +33,17 @@
   src: url('../fonts/cormorant-sc-latin-700.woff2') format('woff2');
 }
 
-/* the hand on the sketches beside Jobberfaring: Ubuntu Sans Italic (Ubuntu
-   Font Licence 1.0), one weight, Latin only */
+/* the hand on the sketches beside Jobberfaring: Kalam (SIL Open Font
+   License), one weight, Latin only. Its ascent and descent are set as the
+   labels were placed with, so each line sits where the owner put it */
 @font-face {
-  font-family: 'Ubuntu Sans';
-  font-style: italic;
-  font-weight: 560;
+  font-family: 'Kalam';
+  font-style: normal;
+  font-weight: 400;
   font-display: swap;
-  src: url('../fonts/ubuntu-sans-italic-latin-560.woff2') format('woff2');
+  ascent-override: 94%;
+  descent-override: 26%;
+  src: url('../fonts/kalam-latin-400.woff2') format('woff2');
 }
 
 @font-face {

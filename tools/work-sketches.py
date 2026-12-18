@@ -15,7 +15,9 @@ For every picture:
   3. less the bits of words cut off at the edges and the words that the
      page now sets in its own lettering (ERASE, in the picture's pixels),
   4. becomes how strongly the ink shows (an alpha mask), twice as large
-     as the picture is shown on a 1920 px window.
+     as the picture is shown on a 1920 px window (the well logs, cut out
+     small and soft, are first enlarged and their lines' edges drawn in:
+     crisp_mask).
 
 The page colours each mask in its period's ink (CSS mask-image), so all the
 sketches are drawn in one ink and follow the theme. In the well logs the
@@ -67,6 +69,8 @@ SKETCHES = {
             [(105, 42), (128, 45), (128, 56), (105, 53)],                  # "RHOB"
         ],
         "blue": True,
+        # (cut out small and soft: shown sharper, see crisp_mask)
+        "crisp": True,
     },
     "ammonite": {
         "size": (43.3, 52.8),
@@ -126,6 +130,21 @@ def mask(D, size, t0=6.0, t1=118.0, gamma=0.9):
     return np.clip(a, 0, 1)
 
 
+def crisp_mask(D, size, up=4, sig=2.0, k=1.0, t0=14.0, t1=58.0):
+    """The ink as alpha, for a picture cut out much smaller and softer than
+    it is shown (the well logs): enlarged four times (Lanczos), the soft
+    edges of its lines drawn in (an unsharp mask a few pixels wide), and
+    only then made alpha and brought down to twice its size on a 1920 px
+    window, so its lines show as clean and sharp as the other drawings'.
+    Nothing is redrawn: every line is where and as wide as it was."""
+    h, w = D.shape
+    U = cv2.resize(D, (w * up, h * up), interpolation=cv2.INTER_LANCZOS4)
+    U = U + k * (U - cv2.GaussianBlur(U, (0, 0), sig))
+    a = np.clip((U - t0) / (t1 - t0), 0, 1)
+    W, H = int(round(size[0] * 2)), int(round(size[1] * 2))
+    return np.clip(cv2.resize(a, (W, H), interpolation=cv2.INTER_AREA), 0, 1)
+
+
 def save(a, name):
     rgba = np.zeros(a.shape + (4,), np.uint8)
     rgba[..., :3] = 255
@@ -140,14 +159,15 @@ def main():
     for name, cfg in SKETCHES.items():
         im = np.array(Image.open(os.path.join(SRC, name + ".png")).convert("RGB")).astype(np.float32)
         D = erase(ink(lum(im)), cfg["erase"])
+        mk = crisp_mask if cfg.get("crisp") else mask
         if cfg.get("blue"):
             # the blue curves: bright, and cool where all else is warm
             r, g, b = im[..., 0], im[..., 1], im[..., 2]
             wb = np.clip(((g + b) / 2 - r + 12) / 8, 0, 1) * np.clip((lum(im) - 70) / 30, 0, 1)
             wb = cv2.GaussianBlur(wb, (0, 0), 0.7)
-            paths = [save(mask(D * (1 - wb), cfg["size"]), name), save(mask(D * wb, cfg["size"]), name + "-blue")]
+            paths = [save(mk(D * (1 - wb), cfg["size"]), name), save(mk(D * wb, cfg["size"]), name + "-blue")]
         else:
-            paths = [save(mask(D, cfg["size"]), name)]
+            paths = [save(mk(D, cfg["size"]), name)]
         for p in paths:
             print(os.path.relpath(p, os.path.join(HERE, "..")), os.path.getsize(p), "bytes")
 

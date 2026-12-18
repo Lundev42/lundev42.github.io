@@ -1134,13 +1134,37 @@
         tag("path", { d: "M-24,-40 L" + r1(FLend) + ",-40 L" + poly(clp.slice().reverse()) + "Z", fill: "#000" }) +
         tag("g", { "shape-rendering": "crispEdges" }, strips));
     }
-    defs.push(tag("mask", { id: "geo-mask-fill", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-mf", QW, QWF, 1, defs, true) + clearD));
+    // the owner's upright line (2026-12-18): the Tyne Gp, the Smith Bank Fm
+    // and the Zechstein's salt and limestone stop at a line straight down
+    // from just left of the last job's first word, and go no further left:
+    // they fade out towards it over FS px and are gone past it. (The rocks
+    // over them are cleared there already, by the line above; the Rotliegend
+    // Gp and the basement under them run on, its top's line with them.)
+    var stopD = "", stopL = "";
+    var XS = m.cl - 4, FS = clamp(100 * u, 80, 150);
+    if (XS > 2) {
+      var sts = "";
+      for (q3 = 0; q3 <= 12; q3++) sts += tag("stop", { offset: r1(q3 / 12 * 1000) / 1000, "stop-color": "#000", "stop-opacity": r1((1 - smooth(q3 / 12)) * 1000) / 1000 });
+      defs.push(tag("linearGradient", { id: "geo-stop-x", x1: 0, x2: 1, y1: 0, y2: 0 }, sts));
+      var dn = function (p, dy) { return p.map(function (pt) { return [pt[0], pt[1] + dy]; }); };
+      // (from a little over the Tyne Gp's top, so its line goes too, down
+      // to the Rotliegend Gp's top: for the rocks half a pixel into it, so
+      // no sliver of limestone shows over it, and for the lines and marks
+      // a little short of it, so the line along its top stays whole)
+      defs.push(tag("clipPath", { id: "geo-stop-f" }, tag("path", { d: bandPath(dn(tl[11], -3), dn(tl[15], 0.5)) })));
+      defs.push(tag("clipPath", { id: "geo-stop-l" }, tag("path", { d: bandPath(dn(tl[11], -3), dn(tl[15], -0.8)) })));
+      var stopIn = tag("rect", { x: -24, y: -40, width: r1(XS + 24), height: H + 80, fill: "#000" }) +
+        tag("rect", { x: r1(XS), y: -40, width: r1(FS), height: H + 80, fill: "url(#geo-stop-x)" });
+      stopD = tag("g", { class: "geo-stopped", "clip-path": "url(#geo-stop-f)" }, stopIn);
+      stopL = tag("g", { class: "geo-stopped", "clip-path": "url(#geo-stop-l)" }, stopIn);
+    }
+    var fillMaskIn = tag("rect", full) + softHole("geo-mf", QW, QWF, 1, defs, true) + clearD + stopD;
+    defs.push(tag("mask", { id: "geo-mask-fill", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H }, fillMaskIn));
     // (the lines, marks and the oil stop at the text's edge and fade in out
     // of it no faster than the rocks round them do, so that its words stay
     // easy to read and no line shows stronger than the rock it is in)
     defs.push(tag("mask", { id: "geo-mask-line", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD));
+      tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD + stopL));
     // the soft sediment under the seabed fades into the rock below
     defs.push(tag("linearGradient", { id: "geo-soft", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: r1(S - 2), y2: r1(S + 16) },
       tag("stop", { offset: 0, class: "geo-soft-0" }) + tag("stop", { offset: 1, class: "geo-soft-1" })));
@@ -1149,8 +1173,17 @@
        and lighter round the platform, as if its lights and its flare lit the
        air there. What lies over the sea fades out into the text, like the
        water under it, and left of the text there is none. ── */
-    defs.push(tag("mask", { id: "geo-mask-sky", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-ms", { l: -60, r: QW.r, t: -60, b: Q.b }, { l: 20, r: QWF.r, t: 20, b: QF.b }, 1, defs, true)));
+    var skyMaskIn = tag("rect", full) + softHole("geo-ms", { l: -60, r: QW.r, t: -60, b: Q.b }, { l: 20, r: QWF.r, t: 20, b: QF.b }, 1, defs, true);
+    defs.push(tag("mask", { id: "geo-mask-sky", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H }, skyMaskIn));
+    // the same masks cut down to a band of the drawing, from y0 to y1. When
+    // anything under a mask changes, the browser draws the mask's whole
+    // region again, so what moves every frame (the water, the far sea) sits
+    // under one of these. Where two bands of one thing meet they meet edge
+    // to edge with no seam, as a mask's region is cut off at whole pixels.
+    function bandMask(list, id, inner, y0, y1) {
+      var ya = clamp(r1(y0), 0, H), yb = clamp(r1(y1), ya, H);
+      list.push(tag("mask", { id: id, maskUnits: "userSpaceOnUse", x: 0, y: ya, width: W, height: r1(yb - ya) }, inner));
+    }
     function stopsOf(cls, offs) { return offs.map(function (o, q) { return tag("stop", { offset: o, class: cls + q }); }).join(""); }
     defs.push(tag("radialGradient", { id: "geo-sky-glow" }, stopsOf("geo-sky-", [0, 0.5, 1])));
     // (round the platform's middle, and not up to the drawing's top edge)
@@ -2284,17 +2317,29 @@
     var by = SURFY, bp = 0;
     fdefs.push(tag("clipPath", { id: "geo-above" }, tag("path", { class: "geo-cut-above" })));
     fdefs.push(tag("clipPath", { id: "geo-below" }, tag("path", { class: "geo-cut-below" })));
-    function fadeIn(id, xa, xb2) {
+    // no crest rises over calmTop and no trough sinks under calmBot (the
+    // waves are never more than 1.69 of amp high or deep): over and under
+    // that band the water and the far sea never change. They are drawn once,
+    // each under its own band of its mask (bandMask), and only the band the
+    // waves move in is drawn again each frame.
+    var WAVE_MAX = 1.7 * waves.amp, calmTop = r1(SURFY - WAVE_MAX - 1), calmBot = r1(SURFY + WAVE_MAX + 1);
+    // (over the band from y0 to y1 only: see bandMask)
+    function fadeIn(id, xa, xb2, y0, y1) {
       fdefs.push(tag("linearGradient", { id: id + "-g", gradientUnits: "userSpaceOnUse", x1: r1(xa), y1: 0, x2: r1(xb2), y2: 0 },
         tag("stop", { offset: 0, "stop-color": "#fff", "stop-opacity": 0 }) + tag("stop", { offset: 1, "stop-color": "#fff", "stop-opacity": 1 })));
-      fdefs.push(tag("mask", { id: id, maskUnits: "userSpaceOnUse", x: -20, y: -20, width: W + 60, height: H + 40, style: "mask-type:alpha" },
-        tag("rect", { x: -20, y: -20, width: W + 60, height: H + 40, fill: "url(#" + id + "-g)" })));
+      fdefs.push(tag("mask", { id: id, maskUnits: "userSpaceOnUse", x: -20, y: r1(y0), width: W + 60, height: r1(y1 - y0), style: "mask-type:alpha" },
+        tag("rect", { x: -20, y: r1(y0), width: W + 60, height: r1(y1 - y0), fill: "url(#" + id + "-g)" })));
     }
-    fadeIn("geo-sea-fade", seaA, seaA2);
+    // (the line, the glow round it and the crest over it: round the glow's
+    // own blur region, which reaches three times its blur past its stroke
+    // at the highest crest and the deepest trough, where nothing of it is
+    // left to see)
+    var GLOW = WAVE_MAX + 2.5 + 3 * 3.5 + 1.5;
+    fadeIn("geo-sea-fade", seaA, seaA2, SURFY - GLOW - 2, SURFY + GLOW + 2);
     function floorBack(x1, x0) { var o2 = []; for (var xx = x1; xx > x0; xx -= 4) o2.push(xy([xx, seabedAt(xx)])); o2.push(xy([x0, seabedAt(x0)])); return o2.join(" L"); }
     // (the line and the water under it are set each frame)
     fdefs.push(tag("path", { id: "geo-sea-line" }));
-    fdefs.push(tag("filter", { id: "geo-sea-blur", filterUnits: "userSpaceOnUse", x: -60, y: r1(SURFY - 84), width: W + 120, height: 140 },
+    fdefs.push(tag("filter", { id: "geo-sea-blur", filterUnits: "userSpaceOnUse", x: -60, y: r1(SURFY - GLOW), width: W + 120, height: r1(2 * GLOW) },
       tag("feGaussianBlur", { stdDeviation: 3.5 })));
     // the water: a bright lip just under its surface, teal below that and
     // navy down at the seabed; and over what lies in it, a haze that grows
@@ -2304,6 +2349,10 @@
       stopsOf("geo-sea-d", [0, 0.07, 0.4, 1])));
     fdefs.push(tag("linearGradient", { id: "geo-sea-haze", gradientUnits: "userSpaceOnUse", x1: 0, y1: r1(SURFY), x2: 0, y2: r1(yFloor) },
       stopsOf("geo-haze-", [0, 1])));
+    // (the water under the waves' band, drawn once, and the band down from
+    // the line, set each frame; each reaches a little into the other's band,
+    // where its mask hides it)
+    fdefs.push(tag("path", { id: "geo-water-calm", d: !seaOn ? null : "M" + r1(sxs[0]) + "," + r1(calmBot - 2) + " L" + r1(sxs[sxs.length - 1]) + "," + r1(calmBot - 2) + " L" + floorBack(sxs[sxs.length - 1], sxs[0]) + "Z" }));
     fdefs.push(tag("path", { id: "geo-water" }));
 
     /* the far sea: its surface seen from a little above, reaching away to
@@ -2319,7 +2368,7 @@
        rises and falls a little, a beat after the one beyond it. The water
        line cuts it off in front, and left of the text there is none. */
     var ROWS = [0.04, 0.12, 0.23, 0.37, 0.53, 0.72, 0.93];
-    var RW = rng(2468), uw = Math.max(0.75, u), rowSvg = "", rowList = [], rowX0 = QW.r - 30;
+    var RW = rng(2468), uw = Math.max(0.75, u), rowSvg = "", rowBand = [], rowX0 = QW.r - 30;
     ROWS.forEach(function (v, q) {
       var lam = Math.max(10, 120 * uw * Math.pow(v, 1.1)), amp = Math.max(0.55, 4.8 * uw * Math.pow(v, 1.05));
       var L = 4 * lam, ph1 = RW() * 6.283, ph2 = RW() * 6.283, ph3 = RW() * 6.283, pg1 = RW() * 6.283, pg2 = RW() * 6.283;
@@ -2382,7 +2431,14 @@
         tag("stop", { offset: 1, class: "geo-row-low", "stop-opacity": r1((0.4 + 0.45 * v) * 100) / 100 })));
       var foot = SURFY + 40, body = "M" + poly(pts) + " L" + r1(pts[pts.length - 1][0]) + "," + r1(foot) + " L" + r1(pts[0][0]) + "," + r1(foot) + "Z";
       function op(a) { return r1(a * 100) / 100; }
-      rowSvg += tag("g", { class: "geo-swell" },
+      // (it drifts and rises and falls on its own: a CSS animation (see
+      // .geo-swell), which the browser runs without drawing it again; the
+      // copy of it in the waves' band, if any, runs in step with it)
+      var bob = 0.25 * amp, drift = 12.8 * uw * v, low = -Infinity;
+      pts.forEach(function (p2) { low = Math.max(low, p2[1]); });
+      var rowStyle = "--row-L:" + Math.round(L * 100) / 100 + "px;--row-t:" + Math.round(L / drift * 1000) / 1000 + "s;--row-bob:" + Math.round(bob * 100) / 100 +
+        "px;--row-ph:" + -Math.round((2 * Math.PI - 0.8 * q) / 0.7 * 1000) / 1000 + "s";
+      var rowIn =
         tag("path", { class: "geo-swell-f", d: body }) +
         tag("path", { class: "geo-swell-d", fill: "url(#" + gid + ")", d: body }) +
         tag("path", { class: "geo-swell-dk", d: dk || null, "fill-opacity": op(0.3 + 0.3 * v) }) +
@@ -2390,13 +2446,30 @@
         tag("path", { class: "geo-swell-lit", d: lit || null, "fill-opacity": op(0.5 + 0.38 * v) }) +
         tag("path", { class: "geo-swell-lit", d: lit2 || null, "fill-opacity": op(0.3 + 0.3 * v) }) +
         tag("path", { class: "geo-swell-glint", d: hi || null, "fill-opacity": op(0.35 + 0.5 * v) }) +
-        tag("path", { class: "geo-swell-foam", d: foam || null, "fill-opacity": op(0.55 + 0.35 * v) }));
-      rowList.push({ L: L, speed: 12.8 * uw * v, bob: 0.25 * amp, ph: q * 0.8 });
+        tag("path", { class: "geo-swell-foam", d: foam || null, "fill-opacity": op(0.55 + 0.35 * v) });
+      rowSvg += tag("g", { class: "geo-swell", style: rowStyle }, rowIn);
+      // (its body's top at its lowest, risen and fallen, simplified: under
+      // it the row hides all beyond it)
+      rowBand.push({ low: low + 0.3 + bob, svg: tag("g", { class: "geo-swell-b", style: rowStyle }, rowIn) });
     });
-    var surfSvg = tag("g", { class: "geo-surf", mask: "url(#geo-mask-sky)" },
-      tag("g", { "clip-path": "url(#geo-above)" },
-        tag("rect", { class: "geo-surf-far", x: r1(rowX0), y: r1(yHor), width: r1(W + 20 - rowX0), height: r1(SURFY + 40 - yHor) }) + rowSvg) +
-      tag("path", { class: "geo-horizon", d: "M" + r1(rowX0) + "," + r1(yHor + 0.5) + " H" + r1(W + 20) }));
+    // (under the sky's mask, in two bands: over the waves' band it is drawn
+    // as it is, and the waves' band shows it again, cut off at the water
+    // line, which moves every frame)
+    bandMask(fdefs, "geo-mask-surf", skyMaskIn, yHor - 24, calmTop);
+    bandMask(fdefs, "geo-mask-surf-band", skyMaskIn, calmTop, calmBot);
+    // (in the waves' band only the nearest rows can show: the first row
+    // whose body lies over the whole band hides the rows beyond it, and the
+    // far water behind them all)
+    var rowK = -1, farRect = { x: r1(rowX0), y: r1(yHor), width: r1(W + 20 - rowX0), height: r1(SURFY + 40 - yHor) };
+    rowBand.forEach(function (rb, q) { if (rb.low + 1 <= calmTop) rowK = q; });
+    var surfSvg = tag("g", { class: "geo-surf" },
+      tag("g", { mask: "url(#geo-mask-surf)" },
+        tag("rect", Object.assign({ class: "geo-surf-far" }, farRect)) + rowSvg +
+        tag("path", { class: "geo-horizon", d: "M" + r1(rowX0) + "," + r1(yHor + 0.5) + " H" + r1(W + 20) })) +
+      tag("g", { mask: "url(#geo-mask-surf-band)" },
+        tag("g", { "clip-path": "url(#geo-above)" },
+          (rowK < 0 ? tag("rect", Object.assign({ class: "geo-surf-far-b" }, farRect)) : "") +
+          rowBand.slice(Math.max(0, rowK)).map(function (rb) { return rb.svg; }).join(""))));
     // the shading of the columns, and the lights
     fdefs.push(tag("linearGradient", { id: "geo-cyl" },
       tag("stop", { offset: 0, class: "geo-cyl-0" }) + tag("stop", { offset: 0.3, class: "geo-cyl-1" }) + tag("stop", { offset: 0.58, class: "geo-cyl-2" }) + tag("stop", { offset: 1, class: "geo-cyl-3" })));
@@ -2496,8 +2569,21 @@
         tag("use", { href: "#geo-sea-line", class: "geo-sea-glow", filter: "url(#geo-sea-blur)" }) + tag("use", { href: "#geo-sea-line", class: "geo-sea-ln" })));
     var crestSvg = tag("g", { class: "geo-crest" },
       tag("g", { mask: "url(#geo-sea-fade)" }, tag("use", { href: "#geo-sea-line", transform: "translate(0 -1.3)" })));
-    var waterSvg = tag("g", { mask: "url(#geo-mask-fill)" }, tag("use", { href: "#geo-water", class: "geo-sea-water" }));
-    var hazeSvg = tag("g", { class: "geo-haze", mask: "url(#geo-mask-fill)" }, tag("use", { href: "#geo-water" }));
+    // (under the rocks' mask, in two bands: the still water from the foot of
+    // the waves' band down to the deepest seabed under it, and the waves'
+    // band, from over the highest crest)
+    var floorMax = S + 8;
+    for (x = sxs.length ? sxs[0] : W; x <= sxs[sxs.length - 1] + 4; x += 4) floorMax = Math.max(floorMax, seabedAt(Math.min(x, sxs[sxs.length - 1])));
+    bandMask(fdefs, "geo-mask-water", fillMaskIn, calmBot, floorMax + 6);
+    bandMask(fdefs, "geo-mask-water-band", fillMaskIn, calmTop, calmBot);
+    // (the band that moves is a layer of its own, .geo-band, so that only
+    // the water itself is drawn again each frame, not what lies round it)
+    var waterSvg = tag("g", { class: "geo-water" },
+      tag("g", { mask: "url(#geo-mask-water)" }, tag("use", { href: "#geo-water-calm", class: "geo-sea-water" })) +
+      tag("g", { class: "geo-band", mask: "url(#geo-mask-water-band)" }, tag("use", { href: "#geo-water", class: "geo-sea-water" })));
+    var hazeSvg = tag("g", { class: "geo-haze" },
+      tag("g", { mask: "url(#geo-mask-water)" }, tag("use", { href: "#geo-water-calm" })) +
+      tag("g", { class: "geo-band", mask: "url(#geo-mask-water-band)" }, tag("use", { href: "#geo-water" })));
     // the boat: under the water its hull, dimmed; over it the drawing, with
     // its hull carried on down a little, for when a trough runs under it;
     // and the foam along its side, over the line
@@ -2587,7 +2673,7 @@
       }
       return 0;
     }
-    var wellClear = 2.1 * pw[1] + 3 * s, hRun = [];
+    var wellClear = 2.1 * pw[1] + 3 * s, hRun = [], humpTop = Infinity;
     if (humpTops.length) {
       var hx0 = Math.min.apply(null, humpTops.map(function (tp) { return tp[0][0]; })), hx1 = Math.max.apply(null, humpTops.map(function (tp) { return tp[tp.length - 1][0]; }));
       for (var hxx = hx0; hxx <= hx1 + 0.75; hxx += 1.5) {
@@ -2597,6 +2683,7 @@
         if (hh > 0.04) {
           if (!hRun.length) hRun.push([hxx - 1.5, onBand(hxx - 1.5, 0)]);
           hRun.push([hxx, onBand(hxx, 0) - hh]);
+          humpTop = Math.min(humpTop, onBand(hxx, 0) - hh);
         }
         if ((hh <= 0.04 || hxx + 1.5 > hx1 + 0.75) && hRun.length) {
           hRun.push([hxx + (hh > 0.04 ? 1.5 : 0), onBand(hxx + (hh > 0.04 ? 1.5 : 0), 0)]);
@@ -2625,7 +2712,10 @@
     // (the sediment's colours laid over each other in full, then masked to
     // the humps' shape all at once, so that their edges blend into the cut
     // without a seam)
-    var hBox = { x: -10, y: r1(SURFY), width: W + 20, height: r1(H - SURFY) };
+    // (over their own height only, from a little over the highest of them:
+    // the waves' band, drawn again each frame, then never meets them)
+    var hTop = Math.max(SURFY, Math.floor(humpTop) - 6);
+    var hBox = { x: -10, y: r1(hTop), width: W + 20, height: r1(H - hTop) };
     fdefs.push(tag("mask", { id: "geo-hump-m", maskUnits: "userSpaceOnUse", x: hBox.x, y: hBox.y, width: hBox.width, height: hBox.height },
       tag("path", { class: "geo-hump-shape", d: humps.b || "M0,0", fill: "#fff" })));
     function hRect(cls) { return tag("rect", { class: cls, x: hBox.x, y: hBox.y, width: hBox.width, height: hBox.height }); }
@@ -2767,7 +2857,7 @@
       floor: floorBack(sxs[sxs.length - 1], sxs[0]),
       lineEl: frontSvg.querySelector("#geo-sea-line"), waterEl: frontSvg.querySelector("#geo-water"),
       aboveEl: frontSvg.querySelector(".geo-cut-above"), belowEl: frontSvg.querySelector(".geo-cut-below"),
-      rows: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-swell")).map(function (el, q) { var o2 = rowList[q]; o2.el = el; return o2; }),
+      calmBot: calmBot,
       poses: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ship-pose")),
       spots: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-spot")).map(function (el) { return { el: el, x: parseFloat(el.getAttribute("cx")) }; }),
       halo: frontSvg.querySelector(".geo-halo"), flare: frontSvg.querySelector(".geo-flare-light"),
@@ -3167,14 +3257,11 @@
     }
     var line = pts.join(" L");
     sea.lineEl.setAttribute("d", "M" + line);
-    sea.waterEl.setAttribute("d", "M" + line + " L" + sea.floor + "Z");
+    // (the water's band: from the line down a little past the still water's top)
+    sea.waterEl.setAttribute("d", "M" + line + " L" + r1(sea.xs[n - 1]) + "," + r1(sea.calmBot + 2) + " L" + r1(sea.xs[0]) + "," + r1(sea.calmBot + 2) + "Z");
     sea.aboveEl.setAttribute("d", "M-20,-20 L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + ",-20Z");
     sea.belowEl.setAttribute("d", "M-20," + (sea.H + 20) + " L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + "," + (sea.H + 20) + "Z");
-    // the far sea's rows drift to the right and rise and fall
-    sea.rows.forEach(function (rw) {
-      var dx = still ? 0 : (rw.speed * t) % rw.L, dy = still ? 0 : rw.bob * Math.sin(t * 0.7 - rw.ph);
-      rw.el.setAttribute("transform", "translate(" + (Math.round(dx * 10) / 10) + " " + (Math.round(dy * 100) / 100) + ")");
-    });
+    // (the far sea's rows drift and rise and fall on their own: .geo-swell)
 
     // the boat: it lies as the water lies along its hull, a rigid thing on
     // the waves: as the swell runs under it from the bow, its bow rises and
@@ -3215,22 +3302,26 @@
     if (sea.halo) sea.halo.style.opacity = r1(br * 100) / 100;
   }
 
-  /* ── the drilling: it follows the reader down the page, smoothly: the bit
-       gathers speed and slows again gently, never jumping or stopping dead,
-       and the casing goes in behind it without holding it up ── */
+  /* ── the drilling: one continuous drill down to the reservoir. As the
+       reader comes down the page the bit drills on at its own steady pace,
+       down through the window, until it is out of sight under the window's
+       foot (under the taskbar), and there it waits; when the reader scrolls
+       on it drills on again, until the well is finished. The casing goes in
+       behind it without holding it up. (2026-12-18, the owner: "one
+       continuous drill ... once it goes behind my taskbar on PC, then it's
+       going to stop ... once I scroll down, then it's going to start
+       drilling again".) ── */
   var drillLen = 0;          // how far the well is drilled (px along it)
   var drillGoalLen = 0;      // how far the reader has brought it (never less)
   var drillV = 0;            // how fast the bit goes down now (px a second)
   var drillSz = 0;           // how big the bit and its tools are drawn now
   var drillMoving = false, oilShown = false, coneTurn = 0, chipOwed = 0;
-  var LOOK = 0.62;           // the bit drills down to this far down the window
-  // how it follows: like a weight on a soft spring (FOLLOW, a second⁻¹;
-  // DAMP a little under critical, so that it settles without dawdling),
-  // never gathering speed or slowing faster than ACC, always able to come to
-  // rest at the goal braking at no more than BRAKE (px/s²), and creeping
-  // the last few pixels at CREEP (px/s) so that it comes to rest
-  var FOLLOW = 1.8, DAMP = 0.85, ACC = 150, BRAKE = 120, CREEP = 6;
-  // how fast the bit can cut each unit (px a second): soft clay faster, the
+  var HIDE = 70;             // it waits this far under the window's foot
+  // it gathers speed and slows to a new pace gently (ACC, px/s²); out of
+  // sight under the window it comes to rest at BRAKE, and at the end of the
+  // well, where it can be seen, gently at BRAKE_END
+  var ACC = 150, BRAKE = 900, BRAKE_END = 120;
+  // how fast the bit cuts each unit (px a second): soft clay faster, the
   // chalk slowest (the speed changes gently from one to the next)
   var CUT = [150, 135, 115, 115, 115, 115, 85, 75, 85, 80, 80, 80, 80, 80, 80, 80];
 
@@ -3286,47 +3377,46 @@
     if (len >= b.yEkLen && !oilShown) { oilShown = true; scene.classList.add("is-oil"); }
   }
 
-  // how far down the reader has brought the well: to the depth that lies
-  // LOOK of the way down the window, and never back up again
+  // how far down the reader has brought the well: to HIDE under the foot
+  // of the window, and never back up again
   function drillGoal() {
     var b = built;
     var sy = window.pageYOffset || root.scrollTop || 0, wh = window.innerHeight || root.clientHeight;
-    var look = sy + LOOK * wh - b.docTop;
+    var foot = sy + wh + HIDE - b.docTop;
     // at the foot of the page the well goes all the way down, even when the
-    // look line cannot reach the bottom of the hole
-    if (sy + wh >= root.scrollHeight - 2 && look > b.ySea) drillGoalLen = b.total;
-    else if (look > b.ySea) drillGoalLen = Math.max(drillGoalLen, b.lengthAtY(look));
+    // window cannot reach the bottom of the hole
+    if (sy + wh >= root.scrollHeight - 2 && foot > b.ySea) drillGoalLen = b.total;
+    else if (foot > b.ySea) drillGoalLen = Math.max(drillGoalLen, b.lengthAtY(foot));
     return drillGoalLen;
   }
 
-  // one step of drilling. The bit follows the goal as a weight follows on
-  // a soft spring: it gathers speed gently and slows again gently, its speed
-  // never jumping, so a reader who scrolls in steps sees it run on smoothly
-  // at about their pace rather than dash and stop. It never cuts faster
-  // than its rock allows, except a little when it has fallen far behind,
-  // and it always slows in time to come to rest at the goal. It says
-  // whether there is more to do.
+  // one step of drilling. Where it can be seen the bit cuts at its rock's
+  // pace, steadily, gathering speed and changing pace gently: it never
+  // stops or slows down to the goal there, as the goal lies under the
+  // window. Above the window, out of sight, it may hurry (up to three
+  // times its pace) when the reader has gone on far ahead, slowing in time
+  // to come into sight at its pace. It says whether there is more to do.
   function stepDrill(dt) {
     var b = built;
     if (!b || drillState === 2) return false;
     var goal = drillGoal();
     if (drillLen >= b.total - 0.5) { finishDrill(); return false; }
     var dist = goal - drillLen;
-    if (dist <= 0.05 && drillV < 1) {
+    if (dist <= 0.05) {
       drillV = 0;
       if (drillMoving) { drillMoving = false; showDrill(drillLen, 0); }
       return false;
     }
     if (drillState === 0) { drillState = 1; scene.classList.add("is-drilling"); }
     var pnt = b.pointAt(drillLen);
-    var vmax = CUT[clamp(b.unitAt(pnt[1], pnt[0]), 0, CUT.length - 1)] * (1 + clamp((dist - 400) / 600, 0, 1));
-    var cap = Math.min(vmax, Math.sqrt(2 * BRAKE * Math.max(0, dist)));
-    var v = drillV + clamp(FOLLOW * FOLLOW * dist - 2 * DAMP * FOLLOW * drillV, -ACC, ACC) * dt;
-    if (v > cap) v = Math.max(cap, drillV - ACC * dt);
-    drillV = Math.max(0, v);
-    if (dist > 0) drillV = Math.max(drillV, Math.min(CREEP, dist / Math.max(dt, 0.001)));
+    var pace = CUT[clamp(b.unitAt(pnt[1], pnt[0]), 0, CUT.length - 1)];
+    var above = (window.pageYOffset || root.scrollTop || 0) - b.docTop - pnt[1];
+    var cruise = above > 0 ? Math.min(3 * pace, Math.sqrt(pace * pace + 2 * ACC * above)) : pace;
+    drillV = drillV < cruise ? Math.min(cruise, drillV + ACC * dt) : Math.max(cruise, drillV - ACC * dt);
+    // (and it comes to rest at the goal: out of sight, quickly; at the end
+    // of the well, gently)
+    drillV = Math.min(drillV, Math.sqrt(2 * (goal >= b.total - 0.5 ? BRAKE_END : BRAKE) * dist));
     var next = Math.min(goal, drillLen + drillV * dt);
-    if (next >= goal) drillV = Math.min(drillV, Math.max(0, dist) / Math.max(dt, 0.001));
     var moved = Math.max(0, next - drillLen);
     drillLen += moved;
     drillMoving = moved > 0.001 || drillV > 1;

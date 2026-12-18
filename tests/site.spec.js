@@ -3485,7 +3485,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(await page.locator(".geo-drop").count()).toBe(0);
   });
 
-  test("the well is drilled as the reader scrolls down, the cones turning, and then stays drilled", async ({ page }) => {
+  test("the well is drilled as the reader scrolls down, in one continuous drill that stops only out of sight under the window, the cones turning, and then stays drilled", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
@@ -3510,20 +3510,46 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(before.hole).toBeGreaterThan(10);
     // (and the well's warm glow is drawn in behind the bit, so none of it yet)
     expect(before.glow).toBeGreaterThan(100);
-    // scroll until the seabed is 160 px above the line the bit drills down to,
-    // 62 % of the way down the window
+    // scroll until the seabed is 350 px above the foot of the window
     const seabed = await page.evaluate(() => document.querySelector(".geo-front .geo-legs").getBoundingClientRect().bottom + scrollY);
-    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), seabed + 160 - 0.62 * 900);
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), seabed + 350 - 900);
     await expect(scene).toHaveClass(/is-drilling/, { timeout: 3000 });
     await expect(page.locator(".geo-bit")).toHaveCSS("opacity", "1", { timeout: 2000 });
     // the bit's cones turn as it cuts
     await expect.poll(async () => (await state()).wheels !== before.wheels, { timeout: 3000 }).toBe(true);
-    // it stops when the reader stops, at that line, without drilling on (it
-    // slows gently as it comes to it, so it takes a few seconds)
-    await expect.poll(async () => { const a = await state(); await page.waitForTimeout(400); return a.bit === (await state()).bit; }, { timeout: 12000 }).toBe(true);
+    // one continuous drill: while it can be seen it cuts on steadily, never
+    // stopping or slowing to a crawl, down through the window...
+    const path = [];
+    const t0 = Date.now();
+    for (let k = 0; k < 120; k++) {
+      const a = await state();
+      path.push({ t: (Date.now() - t0) / 1000, y: a.bitY });
+      if (a.bitY > 900 + 20) break;
+      await page.waitForTimeout(100);
+    }
+    const inView = path.filter((p, k) => k && p.t > 1.2 && path[k - 1].y < 880);
+    const speeds = inView.map((p) => { const k = path.indexOf(p); return (p.y - path[k - 1].y) / (p.t - path[k - 1].t); });
+    expect(speeds.length, JSON.stringify(path)).toBeGreaterThan(3);
+    expect(Math.min(...speeds), JSON.stringify(path)).toBeGreaterThan(30);
+    // ...and stops only once it is out of sight under the window's foot (the
+    // taskbar), and not far under it
+    const stopped = async () => { const a = await state(); await page.waitForTimeout(400); return a.bit === (await state()).bit; };
+    await expect.poll(stopped, { timeout: 15000 }).toBe(true);
     const held = await state();
-    expect(Math.abs(held.bitY - 0.62 * 900), JSON.stringify(held)).toBeLessThan(40);
+    expect(held.bitY, JSON.stringify(held)).toBeGreaterThan(900 + 20);
+    expect(held.bitY, JSON.stringify(held)).toBeLessThan(900 + 110);
     expect(held.set[3]).toBe(false);
+    await expect(scene).not.toHaveClass(/is-done/);
+    // scrolling on, it drills on again, and stops again out of sight (short
+    // of the end of the well, which lies a little further down)
+    const room = await page.evaluate(() => document.querySelector(".geo-scene .geo-td").getBoundingClientRect().top - innerHeight);
+    expect(room).toBeGreaterThan(200);
+    await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), Math.min(250, room - 150));
+    await expect.poll(async () => (await state()).bit !== held.bit, { timeout: 3000 }).toBe(true);
+    await expect.poll(stopped, { timeout: 15000 }).toBe(true);
+    const held2 = await state();
+    expect(held2.bitY, JSON.stringify(held2)).toBeGreaterThan(900 + 20);
+    expect(held2.bitY, JSON.stringify(held2)).toBeLessThan(900 + 110);
     await expect(scene).not.toHaveClass(/is-done/);
     // on down the page: the casing goes in, the oil shows and the well is finished
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
@@ -3775,7 +3801,8 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
     const read = () => page.evaluate(() => ({
       line: document.querySelector("#geo-sea-line").getAttribute("d").replace(/^M/, "").split("L").map((p) => p.trim().split(",").map(Number)),
-      rows: Array.from(document.querySelectorAll(".geo-front .geo-swell")).map((el) => { const m = /translate\(([-\d.]+)/.exec(el.getAttribute("transform") || ""); return m ? +m[1] : 0; }),
+      // (the browser moves the rows: how far each has drifted now)
+      rows: Array.from(document.querySelectorAll(".geo-front .geo-swell")).map((el) => new DOMMatrix(getComputedStyle(el).transform).e),
     }));
     const a = await read();
     await page.waitForTimeout(350);
@@ -4021,7 +4048,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     }
   });
 
-  test("left of the text the rocks are cleared away over the owner's line and come in softly under it: the line runs from just under the last job down towards the page's left edge, and no sea is drawn over it", async ({ page }) => {
+  test("left of the text the rocks are cleared away over the owner's line and come in softly under it, and the Tyne Gp, the Smith Bank Fm, the salt and the limestone stop at an upright line just left of the last job's first word, fading out towards it; no sea is drawn over them", async ({ page }) => {
     for (const width of [1440, 1834]) {
       await openScene(page, { width, theme: "cretaceous" });
       const g = await page.evaluate(() => {
@@ -4031,39 +4058,59 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         const cols = Array.from(we.querySelectorAll(".timeline-content")).map((e) => e.getBoundingClientRect());
         const cl = Math.min(...cols.map((c) => c.left)), cr = Math.max(...cols.map((c) => c.right));
         const lastText = Math.max(...cols.map((c) => c.bottom));
+        // (where the last job's words begin: the left edge of its first word)
+        const entries = we.querySelectorAll(".timeline-entry"), words = entries[entries.length - 1].querySelector(".timeline-content p");
+        const tn = document.createTreeWalker(words, NodeFilter.SHOW_TEXT).nextNode();
+        const rg = document.createRange(); rg.setStart(tn, 0); rg.setEnd(tn, 1);
         // the top of the Rotliegend at x (page px)
         const red = document.querySelector(".geo-rock .geo-u-rotliegend");
         const topAt = (x) => { for (let y = 0; y < svg.height; y += 0.5) if (red.isPointInFill(new DOMPoint(x - svg.left, y))) return y + svg.top + scrollY; return NaN; };
-        return { left, cl, cr, lastText: lastText + scrollY, top: svg.top + scrollY, kTop: document.querySelector("#kontakt").getBoundingClientRect().top + scrollY, redTop: topAt(20) };
+        const tops = {};
+        for (let x = 0; x <= Math.ceil(cr); x += 4) tops[x] = topAt(x);
+        return { left, cl, cr, word: rg.getBoundingClientRect().left, lastText: lastText + scrollY, top: svg.top + scrollY, kTop: document.querySelector("#kontakt").getBoundingClientRect().top + scrollY, tops };
       });
-      const where = `${width}px: ${JSON.stringify(g)}`;
-      // (the line's right end: two thirds of the way across the words)
+      const where = `${width}px: ${JSON.stringify({ ...g, tops: undefined })}`;
+      // (the Rotliegend's top over a column, at its highest)
+      const redTop = (x0, x1) => Math.min(...Object.keys(g.tops).map(Number).filter((x) => x >= x0 - 4 && x <= x1 + 4).map((x) => g.tops[x]));
+      // the upright line: straight down from just left of the last job's
+      // first word; the fade towards it is 80 to 150 px wide
+      const XS = g.word - 4, FADE = 150, FADE_MIN = 80;
+      // (the owner's line's right end: two thirds of the way across the words)
       const x1 = g.cl + 0.66 * (g.cr - g.cl);
-      const xs = [0.04, 0.2, 0.4, 0.6, 0.8, 0.97].map((f) => Math.round(f * x1));
-      const y0 = Math.round(g.lastText - 40), h = Math.floor(g.redTop - 20 - y0);
+      const y0 = Math.round(g.lastText - 40);
+      // the columns where the owner's line still shows, right of the fade
+      // (under the last job's words), and the columns left of the upright line
+      const xs = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(XS + FADE + 16 + f * (0.97 * x1 - XS - FADE - 16)));
+      const xl = [XS - 8, XS - 40, Math.round(XS / 2), 14];
       const grab = async (clip) => (await page.screenshot({ fullPage: true, clip })).toString("base64");
       const parts = [
         // (one narrow column at each x, from just over the last job's foot
         // down to a little over the Rotliegend)
-        ...xs.map((x) => ({ x: x - 3, y: y0, width: 6, height: h })),
+        ...xs.map((x) => ({ x: x - 3, y: y0, width: 6, height: Math.floor(redTop(x - 3, x + 3) - 20 - y0) })),
+        // (and left of the upright line down to just over the Rotliegend)
+        ...xl.map((x) => ({ x: x - 3, y: y0, width: 6, height: Math.floor(redTop(x - 3, x + 3) - 3 - y0) })),
         // (the whole width left of the dates, from the drawing's top down to
         // 40 px over the last job's foot)
         { x: 0, y: Math.ceil(g.top + 4), width: Math.floor(g.left - 3), height: Math.floor(y0 - g.top - 4) },
         // (the Rotliegend and the basement under it, left of the text)
-        { x: 10, y: Math.ceil(g.redTop + 12), width: Math.floor(g.left - 40), height: Math.floor(g.kTop - g.redTop - 16) },
+        { x: 10, y: Math.ceil(redTop(10, g.left - 30) + 12), width: Math.floor(g.left - 40), height: Math.floor(g.kTop - redTop(10, g.left - 30) - 16) },
+        // (the fade: a row of narrow columns across it, over the units that
+        // stop, from the line to just past the fade)
+        ...[0.15 * FADE_MIN, 0.5 * FADE_MIN, 0.85 * FADE_MIN, FADE + 10].map((d) => { const x = Math.round(XS + d); const b = redTop(x - 2, x + 2); return { x: x - 2, y: Math.round(b - 90), width: 4, height: 84 }; }),
       ];
+      const NX = xs.length, NL = xl.length, NF = 4, FIRST_FADE = NX + NL + 2;
       const on = await Promise.all(parts.map(grab));
       const hide = (v) => page.evaluate((v) => { for (const s of [".geo-rock", ".geo-front"]) document.querySelector(s).style.visibility = v; }, v);
       await hide("hidden");
       const off = await Promise.all(parts.map(grab));
       await hide("");
-      // (and the columns once more with the rocks drawn whole: the fade lives
+      // (and the columns once more with the rocks drawn whole: the fades live
       // in the masks over their fills and lines, so that the two together
       // tell how much of the rock shows on each row, whatever its colour)
       await page.evaluate(() => document.querySelectorAll('.geo-scene [mask="url(#geo-mask-fill)"], .geo-scene [mask="url(#geo-mask-line)"]').forEach((el) => {
         el.dataset.mask = el.getAttribute("mask"); el.removeAttribute("mask");
       }));
-      const whole = await Promise.all(parts.slice(0, xs.length).map(grab));
+      const whole = await Promise.all(parts.map(grab));
       await page.evaluate(() => document.querySelectorAll(".geo-scene [data-mask]").forEach((el) => { el.setAttribute("mask", el.dataset.mask); delete el.dataset.mask; }));
       const r = await page.evaluate(async ([a, b, c]) => {
         const load = async (src) => { const im = new Image(); im.src = "data:image/png;base64," + src; await im.decode(); return im; };
@@ -4072,21 +4119,20 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
         const out = [];
         for (let k = 0; k < a.length; k++) {
           const ia = await load(a[k]), w = ia.width, h = ia.height;
-          const da = await pixels(a[k], w, h), db = await pixels(b[k], w, h), dc = c[k] ? await pixels(c[k], w, h) : null;
-          let most = 0, changed = 0;
+          const da = await pixels(a[k], w, h), db = await pixels(b[k], w, h), dc = await pixels(c[k], w, h);
+          let most = 0, changed = 0, sOn = 0, sWhole = 0;
           const rows = new Array(h).fill(0), whole = new Array(h).fill(0);
           const diff = (p, q, i) => Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2]));
           for (let i = 0; i < da.length; i += 4) {
-            const d = diff(da, db, i), y = Math.floor(i / 4 / w);
+            const d = diff(da, db, i), e = diff(dc, db, i), y = Math.floor(i / 4 / w);
             most = Math.max(most, d); if (d > 6) changed++;
-            rows[y] += d / w;
-            if (dc) whole[y] += diff(dc, db, i) / w;
+            rows[y] += d / w; whole[y] += e / w; sOn += d; sWhole += e;
           }
-          out.push({ most, changed: changed / (da.length / 4), rows, whole });
+          out.push({ most, changed: changed / (da.length / 4), rows, whole, share: sWhole > 0 ? sOn / sWhole : null });
         }
         return out;
       }, [on, off, whole]);
-      const show = (q) => JSON.stringify({ most: q.most, changed: q.changed });
+      const show = (q) => JSON.stringify({ most: q.most, changed: q.changed, share: q.share });
       // in each column: how much of the rock shows on each row (over seven
       // rows at a time, where the rock is not the page's own colour), where
       // it begins to show (a tenth of it), where it is all there (85 %), and
@@ -4107,31 +4153,40 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       const info = where + JSON.stringify(cols);
       // nothing of the drawing at all over the line left of the dates: no
       // layers, no sea and no sky ...
-      expect(r[xs.length].most, info + show(r[xs.length])).toBeLessThanOrEqual(2);
+      expect(r[NX + NL].most, info + show(r[NX + NL])).toBeLessThanOrEqual(2);
       // ... while the Rotliegend and the basement go on under it
-      expect(r[xs.length + 1].changed, info + show(r[xs.length + 1])).toBeGreaterThan(0.9);
+      expect(r[NX + NL + 1].changed, info + show(r[NX + NL + 1])).toBeGreaterThan(0.9);
+      // left of the upright line nothing of the rocks over the Rotliegend
+      // shows (not the Tyne Gp, the Smith Bank Fm, the salt nor the
+      // limestone, and nothing over them) ...
+      for (let k = 0; k < NL; k++) {
+        expect(r[k + NX].whole.some((v) => v > 8), `${info} ${xl[k]} (drawn whole) ${show(r[k + NX])}`).toBe(true);
+        expect(r[k + NX].most, `${info} left of the line at ${xl[k]}: ${show(r[k + NX])}`).toBeLessThanOrEqual(2);
+      }
+      // ... and towards it they fade out: more and more of them is gone
+      // nearer the line, and past the fade they are all there
+      const fade = [0, 1, 2, 3].map((k) => r[FIRST_FADE + k].share);
+      const finfo = info + JSON.stringify(fade);
+      expect(fade[0], finfo).toBeLessThan(0.25);
+      expect(fade[1], finfo).toBeGreaterThan(fade[0] + 0.05);
+      expect(fade[2], finfo).toBeGreaterThan(fade[1] + 0.05);
+      expect(fade[2], finfo).toBeLessThan(0.97);
+      expect(fade[3], finfo).toBeGreaterThan(0.93);
+      // where the owner's line still shows (under the last job's words) the
+      // rocks are cleared over it and come in softly under it ...
       for (const c of cols) {
         expect(c.low, info).toBeGreaterThan(8);
         expect(c.start, info).toBeGreaterThan(y0);
-        // the rocks come in softly and stay all there under the line ...
         expect(c.band, info).toBeGreaterThanOrEqual(14);
         expect(c.band, info).toBeLessThanOrEqual(200);
         expect(c.after, info).toBeGreaterThan(0.8);
-        // ... left of the dates over a band of a few tens of pixels (under
-        // the words the text's own soft edge comes in as well)
-        if (c.x < g.left - 6) expect(c.band, info).toBeLessThanOrEqual(70);
       }
-      // the line runs down from right to left, steepest towards its right
-      // end and nearly flat at the page's edge ...
+      // ... and it runs down from right to left, from just under the last
+      // job's words
       for (let k = 1; k < cols.length; k++) expect(cols[k].start, info).toBeLessThanOrEqual(cols[k - 1].start + 2);
-      expect(cols[0].start - cols[cols.length - 1].start, info).toBeGreaterThan(150);
-      expect(cols[0].start - cols[1].start, info).toBeLessThan(cols[3].start - cols[4].start);
-      // ... from just under the last job's words ...
+      expect(cols[0].start - cols[cols.length - 1].start, info).toBeGreaterThan(40);
       expect(cols[cols.length - 1].start, info).toBeGreaterThan(g.lastText - 10);
       expect(cols[cols.length - 1].start, info).toBeLessThan(g.lastText + 80);
-      // ... to a little over the Rotliegend at the page's edge
-      expect(cols[0].full, info).toBeLessThan(g.redTop - 40);
-      expect(cols[0].start, info).toBeGreaterThan(g.redTop - 220);
     }
   });
 
@@ -4652,16 +4707,21 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
 test.describe("The owner's sketches beside Jobberfaring", () => {
   const MASKS = {
     ".ws-map": "ekofisk-map.webp", ".ws-core": "core-sample.webp", ".ws-ammonite": "ammonite.webp", ".ws-bit": "pdc-bit.webp",
-    ".ws-logs": "well-logs.webp", ".ws-logs-blue": "well-logs-blue.webp", ".ws-strike": "strike.svg", ".ws-check": "check.svg",
+    ".ws-logs": "well-logs.webp", ".ws-logs-blue": "well-logs-blue.webp", ".ws-check": "check.svg",
   };
   const LABELS = ["Ekofisk Field", "Kjerneprøve / Core Sample #4", "Ammonitt (Index Fossil)", "Borekrone 12¼\" PDC bit",
     "Petrofysiske logger / CPI", "Gamma Ray", "Resistivity", "RHOB", "Clean sandstone", "Shaly sandstone"];
+  // 4 cm (151.2 px): how much lower than in the owner's own file they stand,
+  // at the owner's ask (2026-12-18)
+  const DOWN = 151.18;
   // where the owner put each drawing in their own file (a 1920 px window):
-  // its box from the top left of the timeline (Jobberfaring's jobs)
+  // its box from the top left of the timeline (Jobberfaring's jobs), 4 cm
+  // lower. (The sandstone note's check: made smaller with the note, at the
+  // owner's ask, about the note's middle.)
   const PLACED = {
-    ".ws-map": { x: -335.7, y: 50.1, w: 243.1, h: 464.9 }, ".ws-core": { x: -72.5, y: 234.5, w: 120.7, h: 180.6 },
-    ".ws-bit": { x: -324.6, y: 575, w: 125.1, h: 139.3 }, ".ws-logs": { x: -218.4, y: 726.8, w: 221.5, h: 199.2 },
-    ".ws-check": { x: -51.2, y: 1038, w: 27.2, h: 22.6 },
+    ".ws-map": { x: -335.7, y: 50.1 + DOWN, w: 243.1, h: 464.9 }, ".ws-core": { x: -72.5, y: 234.5 + DOWN, w: 120.7, h: 180.6 },
+    ".ws-bit": { x: -324.6, y: 575 + DOWN, w: 125.1, h: 139.3 }, ".ws-logs": { x: -218.4, y: 726.8 + DOWN, w: 221.5, h: 199.2 },
+    ".ws-check": { x: -131, y: 1185.2, w: 14.4, h: 12.3 },
   };
 
   async function open(page, { width, theme = "devonian", height = 1000 } = {}) {
@@ -4682,8 +4742,12 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     const inks = { ink: ink("--sketch-ink"), blue: ink("--sketch-blue"), red: ink("--sketch-red"), green: ink("--sketch-green") };
     probe.remove();
     const sk = document.querySelector(".work-sketches");
+    // (how far a thing is turned, in degrees)
+    const turn = (el) => { const t = getComputedStyle(el).transform; if (!t || t === "none") return 0; const m = new DOMMatrix(t); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
+    const strike = sk.querySelector(".ws-strike"), scs = getComputedStyle(strike);
+    const amm = sk.querySelector(".ws-amm");
     return {
-      we: { x: we.left, y: we.top }, inks,
+      we: { x: we.left, y: we.top }, inks, skTop: sk.getBoundingClientRect().top,
       // (the dates' words, and the timeline's line through its rings)
       dates: Array.from(document.querySelectorAll("#bakgrunn .work-experience .timeline-date")).map((e) => {
         const rg = document.createRange(); rg.selectNodeContents(e); return box(rg);
@@ -4695,9 +4759,12 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
         const el = sk.querySelector(sel), cs = getComputedStyle(el);
         return { sel, box: box(el), image: cs.maskImage || cs.webkitMaskImage, bg: cs.backgroundColor };
       }),
+      strikes: sk.querySelectorAll(".ws-strike").length,
+      strike: { box: box(strike), bg: scs.backgroundColor, opacity: parseFloat(scs.opacity), image: scs.maskImage || scs.webkitMaskImage || "none" },
+      ammTurn: turn(amm) + turn(amm.querySelector(".ws-t")),
       labels: Array.from(sk.querySelectorAll(".ws-t")).map((el) => {
         const cs = getComputedStyle(el);
-        return { text: el.innerText.replace(/\s+/g, " ").trim(), box: box(el), font: cs.fontFamily, style: cs.fontStyle, weight: cs.fontWeight, color: cs.color };
+        return { text: el.innerText.replace(/\s+/g, " ").trim(), box: box(el), font: cs.fontFamily, style: cs.fontStyle, weight: cs.fontWeight, size: parseFloat(cs.fontSize), color: cs.color };
       }),
       wide: document.documentElement.scrollWidth, page: document.documentElement.clientWidth,
     };
@@ -4713,7 +4780,7 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     for (const d of L.dates) expect(gap(b, d), `${what} and the date ${JSON.stringify(d)}`).toBeGreaterThan(2);
   };
 
-  test("on a wide window the owner's sketches stand left of the timeline where they put them, each one their own drawing in the period's ink, every label in the one hand", async ({ page }) => {
+  test("on a wide window the owner's sketches stand left of the timeline where they put them, 4 cm lower, each one their own drawing in the period's ink, every label in the one hand", async ({ page }) => {
     await open(page, { width: 1920 });
     const L = await layout(page);
     const info = JSON.stringify(L);
@@ -4721,6 +4788,8 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     expect(L.sk.hidden).toBe("true");
     expect(L.sk.events).toBe("none");
     expect(L.wide, "no sideways scrolling").toBe(L.page);
+    // all of them 4 cm lower than in the owner's file
+    expect(Math.abs(L.skTop - L.we.y - DOWN), info).toBeLessThan(0.6);
     // each drawing is a mask made from the owner's own picture, and loads
     for (const m of L.masks) expect(m.image, m.sel).toContain(MASKS[m.sel]);
     const loaded = await page.evaluate(async (files) => Promise.all(files.map(async (f) => {
@@ -4738,34 +4807,52 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
       const at = { x: m.box.x - L.we.x, y: m.box.y - L.we.y, w: m.box.w, h: m.box.h };
       for (const k of ["x", "y", "w", "h"]) expect(Math.abs(at[k] - p[k]), `${m.sel} ${k}: ${JSON.stringify(at)}`).toBeLessThanOrEqual(6);
     }
-    // in the period's ink, the blue log curves blue, the strike red and the
-    // check green
-    const want = { ".ws-logs-blue": "blue", ".ws-strike": "red", ".ws-check": "green" };
+    // in the period's ink, the blue log curves blue and the check green
+    const want = { ".ws-logs-blue": "blue", ".ws-check": "green" };
     for (const m of L.masks) expect(m.bg, m.sel).toBe(L.inks[want[m.sel] || "ink"]);
-    // the labels: the owner's words, in one hand (Ubuntu Sans Italic) and ink
+    // the labels: the owner's words, in one hand (Kalam) and ink
     expect(L.labels.map((l) => l.text)).toEqual(LABELS);
     for (const l of L.labels) {
-      expect(l.font, l.text).toMatch(/^"?Ubuntu Sans"?,/);
-      expect(l.style, l.text).toBe("italic");
-      expect(l.weight, l.text).toBe("560");
+      expect(l.font, l.text).toMatch(/^"?Kalam"?,/);
+      expect(l.style, l.text).toBe("normal");
+      expect(l.weight, l.text).toBe("400");
       expect(l.color, l.text).toBe(L.inks.ink);
       clear(l.box, L, l.text);
     }
-    expect(await page.evaluate(() => document.fonts.check('italic 560 20px "Ubuntu Sans"'))).toBe(true);
-    expect(await page.evaluate(() => Array.from(document.fonts).some((f) => f.family.replace(/"/g, "") === "Ubuntu Sans" && f.status === "loaded"))).toBe(true);
-    // the sandstone note: "Clean sandstone" struck through, "Shaly
-    // sandstone" ticked, the last job's words beside it
-    const label = (t) => L.labels.find((l) => l.text === t).box;
-    const clean = label("Clean sandstone"), shaly = label("Shaly sandstone");
-    const strike = L.masks.find((m) => m.sel === ".ws-strike").box, check = L.masks.find((m) => m.sel === ".ws-check").box;
+    expect(await page.evaluate(() => document.fonts.check('400 20px "Kalam"'))).toBe(true);
+    expect(await page.evaluate(() => Array.from(document.fonts).some((f) => f.family.replace(/"/g, "") === "Kalam" && f.status === "loaded"))).toBe(true);
+    // the ammonite's name lies at only about 10 degrees, under it
+    expect(Math.abs(L.ammTurn - 10), info).toBeLessThan(1);
+    const label = (t) => L.labels.find((l) => l.text === t);
+    const ammName = label("Ammonitt (Index Fossil)").box, ammShell = L.masks.find((m) => m.sel === ".ws-ammonite").box;
+    expect(ammName.y + ammName.h / 2, info).toBeGreaterThan(ammShell.y + ammShell.h / 2);
+    // the sandstone note, small: "Clean sandstone" struck through with one
+    // thick red line that the words show through, "Shaly sandstone"
+    // ticked, under the well logs
+    const clean = label("Clean sandstone").box, shaly = label("Shaly sandstone").box;
+    for (const t of ["Clean sandstone", "Shaly sandstone"]) {
+      expect(label(t).size, t).toBeLessThan(22);
+      expect(label(t).size, t).toBeLessThan(label("Ekofisk Field").size);
+    }
+    const strike = L.strike.box, check = L.masks.find((m) => m.sel === ".ws-check").box;
+    expect(L.strikes).toBe(1);
+    expect(L.strike.image, "a plain line, no pencil strokes").toBe("none");
+    expect(L.strike.bg).toBe(L.inks.red);
+    expect(L.strike.opacity, "see-through").toBeLessThan(0.8);
+    expect(L.strike.opacity).toBeGreaterThan(0.3);
+    expect(strike.h, "thick").toBeGreaterThanOrEqual(3.5);
+    expect(strike.h).toBeLessThan(0.4 * clean.h);
+    clear(strike, L, "the strike");
     expect(Math.min(strike.r, clean.r) - Math.max(strike.x, clean.x), "the strike runs across the words").toBeGreaterThan(0.9 * clean.w);
     expect(strike.y + strike.h / 2).toBeGreaterThan(clean.y + 0.25 * clean.h);
     expect(strike.y + strike.h / 2).toBeLessThan(clean.y + 0.75 * clean.h);
     expect(check.x, "the check follows the words").toBeGreaterThan(shaly.r - 4);
-    expect(check.x).toBeLessThan(shaly.r + 40);
+    expect(check.x).toBeLessThan(shaly.r + 24);
     expect(check.y + check.h / 2).toBeGreaterThan(shaly.y);
     expect(check.y + check.h / 2).toBeLessThan(shaly.b);
-    expect(Math.abs(shaly.b - L.lastText), "beside the last job").toBeLessThan(80);
+    const logs = L.masks.find((m) => m.sel === ".ws-logs").box;
+    expect(clean.y, "under the well logs").toBeGreaterThan(logs.b);
+    expect(clean.y - logs.b).toBeLessThan(140);
     // each drawing shows its lines, not a block of colour: some of its box
     // is inked, most of it is not
     // (each in view in turn, with and without the sketches)

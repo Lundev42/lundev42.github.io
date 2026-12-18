@@ -2822,6 +2822,29 @@
     .geo-swell-lit { fill: var(--surf-top); }
     .geo-swell-glint { fill: var(--surf-lit); }
     .geo-swell-foam { fill: var(--surf-foam); }
+    .geo-surf-far-b { fill: var(--surf-far); }
+    /* each row of the far sea drifts to the right, a whole repeat of its
+       waves at a time, the far ones slower, and rises and falls a little, a
+       beat after the one beyond it; the copy of the nearest rows in the
+       waves' band (-b) moves with them. The browser moves them itself,
+       without drawing them again (subsurface.js sets their numbers) */
+    .geo-swell,
+    .geo-swell-b {
+      animation: geo-row-drift var(--row-t) linear infinite, geo-row-bob 4.488s cubic-bezier(0.37, 0, 0.63, 1) var(--row-ph) infinite alternate;
+    }
+    @keyframes geo-row-drift {
+      from { transform: translateX(0); }
+      to { transform: translateX(var(--row-L)); }
+    }
+    @keyframes geo-row-bob {
+      from { translate: 0 calc(-1 * var(--row-bob)); }
+      to { translate: 0 var(--row-bob); }
+    }
+    .geo-scene:not(.is-visible) .geo-swell,
+    .geo-scene:not(.is-visible) .geo-swell-b { animation-play-state: paused; }
+    /* (the water's band under the waves, set each frame, on a layer of its
+       own: the browser then draws only it again, not all round it) */
+    .geo-band { will-change: transform; }
     .geo-horizon { fill: none; stroke: var(--horizon); stroke-opacity: 0.5; stroke-width: 1; }
     .geo-crest use { fill: none; stroke: var(--crest); stroke-width: 1.1; stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; }
     .geo-sea-water { fill: url(#geo-sea-depth); }
@@ -3031,7 +3054,7 @@
       .geo-oil, .geo-owc, .geo-oil-labels, .geo-bit, .geo-shoe, .geo-td,
       .geo-scene.is-drilling .geo-pipe-wall,
       .geo-scene.is-drilling .geo-pipe-bore { transition: none; }
-      .geo-flame, .geo-flame-core, .geo-flare-glow { animation: none; }
+      .geo-flame, .geo-flame-core, .geo-flare-glow, .geo-swell, .geo-swell-b { animation: none; }
     }
 
     /* the deep part on down behind Ta kontakt, its own drawing behind its
@@ -3710,7 +3733,8 @@
     .work-sketches {
       position: absolute;
       z-index: -1;
-      top: 0;
+      /* (4 cm lower than the owner first put them, at their ask) */
+      top: 4cm;
       /* from 6 px inside the window's left edge to just right of the
          dates, at most as wide as on a 1920 px window */
       left: calc(606px - 50vw);
@@ -3728,9 +3752,16 @@
     .work-sketches .ws {
       --u: calc(100cqw / 410);
       position: absolute;
-      right: calc(var(--r) * var(--u));
+      right: calc(var(--r) * var(--u) + var(--nudge, 0px));
       top: calc(var(--t) * 1px + var(--dt, 0) * var(--u));
       opacity: var(--sketch-a);
+    }
+
+    /* (beside the last dates, the well logs and their names keep clear of
+       the dates' words on a narrower window: moved left together, only as
+       far as they would reach into them) */
+    .work-sketches .ws-by-date {
+      --nudge: max(0px, 36px - 48.9 * var(--u));
     }
 
     .work-sketches .ws-m {
@@ -3743,9 +3774,9 @@
 
     .work-sketches .ws-t {
       margin: 0;
-      font-family: 'Ubuntu Sans', 'Inter', system-ui, sans-serif;
-      font-style: italic;
-      font-weight: 560;
+      font-family: 'Kalam', 'Inter', system-ui, sans-serif;
+      font-style: normal;
+      font-weight: 400;
       font-size: calc(var(--f) * var(--u));
       line-height: calc(var(--lh, var(--f)) * var(--u));
       letter-spacing: 0;
@@ -3766,8 +3797,15 @@
     .ws-logs-blue { --m: url(assets/img/sketches/well-logs-blue.webp); }
     .work-sketches .ws-logs-blue { background: var(--sketch-blue); }
     .ws-ammonite { --m: url(assets/img/sketches/ammonite.webp); }
-    .ws-strike { --m: url(assets/img/sketches/strike.svg); }
-    .work-sketches .ws-strike { background: var(--sketch-red); }
+    /* (the sandstone that is not: struck through with one thick red line,
+       a marker's, that the words show through) */
+    .work-sketches .ws-strike {
+      width: calc(var(--w) * var(--u));
+      height: calc(var(--h) * var(--u));
+      border-radius: calc(var(--h) * var(--u));
+      background: var(--sketch-red);
+      opacity: 0.55;
+    }
     .ws-check { --m: url(assets/img/sketches/check.svg); }
     .work-sketches .ws-check { background: var(--sketch-green); }
 
@@ -3786,14 +3824,16 @@
       height: auto;
     }
 
+    /* (its name turned back, to lie at only 10 degrees, and a little
+       lower, clear of the shell) */
     .work-sketches .ws-amm .ws-t {
       position: absolute;
       left: 50%;
-      top: calc(37 * var(--u));
+      top: calc(42 * var(--u));
       --f: 9;
       --lh: 9.4;
       text-align: center;
-      transform: translateX(-50%);
+      transform: translateX(-50%) rotate(-13.6deg);
     }
 
     @media (max-width: 1599px) {
@@ -5784,16 +5824,16 @@
                 <span class="ws ws-amm" style="--r: 63.75; --t: 150.6"><span class="ws-m ws-ammonite"></span><span class="ws-t">Ammonitt<br>(Index Fossil)</span></span>
                 <span class="ws ws-m ws-bit" style="--r: 251.5; --t: 575; --w: 125.1; --h: 139.3"></span>
                 <span class="ws ws-t" style="--r: 139.9; --t: 575; --dt: -22.8; --f: 23; --lh: 32.5">Borekrone<br>12¼" PDC bit</span>
-                <span class="ws ws-m ws-logs" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
-                <span class="ws ws-m ws-logs-blue" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
-                <span class="ws ws-t ws-turn" style="--r: 59.1; --t: 726.8; --dt: 3.8; --f: 17; --rot: 11.2deg">Petrofysiske logger / CPI</span>
-                <span class="ws ws-t ws-turn" style="--r: 189.3; --t: 726.8; --dt: 39.3; --f: 9.6; --rot: 11.2deg">Gamma Ray</span>
-                <span class="ws ws-t ws-turn" style="--r: 138.7; --t: 726.8; --dt: 51.8; --f: 9.6; --rot: 11.2deg">Resistivity</span>
-                <span class="ws ws-t ws-turn" style="--r: 95.3; --t: 726.8; --dt: 62.9; --f: 9.6; --rot: 11.2deg">RHOB</span>
-                <span class="ws ws-t" style="--r: 114.8; --t: 996.6; --f: 39.5; --lh: 33.6">Clean sandstone</span>
-                <span class="ws ws-m ws-strike" style="--r: 110.4; --t: 996.6; --dt: 8.4; --w: 296; --h: 21.7"></span>
-                <span class="ws ws-t" style="--r: 119; --t: 996.6; --dt: 33.6; --f: 39.5; --lh: 33.6">Shaly sandstone</span>
-                <span class="ws ws-m ws-check" style="--r: 76; --t: 996.6; --dt: 41.4; --w: 27.2; --h: 23.3"></span>
+                <span class="ws ws-by-date ws-m ws-logs" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
+                <span class="ws ws-by-date ws-m ws-logs-blue" style="--r: 48.9; --t: 726.8; --w: 221.5; --h: 199.2"></span>
+                <span class="ws ws-by-date ws-t ws-turn" style="--r: 59.1; --t: 726.8; --dt: 3.8; --f: 17; --rot: 11.2deg">Petrofysiske logger / CPI</span>
+                <span class="ws ws-by-date ws-t ws-turn" style="--r: 189.3; --t: 726.8; --dt: 39.3; --f: 9.6; --rot: 11.2deg">Gamma Ray</span>
+                <span class="ws ws-by-date ws-t ws-turn" style="--r: 138.7; --t: 726.8; --dt: 51.8; --f: 9.6; --rot: 11.2deg">Resistivity</span>
+                <span class="ws ws-by-date ws-t ws-turn" style="--r: 95.3; --t: 726.8; --dt: 62.9; --f: 9.6; --rot: 11.2deg">RHOB</span>
+                <span class="ws ws-t" style="--r: 190.7; --t: 996.6; --dt: 15.6; --f: 21; --lh: 18">Clean sandstone</span>
+                <span class="ws ws-strike" style="--r: 186.7; --t: 996.6; --dt: 24; --w: 152.3; --h: 4.6"></span>
+                <span class="ws ws-t" style="--r: 193.2; --t: 996.6; --dt: 33.6; --f: 21; --lh: 18">Shaly sandstone</span>
+                <span class="ws ws-m ws-check" style="--r: 170.3; --t: 996.6; --dt: 37.8; --w: 14.5; --h: 12.4"></span>
               </div>
             </div>
 
