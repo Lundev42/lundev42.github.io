@@ -2093,7 +2093,7 @@ test.describe("Mountain names over the About picture", () => {
 
     await caption.click();
     await expect(caption).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("#om-meg .peak-group-name")).toHaveText(["Odles / Geisler", "Tre Cime di Lavaredo", "Cinque Torri"]);
+    await expect(page.locator("#om-meg .peak-group-name")).toHaveText(["Geisler Peaks (Odle Group)", "Tre Cime di Lavaredo", "Cinque Torri"]);
     for (const g of Object.keys(GROUPS)) {
       await expect(page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-title`)).toHaveText(GROUPS[g]);
       await expect(page.locator(`#om-meg .peak-group[data-group="${g}"] .peak-group-name`)).toBeVisible();
@@ -2483,7 +2483,7 @@ test.describe("Mountain names over the About picture", () => {
     await page.click(".lang-toggle");
     await expect(page.locator("#om-meg .scene-caption")).toHaveText("The Dolomites, Italy");
     await expect(page.locator("#om-meg .scene-caption")).toHaveAttribute("aria-label", "The Dolomites, Italy: show the mountain names");
-    await expect(page.locator('#om-meg .peak-group[data-group="odle"] .peak-group-name')).toHaveText("Odles Group / Geisler Peaks");
+    await expect(page.locator('#om-meg .peak-group[data-group="odle"] .peak-group-name')).toHaveText("Geisler Peaks (Odle Group)");
     await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak-alt').nth(1)).toHaveText("2999 m");
   });
 
