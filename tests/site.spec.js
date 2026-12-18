@@ -4709,19 +4709,20 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     ".ws-map": "ekofisk-map.webp", ".ws-core": "core-sample.webp", ".ws-ammonite": "ammonite.webp", ".ws-bit": "pdc-bit.webp",
     ".ws-logs": "well-logs.webp", ".ws-logs-blue": "well-logs-blue.webp", ".ws-check": "check.svg",
   };
-  const LABELS = ["Ekofisk Field", "Kjerneprøve / Core Sample #4", "Ammonitt (Index Fossil)", "Borekrone 12¼\" PDC bit",
+  const LABELS = ["Ekofisk Field", "Petrel.exe", "Kjerneprøve / Core Sample #4", "Ammonitt (Index Fossil)", "Borekrone 12¼\" PDC bit",
     "Petrofysiske logger / CPI", "Gamma Ray", "Resistivity", "RHOB", "Clean sandstone", "Shaly sandstone"];
-  // 4 cm (151.2 px): how much lower than in the owner's own file they stand,
-  // at the owner's ask (2026-12-18)
-  const DOWN = 151.18;
+  // how much lower than in the owner's own file they stand (px), at the
+  // owner's ask (2026-12-18): their top, the Ekofisk Field's name, level
+  // with the first job's title
+  const DOWN = 60;
   // where the owner put each drawing in their own file (a 1920 px window):
-  // its box from the top left of the timeline (Jobberfaring's jobs), 4 cm
+  // its box from the top left of the timeline (Jobberfaring's jobs), DOWN
   // lower. (The sandstone note's check: made smaller with the note, at the
   // owner's ask, about the note's middle.)
   const PLACED = {
     ".ws-map": { x: -335.7, y: 50.1 + DOWN, w: 243.1, h: 464.9 }, ".ws-core": { x: -72.5, y: 234.5 + DOWN, w: 120.7, h: 180.6 },
     ".ws-bit": { x: -324.6, y: 575 + DOWN, w: 125.1, h: 139.3 }, ".ws-logs": { x: -218.4, y: 726.8 + DOWN, w: 221.5, h: 199.2 },
-    ".ws-check": { x: -131, y: 1185.2, w: 14.4, h: 12.3 },
+    ".ws-check": { x: -123.4, y: 1094.3, w: 15.7, h: 13.5 },
   };
 
   async function open(page, { width, theme = "devonian", height = 1000 } = {}) {
@@ -4748,6 +4749,8 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     const amm = sk.querySelector(".ws-amm");
     return {
       we: { x: we.left, y: we.top }, inks, skTop: sk.getBoundingClientRect().top,
+      // (the first job's title)
+      title: box(document.querySelector("#bakgrunn .work-experience .timeline-entry .job-title")),
       // (the dates' words, and the timeline's line through its rings)
       dates: Array.from(document.querySelectorAll("#bakgrunn .work-experience .timeline-date")).map((e) => {
         const rg = document.createRange(); rg.selectNodeContents(e); return box(rg);
@@ -4780,7 +4783,7 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     for (const d of L.dates) expect(gap(b, d), `${what} and the date ${JSON.stringify(d)}`).toBeGreaterThan(2);
   };
 
-  test("on a wide window the owner's sketches stand left of the timeline where they put them, 4 cm lower, each one their own drawing in the period's ink, every label in the one hand", async ({ page }) => {
+  test("on a wide window the owner's sketches stand left of the timeline where they put them, their top level with the first job's title, each one their own drawing in the period's ink, every label in the one hand", async ({ page }) => {
     await open(page, { width: 1920 });
     const L = await layout(page);
     const info = JSON.stringify(L);
@@ -4788,8 +4791,14 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     expect(L.sk.hidden).toBe("true");
     expect(L.sk.events).toBe("none");
     expect(L.wide, "no sideways scrolling").toBe(L.page);
-    // all of them 4 cm lower than in the owner's file
+    // all of them lower than in the owner's file, their top (the Ekofisk
+    // Field's name) level with the first job's title, and nothing of them
+    // over it
     expect(Math.abs(L.skTop - L.we.y - DOWN), info).toBeLessThan(0.6);
+    const topName = L.labels.find((l) => l.text === "Ekofisk Field").box;
+    expect(topName.y, info).toBeGreaterThanOrEqual(L.title.y - 2);
+    expect(topName.y, info).toBeLessThanOrEqual(L.title.b);
+    for (const b of [...L.masks.map((m) => m.box), ...L.labels.map((l) => l.box)]) expect(b.y, info).toBeGreaterThanOrEqual(topName.y - 1);
     // each drawing is a mask made from the owner's own picture, and loads
     for (const m of L.masks) expect(m.image, m.sel).toContain(MASKS[m.sel]);
     const loaded = await page.evaluate(async (files) => Promise.all(files.map(async (f) => {
@@ -4826,12 +4835,16 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     const label = (t) => L.labels.find((l) => l.text === t);
     const ammName = label("Ammonitt (Index Fossil)").box, ammShell = L.masks.find((m) => m.sel === ".ws-ammonite").box;
     expect(ammName.y + ammName.h / 2, info).toBeGreaterThan(ammShell.y + ammShell.h / 2);
-    // the sandstone note, small: "Clean sandstone" struck through with one
-    // thick red line that the words show through, "Shaly sandstone"
-    // ticked, under the well logs
+    // the core sample's name keeps well clear of the date 2024 beside it
+    const core = label("Kjerneprøve / Core Sample #4").box;
+    for (const d of L.dates) expect(gap(core, d), `the core's name and ${JSON.stringify(d)}`).toBeGreaterThan(20);
+    // the sandstone note, small (a little over half its first size):
+    // "Clean sandstone" struck through with one thick red line that the
+    // words show through, "Shaly sandstone" ticked, under the well logs
     const clean = label("Clean sandstone").box, shaly = label("Shaly sandstone").box;
     for (const t of ["Clean sandstone", "Shaly sandstone"]) {
-      expect(label(t).size, t).toBeLessThan(22);
+      expect(label(t).size, t).toBeGreaterThan(22);
+      expect(label(t).size, t).toBeLessThan(25);
       expect(label(t).size, t).toBeLessThan(label("Ekofisk Field").size);
     }
     const strike = L.strike.box, check = L.masks.find((m) => m.sel === ".ws-check").box;
@@ -4889,7 +4902,7 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
   });
 
   test("on a narrower window the sketches are drawn smaller towards the timeline, each label kept by its drawing; under 1600 px and on a phone they are left out", async ({ page }) => {
-    const pairs = [["Ekofisk Field", ".ws-map"], ["Kjerneprøve / Core Sample #4", ".ws-core"], ["Ammonitt (Index Fossil)", ".ws-ammonite"],
+    const pairs = [["Ekofisk Field", ".ws-map"], ["Petrel.exe", ".ws-map"], ["Kjerneprøve / Core Sample #4", ".ws-core"], ["Ammonitt (Index Fossil)", ".ws-ammonite"],
       ["Borekrone 12¼\" PDC bit", ".ws-bit"], ["Petrofysiske logger / CPI", ".ws-logs"], ["Gamma Ray", ".ws-logs"], ["Resistivity", ".ws-logs"], ["RHOB", ".ws-logs"]];
     const sizes = {};
     for (const width of [1600, 1760, 1920, 2560]) {
