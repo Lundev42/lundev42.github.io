@@ -132,7 +132,9 @@ test.describe("Robustness", () => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
     await page.goto("/index.html");
+    // nothing lies over the front picture (scripts take that cover off again)
     await expect(page.locator("#hjem")).toHaveCSS("opacity", "1");
+    expect(await page.locator("#hjem").evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
     await expect(page.locator("#om-meg .section-inner")).toHaveCSS("opacity", "1");
     await ctx.close();
   });

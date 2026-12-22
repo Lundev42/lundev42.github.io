@@ -189,9 +189,49 @@
       }
     }
 
+    /* ── The front: the picture lifts off "Om meg" ──
+       The front picture and "Om meg" share one block, .front. The picture is
+       a sheet with a straight edge that lies on "Om meg": scrolling slides it
+       up and away, while the section under it stands still and is uncovered
+       from the mountains up (the owner's pick of six, 2026-12-22, "but i dont
+       want the curves on each side"). The section waits with its foot on the
+       window's lower edge. On a window too short for all of it the foot hangs
+       below that edge, so that its heading still comes out from under the
+       picture, just below the menu bar: --about-tuck is how much of its empty
+       top may stay above the window. site.js measures the section (--about-h)
+       and sets it going (.lifts). Without scripts, in print and for readers
+       who want less movement the two simply scroll one after the other. */
+    .front {
+      --about-tuck: 40px;
+      isolation: isolate;
+      /* A section that stands still cannot leave the block it is in. So the
+         block starts that much above the page (the picture stays at the
+         page's top), else the section would first have to scroll along until
+         its top is out of the window. */
+      display: flow-root;
+      margin-top: calc(-1 * var(--about-tuck));
+    }
+
+    .front > #hjem { margin-top: var(--about-tuck); }
+
+    /* (and only the block: not the whole page with it) */
+    #hovedinnhold { display: flow-root; }
+
+    @media (max-width: 768px) {
+      .front { --about-tuck: 0px; }
+    }
+
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .front.lifts #om-meg {
+        position: sticky;
+        bottom: min(0px, 100svh + var(--about-tuck) - var(--about-h));
+      }
+    }
+
     /* ── Hero section ── */
     #hjem {
       position: relative;
+      z-index: 2;
       text-align: center;
       justify-content: center;
       flex-direction: column;
@@ -200,7 +240,15 @@
       min-height: 100vh;
       min-height: 100svh;
       padding: 0;
+      /* the sheet's shadow on the section under it: 18 px down, 60 px soft.
+         It is wider than the window (57 px of spread, taken back upwards), so
+         that it is as dark at the window's sides as in the middle */
+      box-shadow: 0 -39px 60px 57px var(--sheet-shadow, rgba(0, 0, 0, 0.55));
     }
+
+    /* in Devon and Kvartær the shadow has the colour of the sky it falls on */
+    [data-theme="devonian"] #hjem { --sheet-shadow: rgba(44, 20, 6, 0.55); }
+    [data-theme="quaternary"] #hjem { --sheet-shadow: rgba(32, 44, 66, 0.5); }
 
     @media (max-width: 1200px) {
       #hjem {
@@ -208,13 +256,22 @@
       }
     }
 
-    .js #hjem {
-      opacity: 0;
-      transition: opacity var(--duration-layout) var(--ease-out-expo);
+    /* The picture fades in as the page opens: the page's own colour lies over
+       it and fades away. (The picture itself is never see-through, for "Om meg"
+       lies right behind it and would show.) */
+    .js #hjem::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      background: linear-gradient(to bottom, var(--air-top), var(--bg-primary) 820px);
+      pointer-events: none;
+      transition: opacity var(--duration-layout) var(--ease-out-expo), visibility 0s linear var(--duration-layout);
     }
 
-    .js #hjem.loaded {
-      opacity: 1;
+    .js #hjem.loaded::after {
+      opacity: 0;
+      visibility: hidden;
     }
 
     #hjem .hero-overlay {
@@ -340,7 +397,8 @@
        (generated below), so every period repaints the whole scene. Its sky
        is one smooth image per period that runs on far above the picture
        (the SVG may draw outside its box), darkening upwards, so the
-       atmosphere fills the section right up to its top edge. */
+       atmosphere fills the section right up to its top edge. In Devon the
+       open sky is a picture of its own (.about-sky). */
     /* "Om meg" in the menu scrolls the section's top edge to the very top
        of the window, under the see-through menu bar, so the whole picture
        down to the caption in its corner fits on screen */
@@ -393,6 +451,37 @@
       overflow: visible;
       pointer-events: none;
     }
+
+    /* Devon: a golden evening sky with clouds, from the section's top edge
+       down to the horizon, behind the mountains. Sky and clouds come from the
+       picture of the same mountains at sunset that the owner sent (2026-12-22:
+       "Extend the yellowish thing background light to the top ... add some of
+       the clouds ... keep the mountains as they are dont edit them"), made
+       larger and carried on upwards. The gradient is its average colour, for
+       the moment before it has loaded. */
+    #om-meg .about-sky { display: none; }
+    [data-theme="devonian"] #om-meg .about-sky {
+      display: block;
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 calc(max(var(--scene-h), var(--scene-min-h, 0px)) * 0.42);
+      background:
+        url("assets/img/about/sky-gold.webp") 50% top / cover no-repeat,
+        linear-gradient(to bottom, #d49d6e, #e4b079 20%, #edc590 45%, #eabd86 65%, #f1c786);
+      pointer-events: none;
+    }
+    /* The scene's own sky stays just behind the land, cut along its outline:
+       it shines through the hairlines between the shapes, and with it there
+       every pixel of the mountains is as it was. (Percentages of the sky
+       image's box. To be measured again if the land's outline changes.) */
+    [data-theme="devonian"] .about-scene .sky-devonian {
+      clip-path: polygon(0 100%, 0% 92.56%, 0.24% 92.536%, 0.87% 92.608%, 1.08% 92.656%, 1.5% 92.704%, 1.71% 92.752%, 2.34% 92.824%, 2.97% 92.824%, 3.39% 92.776%, 3.6% 92.776%, 3.81% 92.752%, 4.02% 92.704%, 4.23% 92.704%, 4.45% 92.656%, 4.66% 92.584%, 4.87% 92.536%, 5.08% 92.56%, 5.92% 92.56%, 6.13% 92.512%, 6.34% 92.536%, 6.55% 92.584%, 6.97% 92.632%, 7.18% 92.632%, 7.81% 92.704%, 8.23% 92.8%, 8.86% 92.872%, 9.07% 92.872%, 9.28% 92.728%, 9.71% 92.488%, 9.92% 92.344%, 10.13% 92.056%, 10.34% 91.864%, 10.55% 91.552%, 10.76% 91.264%, 10.97% 91.024%, 11.18% 90.352%, 11.39% 89.992%, 11.6% 89.896%, 11.81% 89.824%, 12.02% 89.776%, 12.23% 89.776%, 12.44% 89.752%, 12.65% 89.776%, 12.86% 89.824%, 13.07% 89.824%, 13.28% 89.704%, 13.49% 89.608%, 13.7% 89.416%, 13.91% 89.344%, 14.12% 89.248%, 14.33% 89.224%, 14.76% 89.272%, 14.97% 89.368%, 15.18% 89.392%, 15.39% 89.44%, 15.6% 89.512%, 15.81% 89.632%, 16.23% 89.824%, 16.44% 89.896%, 16.65% 89.92%, 17.07% 90.064%, 17.49% 90.16%, 18.12% 90.232%, 18.33% 90.16%, 18.54% 89.968%, 18.75% 89.92%, 18.96% 90.04%, 19.17% 90.112%, 19.38% 90.28%, 19.59% 90.472%, 19.81% 90.496%, 20.02% 90.496%, 20.23% 90.136%, 20.44% 89.968%, 20.65% 89.728%, 20.86% 89.416%, 21.07% 89.44%, 21.49% 89.776%, 21.7% 89.848%, 21.91% 89.848%, 22.12% 89.728%, 22.33% 89.152%, 22.54% 88.792%, 22.75% 88.696%, 22.96% 88.744%, 23.17% 88.768%, 23.38% 88.888%, 23.59% 88.96%, 23.8% 89.104%, 24.01% 89.2%, 24.22% 89.224%, 24.43% 89.32%, 24.86% 89.32%, 25.07% 89.416%, 25.28% 89.56%, 25.49% 89.752%, 25.7% 89.896%, 25.91% 89.968%, 26.33% 90.256%, 26.54% 90.544%, 26.75% 90.736%, 26.96% 90.952%, 27.17% 91.264%, 27.38% 91.384%, 27.59% 91.384%, 28.22% 91.312%, 28.43% 91.312%, 28.85% 91.36%, 29.27% 91.36%, 29.48% 91.408%, 29.69% 91.432%, 29.91% 91.48%, 30.33% 91.528%, 30.54% 91.576%, 31.38% 91.864%, 31.59% 91.864%, 32.01% 91.816%, 32.43% 91.816%, 32.85% 91.768%, 33.06% 91.768%, 33.27% 91.792%, 33.48% 91.888%, 33.69% 91.96%, 33.9% 92.08%, 34.11% 92.128%, 34.53% 92.128%, 34.74% 92.2%, 34.96% 92.296%, 35.17% 92.368%, 35.38% 92.392%, 35.59% 92.44%, 35.8% 92.44%, 36.01% 92.416%, 36.43% 92.416%, 36.85% 92.464%, 37.27% 92.464%, 37.48% 92.392%, 38.11% 92.248%, 38.32% 92.224%, 38.53% 92.32%, 38.74% 92.344%, 38.95% 92.344%, 39.16% 92.224%, 39.37% 92.224%, 39.58% 92.272%, 39.79% 92.296%, 40.43% 92.296%, 40.64% 92.344%, 40.85% 92.416%, 41.06% 92.584%, 41.27% 92.704%, 41.48% 92.8%, 41.69% 92.92%, 41.9% 92.944%, 42.11% 92.944%, 42.32% 92.824%, 42.53% 92.92%, 42.74% 93.04%, 42.95% 93.136%, 43.16% 93.256%, 43.37% 93.328%, 43.79% 93.328%, 44% 93.376%, 44.42% 93.376%, 44.84% 93.472%, 45.06% 93.544%, 45.27% 93.568%, 45.48% 93.568%, 45.69% 93.544%, 45.9% 93.496%, 46.53% 93.496%, 46.74% 91.912%, 46.95% 91.768%, 47.37% 91.72%, 47.58% 91.672%, 47.79% 91.552%, 48% 91.504%, 48.21% 91.504%, 48.42% 91.408%, 48.63% 91.168%, 48.84% 90.712%, 49.05% 90.664%, 49.26% 90.856%, 49.47% 90.88%, 49.68% 90.88%, 49.89% 90.76%, 50.11% 90.76%, 50.53% 90.376%, 50.74% 90.304%, 50.95% 90.256%, 51.16% 90.496%, 51.37% 90.856%, 51.58% 91.648%, 51.79% 92.32%, 52% 92.272%, 52.42% 91.312%, 52.63% 91.144%, 52.84% 90.904%, 53.05% 90.76%, 53.26% 90.592%, 53.47% 90.376%, 53.68% 90.28%, 54.1% 89.992%, 54.31% 89.776%, 54.52% 89.632%, 54.94% 89.488%, 55.16% 89.2%, 55.58% 89.008%, 55.79% 88.936%, 56% 88.816%, 56.21% 88.768%, 56.42% 88.816%, 56.63% 88.84%, 56.84% 88.936%, 57.05% 89.176%, 57.26% 89.44%, 57.47% 89.8%, 57.68% 89.824%, 57.89% 89.8%, 58.1% 90.28%, 58.31% 90.4%, 58.52% 90.664%, 58.73% 91.072%, 58.94% 91.408%, 59.15% 92.008%, 59.36% 92.656%, 59.57% 92.656%, 59.78% 92.536%, 59.99% 92.128%, 60.21% 91.912%, 60.42% 91.744%, 60.63% 91.6%, 60.84% 91.432%, 61.05% 91.36%, 61.26% 91.168%, 61.47% 91.096%, 61.68% 91%, 61.89% 90.592%, 62.31% 90.448%, 62.52% 90.352%, 62.73% 90.304%, 62.94% 90.304%, 63.15% 90.4%, 63.57% 90.544%, 63.78% 90.64%, 64.41% 91.072%, 64.62% 91.288%, 64.83% 91.312%, 65.04% 91.36%, 65.26% 91.504%, 65.47% 91.696%, 65.68% 91.84%, 65.89% 92.056%, 66.1% 92.32%, 66.31% 92.824%, 66.52% 92.992%, 66.73% 93.136%, 66.94% 93.376%, 67.15% 93.496%, 67.36% 93.52%, 67.57% 93.52%, 67.78% 93.424%, 67.99% 93.904%, 68.2% 94%, 68.41% 94.192%, 68.83% 94.192%, 69.04% 94.12%, 69.46% 94.024%, 69.67% 94.048%, 69.88% 94.048%, 70.09% 93.976%, 70.31% 93.832%, 70.52% 93.76%, 70.73% 93.664%, 70.94% 93.664%, 71.15% 93.64%, 71.36% 93.592%, 71.57% 93.496%, 71.78% 93.496%, 71.99% 93.52%, 72.2% 93.568%, 72.41% 93.664%, 72.62% 93.736%, 73.04% 93.832%, 73.46% 93.832%, 73.88% 93.736%, 74.09% 93.736%, 74.3% 93.784%, 74.72% 93.928%, 74.93% 93.976%, 75.14% 94.048%, 75.36% 94.192%, 75.57% 94.288%, 76.2% 94.36%, 76.41% 94.36%, 76.62% 94.336%, 77.46% 94.144%, 77.67% 94.072%, 77.88% 93.976%, 78.09% 94.024%, 78.3% 94.096%, 78.72% 94.192%, 79.14% 94.192%, 79.35% 94.12%, 79.56% 94.192%, 79.77% 94.288%, 79.98% 94.312%, 81.25% 94.312%, 81.46% 94.336%, 81.67% 94.336%, 81.88% 94.048%, 82.09% 93.664%, 82.3% 93.424%, 82.72% 93.376%, 83.14% 93.28%, 83.35% 93.256%, 83.56% 93.304%, 83.77% 93.88%, 83.98% 94.288%, 84.19% 94.336%, 84.4% 94.336%, 84.61% 93.88%, 84.82% 93.712%, 85.03% 93.712%, 85.24% 93.688%, 85.46% 93.568%, 85.67% 93.544%, 86.09% 93.592%, 86.3% 93.64%, 86.51% 93.904%, 86.93% 93.904%, 87.14% 94%, 87.35% 94.072%, 87.56% 94.168%, 87.77% 94.24%, 88.19% 94.24%, 88.4% 92.2%, 88.61% 92.08%, 88.82% 91.84%, 89.03% 91.552%, 89.24% 91.312%, 89.87% 91.024%, 90.08% 91%, 90.29% 91%, 90.5% 90.976%, 90.72% 90.976%, 91.14% 91.024%, 91.56% 91.12%, 92.4% 91.12%, 92.82% 91.216%, 93.03% 91.288%, 93.24% 91.408%, 93.45% 91.504%, 93.66% 91.624%, 93.87% 91.912%, 94.08% 93.352%, 94.29% 93.784%, 94.5% 93.904%, 94.71% 93.952%, 95.13% 93.952%, 95.34% 94%, 95.55% 94.072%, 95.98% 94.12%, 96.82% 94.12%, 97.03% 94.144%, 97.24% 94.144%, 97.45% 94.192%, 97.66% 94.264%, 97.87% 94.288%, 98.29% 94.288%, 98.5% 94.24%, 98.71% 94.216%, 98.92% 94.144%, 99.13% 94.096%, 99.34% 94%, 99.55% 94%, 99.76% 94.024%, 100% 94.024%, 100% 100%);
+    }
+    /* dark words on that bright sky, and the portrait's shadow in its brown
+       (black turns green on the gold) */
+    [data-theme="devonian"] #om-meg .text-col h2,
+    [data-theme="devonian"] #om-meg .text-col p { color: #2b1a0d; }
+    [data-theme="devonian"] #om-meg .profile-photo { box-shadow: 0 14px 40px rgba(92, 46, 12, 0.5); }
 
     /* The picture's foot fades away slowly into the page's own colour (the
        colour Bakgrunn starts on), eased so that neither end of the fade
@@ -700,6 +789,29 @@
     }
     [data-theme="quaternary"] #om-meg .peak-group-name:focus-visible {
       text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 12px var(--accent);
+    }
+
+    /* Devon's golden sky: the same, in warm dark brown, with a pale ridge line */
+    [data-theme="devonian"] #om-meg .peak-group-name,
+    [data-theme="devonian"] #om-meg .peak {
+      color: #2b1a0d;
+      text-shadow: 0 0 2px rgba(255, 240, 214, 0.95), 0 0 8px rgba(255, 240, 214, 0.8), 0 0 16px rgba(255, 240, 214, 0.5);
+    }
+    [data-theme="devonian"] #om-meg .peak-alt { color: rgba(43, 26, 13, 0.86); }
+    [data-theme="devonian"] #om-meg .peak-lead {
+      border-left-color: rgba(43, 26, 13, 0.75);
+      filter: drop-shadow(0 0 1.5px rgba(255, 240, 214, 0.8));
+    }
+    [data-theme="devonian"] #om-meg .peak-outline {
+      stroke: #fff3d8;
+      filter: drop-shadow(0 0 3px rgba(74, 36, 8, 0.7));
+    }
+    [data-theme="devonian"] #om-meg .peak-group-name::after {
+      background: var(--accent-strong);
+      box-shadow: none;
+    }
+    [data-theme="devonian"] #om-meg .peak-group-name:focus-visible {
+      text-shadow: 0 0 2px rgba(255, 240, 214, 0.95), 0 0 10px var(--accent-strong), 0 0 14px var(--accent-strong);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1663,7 +1775,7 @@
     }
     [data-theme="devonian"] #om-meg {
       /* Devon: the low golden sun of the owner's picture */
-      --atmo-beam: #fff1d2; --atmo-beams: 0.3; --atmo-shade: #6a2e1c; --atmo-shades: 0.16; --atmo-stars: 0.9;
+      --atmo-beam: #fff1d2; --atmo-beams: 0.3; --atmo-shade: #6a2e1c; --atmo-shades: 0.16; --atmo-stars: 0;
     }
     [data-theme="hadean"] #om-meg {
       /* Hadeikum: the light of molten rock */
@@ -1693,7 +1805,7 @@
        They stay above the highest tower and fade out towards the glow, and
        they keep away from the text column (its left edge is that of the
        section's content, at most 1200 px wide), so every letter keeps its
-       contrast. Not in the light period, and not on phones. */
+       contrast. Not on the light skies (Kvartær, Devon), and not on phones. */
     #om-meg .about-stars {
       --col-l: max(48px, 50% - 600px);
       position: absolute;
@@ -3868,6 +3980,10 @@
 
   <main id="hovedinnhold">
 
+    <!-- The front: the picture (Hero) is a sheet lying on "About me" and lifts
+         off it as the page scrolls -->
+    <div class="front">
+
     <!-- Hero -->
     <section id="hjem">
       <div class="hero-overlay"></div>
@@ -3882,6 +3998,8 @@
 
     <!-- About me -->
     <section id="om-meg">
+      <!-- Devon's golden sky with clouds, behind the mountains -->
+      <div class="about-sky" aria-hidden="true"></div>
       <!-- Background: the Dolomites picture (from the hand-off SVG, traced again
            by tools/about-scene.py into smooth, light paths), standing on the
            border to Bakgrunn. The colours come from the period CSS above. -->
@@ -5505,6 +5623,8 @@
         </div>
       </div>
     </section>
+
+    </div>
 
     <!-- Bakgrunn -->
     <section id="bakgrunn">

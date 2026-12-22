@@ -8,6 +8,15 @@ const STARSTEER_URL = "/starsteer.html";
 const COP2025_URL = "/conocophillips-2025.html";
 const COP2024_URL = "/conocophillips-2024.html";
 
+// The front picture lies on "Om meg" and lifts off it as the page scrolls
+// (.front in index.html), so from the top of the page nothing in that section
+// can be seen or clicked. This goes to where it rests: the picture gone, the
+// section's foot on the window's lower edge.
+const toAbout = (page) => page.evaluate(() => {
+  const foot = document.querySelector(".front").getBoundingClientRect().bottom + window.scrollY;
+  window.scrollTo({ top: Math.ceil(foot - window.innerHeight), behavior: "instant" });
+});
+
 test.describe("Bacheloroppgave section", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(BACHELOR_URL);
@@ -1414,6 +1423,195 @@ test.describe("About me photos", () => {
   });
 });
 
+// the owner, 2026-12-22, picking one of six transitions: "implement nr 2, but
+// i dont want the curves on each side": the front picture is a sheet with a
+// straight edge that slides up and off "Om meg", which stands still under it
+test.describe("The front picture lifts off About me", () => {
+  const PERIODS = ["hadean", "cambrian", "devonian", "cretaceous", "quaternary"];
+  const go = async (page, y) => {
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  // where the picture's edge and the section are, and what a reader sees in
+  // the window's first, middle and last column just above and below the edge
+  const look = (page) => page.evaluate(() => {
+    const hero = document.getElementById("hjem"), about = document.getElementById("om-meg");
+    const edge = hero.getBoundingClientRect().bottom, a = about.getBoundingClientRect(), w = document.documentElement.clientWidth;
+    const at = (x, y) => { const e = document.elementFromPoint(x, y); return e ? (hero.contains(e) ? "picture" : about.contains(e) ? "about" : "other") : "nothing"; };
+    const h2 = about.querySelector("h2"), r = h2.getBoundingClientRect(), nav = document.querySelector("nav").getBoundingClientRect().bottom;
+    return {
+      edge, top: a.top, bottom: a.bottom,
+      above: [1, w / 2, w - 2].map((x) => at(x, edge - 2)), below: [1, w / 2, w - 2].map((x) => at(x, edge + 2)),
+      heading: r.top >= nav && r.bottom <= window.innerHeight && [r.top + 1, r.bottom - 1].every((y) => h2.contains(document.elementFromPoint(r.left + 4, y))),
+    };
+  });
+
+  for (const [width, height] of [[1901, 945], [1440, 1000]]) {
+    test(`the section stands still under the picture until the picture has gone, and the picture's edge is straight (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE_URL);
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      await expect(page.locator("#hjem")).toHaveCSS("border-radius", "0px");
+      // from the first screen on, the section waits with its foot on the
+      // window's lower edge, and nothing of it shows
+      const first = await look(page);
+      expect(first.edge).toBe(height);
+      expect(Math.abs(first.bottom - height)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.getElementById("hjem").contains(document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 3)))).toBe(true);
+      const rest = await page.evaluate(() => document.querySelector(".front").getBoundingClientRect().bottom - window.innerHeight);
+      for (const part of [0.15, 0.4, 0.65, 0.85]) {
+        await go(page, Math.round(rest * part));
+        const r = await look(page);
+        const where = `${part}: ${JSON.stringify(r)}`;
+        expect(Math.abs(r.edge - (height - Math.round(rest * part))), where).toBeLessThanOrEqual(1);
+        expect(Math.abs(r.top - first.top), where).toBeLessThanOrEqual(1);
+        // straight across: picture above the edge and section below it, also
+        // in the very corners
+        expect(r.above, where).toEqual(["picture", "picture", "picture"]);
+        expect(r.below, where).toEqual(["about", "about", "about"]);
+      }
+      // the picture has gone just as the section is where the menu brings it
+      await go(page, rest);
+      const end = await look(page);
+      expect(Math.abs(end.bottom - height)).toBeLessThanOrEqual(1);
+      expect(end.heading, JSON.stringify(end)).toBe(true);
+      // and from there the page scrolls on as ever
+      await go(page, rest + 200);
+      expect(Math.abs((await look(page)).bottom - (height - 200))).toBeLessThanOrEqual(1);
+    });
+  }
+
+  // On a window shorter than the section its foot hangs below the window
+  // while it waits: with the foot on the window's edge the heading would be
+  // above the window at every scroll position, never to be seen.
+  for (const [width, height] of [[1366, 768], [1280, 640], [820, 700], [390, 844], [390, 664], [360, 560], [844, 390]]) {
+    test(`the heading comes out from under the picture on a short window, and no gap opens (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE_URL);
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      const hero = await page.evaluate(() => document.getElementById("hjem").offsetHeight);
+      let seen = false;
+      for (let y = 0; y <= hero + 60; y += Math.ceil(hero / 24)) {
+        await go(page, y);
+        const r = await look(page);
+        // the section always reaches up to the picture's edge or past it
+        expect(r.top, `${y}: ${JSON.stringify(r)}`).toBeLessThanOrEqual(Math.max(r.edge, 0) + 1);
+        seen = seen || r.heading;
+      }
+      expect(seen).toBe(true);
+      await go(page, hero);
+      expect((await look(page)).heading, "just as the picture has gone").toBe(true);
+    });
+  }
+
+  test("the first screen belongs to Hjem in the menu, although the section already lies under it", async ({ page }) => {
+    await page.setViewportSize({ width: 1901, height: 945 });
+    await page.goto(PAGE_URL);
+    const lit = page.locator("nav ul a.nav-active");
+    await expect(lit).toHaveAttribute("href", "#hjem");
+    await go(page, 300);
+    await page.waitForTimeout(150);
+    await expect(lit).toHaveAttribute("href", "#hjem");
+    await go(page, 900);
+    await page.waitForTimeout(150);
+    await expect(lit).toHaveAttribute("href", "#om-meg");
+  });
+
+  for (const [width, height] of [[1440, 1000], [1366, 768], [390, 664]]) {
+    test(`the keyboard brings the section out from under the picture (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE_URL);
+      const inAbout = () => page.evaluate(() => !!document.activeElement.closest("#om-meg"));
+      for (let i = 0; i < 25 && !(await inAbout()); i++) await page.keyboard.press("Tab");
+      expect(await inAbout()).toBe(true);
+      // what has the focus is in plain view, not under the picture
+      await expect.poll(() => page.evaluate(() => {
+        const r = document.activeElement.getBoundingClientRect();
+        return document.activeElement.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }), { timeout: 4000 }).toBe(true);
+    });
+  }
+
+  test("for readers who want less movement, and on paper, the two follow one another", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(PAGE_URL);
+    await go(page, 400);
+    const r = await look(page);
+    expect(Math.abs(r.top - r.edge)).toBeLessThanOrEqual(1);
+    await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+    await expect(page.locator("#om-meg")).toHaveCSS("position", "relative");
+  });
+
+  // "Om meg" lies right behind the picture: were the picture itself to fade
+  // in, the mountains would show through it for a moment
+  test("the picture is never see-through: the page's colour fades off it as the page opens", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__seen = [];
+      const tick = () => { const h = document.getElementById("hjem"); if (h) window.__seen.push(getComputedStyle(h).opacity); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+    await page.goto(PAGE_URL);
+    const cover = () => page.locator("#hjem").evaluate((el) => { const cs = getComputedStyle(el, "::after"); return [cs.opacity, cs.visibility, cs.pointerEvents].join(" "); });
+    await expect.poll(cover).toBe("0 hidden none");
+    expect(new Set(await page.evaluate(() => window.__seen))).toEqual(new Set(["1"]));
+  });
+
+  // "Extend the yellowish thing background light to the top ... add some of
+  // the clouds ... keep the mountains as they are dont edit them"
+  test("Devon has a golden evening sky with clouds from the section's top down behind the mountains, and dark words on it; the other periods keep their own skies", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1901, height: 945 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    const sky = page.locator("#om-meg .about-sky");
+    await expect(sky).toHaveAttribute("aria-hidden", "true");
+    const url = await sky.evaluate((el) => (getComputedStyle(el).backgroundImage.match(/url\("([^"]+)"\)/) || [])[1]);
+    expect(url).toMatch(/assets\/img\/about\/sky-gold\.webp$/);
+    const file = await request.get(url);
+    expect(file.status()).toBe(200);
+    expect((await file.body()).length).toBeLessThan(200 * 1024);
+    // it reaches from the top edge to well below the ridges
+    const r = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const s = box("#om-meg"), k = box("#om-meg .about-sky"), p = box("#om-meg .about-scene");
+      return { top: k.top - s.top, left: k.left - s.left, right: s.right - k.right, foot: k.bottom, horizon: p.top + p.height * 0.5 };
+    });
+    expect(Math.abs(r.top) + Math.abs(r.left) + Math.abs(r.right), JSON.stringify(r)).toBeLessThan(1);
+    expect(r.foot, JSON.stringify(r)).toBeGreaterThan(r.horizon);
+    // the scene's own evening-blue sky is kept only behind the land, where it
+    // shines through the hairlines between the shapes
+    await expect(page.locator("#om-meg .about-scene .sky-devonian")).toHaveCSS("clip-path", /^polygon\(/);
+    await toAbout(page);
+    await page.waitForTimeout(700);
+    const shot = (await page.screenshot()).toString("base64");
+    const spots = await page.evaluate(async (shot) => {
+      const pic = new Image();
+      pic.src = "data:image/png;base64," + shot;
+      await pic.decode();
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      ctx.canvas.width = pic.width;
+      ctx.canvas.height = pic.height;
+      ctx.drawImage(pic, 0, 0);
+      // open sky, from under the menu bar down to between the summits
+      return [[120, 90], [120, 300], [1750, 90], [1750, 380], [700, 420], [800, 560], [1400, 560]].map(([x, y]) => [x, y, ...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    }, shot);
+    for (const [x, y, red, green, blue] of spots) {
+      const say = `at ${x},${y}: ${red} ${green} ${blue}`;
+      expect(red, say).toBeGreaterThan(150);
+      expect(red, say).toBeGreaterThan(green);
+      expect(green, say).toBeGreaterThan(blue + 15);
+    }
+    await expect(page.locator("#om-meg .text-col h2")).toHaveCSS("color", "rgb(43, 26, 13)");
+    await expect(page.locator("#om-meg .text-col p").first()).toHaveCSS("color", "rgb(43, 26, 13)");
+    for (const theme of PERIODS) {
+      if (theme === "devonian") continue;
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await expect(sky, theme).toBeHidden();
+      await expect(page.locator(`#om-meg .about-scene .sky-${theme}`), theme).toHaveCSS("clip-path", "none");
+    }
+  });
+});
+
 test.describe("About me mountain background", () => {
   const VIEWPORTS = [[2560, 1080], [1920, 1080], [1440, 900], [1280, 800], [1024, 768], [820, 1180], [390, 844], [375, 667], [320, 568]];
   const PERIODS = ["hadean", "cambrian", "devonian", "cretaceous", "quaternary"];
@@ -1447,7 +1645,7 @@ test.describe("About me mountain background", () => {
   // mountains ... no colors on the mountains"
   test("the dusk has its light: soft beams across the sky behind the land and nothing drawn over the land, and stars in the dark of the sky but never behind the text", async ({ page }) => {
     await page.setViewportSize({ width: 1834, height: 1000 });
-    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "cretaceous"); } catch (e) {} });
     await page.goto(PAGE_URL);
     const scene = page.locator("#om-meg .about-scene");
     expect(await scene.locator(".atmo-back path.beam").count()).toBeGreaterThanOrEqual(8);
@@ -1461,7 +1659,8 @@ test.describe("About me mountain background", () => {
     expect(order[0]).toBeGreaterThanOrEqual(0);
     expect(order[0]).toBeLessThan(order[1]);
     expect(order[1]).toBe(order[2] - 1);
-    // stars: in the dark periods, none in the light one, none on phones
+    // stars: on the dark skies, none on the light ones (Kvartær, and Devon's
+    // golden evening), none on phones
     const stars = page.locator("#om-meg .about-stars");
     await expect(stars).toHaveAttribute("aria-hidden", "true");
     expect(parseFloat(await stars.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.3);
@@ -1475,7 +1674,7 @@ test.describe("About me mountain background", () => {
       const st = document.createElement("style");
       st.textContent = "#om-meg{background:#000!important}#om-meg::after{display:none!important}#om-meg .about-scene{visibility:hidden!important}#om-meg h2,#om-meg p,#om-meg a,#om-meg .scene-caption{visibility:hidden!important}";
       document.head.appendChild(st);
-      document.querySelector("#om-meg").scrollIntoView({ block: "start" });
+      window.scrollTo({ top: document.getElementById("hjem").offsetHeight, behavior: "instant" });
       const bs = [];
       document.querySelectorAll("#om-meg h2, #om-meg p").forEach((el) => { const rg = document.createRange(); rg.selectNodeContents(el); Array.from(rg.getClientRects()).forEach((b) => bs.push(b)); });
       return { l: Math.min(...bs.map((b) => b.left)) - 8, r: Math.max(...bs.map((b) => b.right)) + 8, t: Math.min(...bs.map((b) => b.top)) - 8, b: Math.max(...bs.map((b) => b.bottom)) + 8, stars: document.querySelector("#om-meg .about-stars").getBoundingClientRect().bottom };
@@ -1500,8 +1699,11 @@ test.describe("About me mountain background", () => {
     expect(lit.behind, JSON.stringify(lit)).toBe(0);
     expect(lit.beside, JSON.stringify(lit)).toBeGreaterThan(10);
     await page.evaluate(() => document.head.lastElementChild.remove());
-    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "quaternary"));
-    await expect(stars).toHaveCSS("opacity", "0");
+    for (const light of ["quaternary", "devonian"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), light);
+      await expect(stars).toHaveCSS("opacity", "0");
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "cretaceous"));
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(stars).toBeHidden();
   });
@@ -1605,6 +1807,7 @@ test.describe("About me mountain background", () => {
       await page.setViewportSize({ width, height });
       await page.goto(PAGE_URL);
       await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+      await toAbout(page);
       await page.waitForTimeout(700);
       const r = await page.evaluate(measure);
       // rests on the border and fills the width
@@ -1672,7 +1875,8 @@ test.describe("About me mountain background", () => {
         document.documentElement.setAttribute("data-theme", t);
         document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
       }, theme);
-      await page.locator("#om-meg .text-col").scrollIntoViewIfNeeded();
+      // the front picture just gone, the whole text in the window
+      await page.evaluate(() => window.scrollTo({ top: document.getElementById("hjem").offsetHeight, behavior: "instant" }));
       await page.waitForTimeout(700);
       // note the text colour and where the text sits, then hide the text and
       // check every pixel of the rendered scene and sky behind it
@@ -1736,6 +1940,7 @@ test.describe("About me mountain background", () => {
       await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, period);
       await page.goto(PAGE_URL);
       await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
+      await toAbout(page);
       const m = await page.evaluate(() => {
         const om = document.querySelector("#om-meg").getBoundingClientRect(), h2 = document.querySelector("#bakgrunn h2").getBoundingClientRect();
         const svg = document.querySelector("#om-meg .about-scene").getBoundingClientRect(), cap = document.querySelector("#om-meg .scene-caption").getBoundingClientRect();
@@ -2065,7 +2270,7 @@ test.describe("Course tables", () => {
 // is clicked.
 async function showNames(page) {
   const caption = page.locator("#om-meg .scene-caption");
-  await caption.scrollIntoViewIfNeeded();
+  await toAbout(page);
   await caption.click();
   await expect(caption).toHaveAttribute("aria-expanded", "true");
 }
@@ -2091,6 +2296,7 @@ test.describe("Mountain names over the About picture", () => {
     await expect(page.locator("#om-meg .peak-group-name:visible")).toHaveCount(0);
     await expect(page.locator("#om-meg .peak:visible")).toHaveCount(0);
 
+    await toAbout(page);
     await caption.click();
     await expect(caption).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#om-meg .peak-group-name")).toHaveText(["Geisler Peaks (Odle Group)", "Tre Cime di Lavaredo", "Cinque Torri"]);
@@ -2185,7 +2391,7 @@ test.describe("Mountain names over the About picture", () => {
       await page.goto(PAGE_URL);
       await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       const caption = page.locator("#om-meg .scene-caption");
-      await caption.scrollIntoViewIfNeeded();
+      await toAbout(page);
       await page.mouse.move(2, 2);
       await page.waitForTimeout(400);
       const look = await caption.evaluate((el) => {

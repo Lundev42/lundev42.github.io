@@ -200,6 +200,19 @@
     document.body.classList.remove("no-transition");
   });
 
+  /* ── Where "Om meg" belongs in the page ──
+     The front picture lifts off "Om meg" while that section stands still
+     under it (.front in index.html, position: sticky), so the section's own
+     box says where it waits, not where in the page it is. What the menu needs
+     is its resting place: it ends where the block of the two ends. Every other
+     section is where its box says. */
+  function restingBox(section) {
+    var r = section.getBoundingClientRect();
+    var front = section.id === "om-meg" ? section.closest(".front") : null;
+    var bottom = front ? front.getBoundingClientRect().bottom : r.bottom;
+    return { top: bottom - r.height, bottom: bottom, height: r.height };
+  }
+
   /* ── Hero fade-in (index page only) ── */
   var hero = document.getElementById("hjem");
   if (hero) {
@@ -261,7 +274,7 @@
       var line = window.innerHeight * 0.3;
       var index = 0;
       for (var i = 0; i < sections.length; i++) {
-        if (sections[i].getBoundingClientRect().top <= line) index = i;
+        if (restingBox(sections[i]).top <= line) index = i;
       }
       if ((window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 2)) {
         index = sections.length - 1;
@@ -716,19 +729,44 @@
 
     if (!section) return;
     function target() {
-      var r = section.getBoundingClientRect();
+      var r = restingBox(section);
       var view = window.innerHeight;
       var bar = parseFloat(getComputedStyle(root).getPropertyValue("--nav-height")) || 0;
       return Math.round(window.scrollY + (r.height + bar < view ? r.top : r.bottom - view));
+    }
+    function go() {
+      var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: target(), behavior: calm ? "auto" : "smooth" });
     }
     forEach(document.querySelectorAll('a[href="#om-meg"]'), function (link) {
       link.addEventListener("click", function (e) {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        window.scrollTo({ top: target(), behavior: calm ? "auto" : "smooth" });
+        go();
         if (history.pushState && location.hash !== "#om-meg") history.pushState(null, "", "#om-meg");
       });
+    });
+
+    // From here on the front picture lifts off the section, which waits under
+    // it (.front in index.html). Where it waits depends on how tall it is.
+    // (Not before now: a link from another page straight to the section is
+    // followed by the browser itself first, and it would look for the section
+    // where it waits.)
+    var front = section.closest(".front");
+    if (front && window.ResizeObserver) {
+      var measure = function () { front.style.setProperty("--about-h", section.offsetHeight + "px"); };
+      measure();
+      front.classList.add("lifts");
+      new ResizeObserver(measure).observe(section);
+    }
+
+    // The keyboard can reach a button in the section while it still waits
+    // under the picture. The browser would stay up there, for it takes the
+    // section to be in view already (or never gets to its foot), so the page
+    // goes on to the section here, once the browser has made its own move.
+    section.addEventListener("focusin", function (e) {
+      var waiting = restingBox(section).top - section.getBoundingClientRect().top > 1;
+      if (waiting && e.target.matches(":focus-visible")) requestAnimationFrame(go);
     });
 
     // Coming from another page to index.html#om-meg lands the same way as
@@ -764,7 +802,7 @@
       align = function () {
         if (!watching) return;
         if (performance.now() > until) { stop(); return; }
-        var r = section.getBoundingClientRect();
+        var r = restingBox(section);
         var now = { y: window.scrollY, top: r.top + window.scrollY, h: r.height, view: window.innerHeight };
         // A long move although the section and the window kept their place
         // and size, and not to the section's top, where the browser itself
