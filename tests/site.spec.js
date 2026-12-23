@@ -1458,28 +1458,147 @@ test.describe("The front picture lifts off About me", () => {
       expect(first.edge).toBe(height);
       expect(Math.abs(first.bottom - height)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.getElementById("hjem").contains(document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 3)))).toBe(true);
-      const rest = await page.evaluate(() => document.querySelector(".front").getBoundingClientRect().bottom - window.innerHeight);
       for (const part of [0.15, 0.4, 0.65, 0.85]) {
-        await go(page, Math.round(rest * part));
+        await go(page, Math.round(height * part));
         const r = await look(page);
         const where = `${part}: ${JSON.stringify(r)}`;
-        expect(Math.abs(r.edge - (height - Math.round(rest * part))), where).toBeLessThanOrEqual(1);
+        expect(Math.abs(r.edge - (height - Math.round(height * part))), where).toBeLessThanOrEqual(1);
         expect(Math.abs(r.top - first.top), where).toBeLessThanOrEqual(1);
         // straight across: picture above the edge and section below it, also
         // in the very corners
         expect(r.above, where).toEqual(["picture", "picture", "picture"]);
         expect(r.below, where).toEqual(["about", "about", "about"]);
       }
-      // the picture has gone just as the section is where the menu brings it
-      await go(page, rest);
+      // the picture has gone, and all of the section is there
+      await go(page, height);
       const end = await look(page);
+      expect(Math.abs(end.top - first.top), JSON.stringify(end)).toBeLessThanOrEqual(1);
       expect(Math.abs(end.bottom - height)).toBeLessThanOrEqual(1);
       expect(end.heading, JSON.stringify(end)).toBe(true);
-      // and from there the page scrolls on as ever
-      await go(page, rest + 200);
-      expect(Math.abs((await look(page)).bottom - (height - 200))).toBeLessThanOrEqual(1);
     });
   }
+
+  // the owner, 2026-12-23: "change it so that i have to scroll a little extra
+  // to continue scrolling after About Me because right now there is a small
+  // window where u have to scroll precisely to see the about me header, text
+  // and image"
+  test.describe("and stands still a little longer once the picture has gone", () => {
+    // heading, words and portrait: is all of each in view, free of the menu
+    // bar and of the picture?
+    const whole = (page) => page.evaluate(() => {
+      const from = Math.max(document.querySelector("nav").getBoundingClientRect().bottom, document.getElementById("hjem").getBoundingClientRect().bottom);
+      return ["h2", ".text-col p:last-of-type", ".profile-photo"].every((s) => {
+        const r = document.querySelector("#om-meg " + s).getBoundingClientRect();
+        return r.top >= from - 1 && r.bottom <= window.innerHeight + 1;
+      });
+    });
+
+    for (const [width, height, stay] of [[1901, 945, 460], [1366, 768, 460], [2560, 1305, 460], [820, 1180, 460], [390, 745, 300], [844, 390, 300]]) {
+      test(`heading, words and portrait stay in view for ${stay} px of scrolling, then the page moves on (${width}x${height})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(PAGE_URL);
+        await expect(page.locator(".front")).toHaveClass(/lifts/);
+        await go(page, height);
+        const start = await look(page);
+        for (let y = 0; y <= stay; y += stay / 5) {
+          await go(page, height + y);
+          const r = await look(page);
+          expect(Math.abs(r.top - start.top), `${y} px further: ${JSON.stringify(r)}`).toBeLessThanOrEqual(1);
+          expect(await whole(page), `${y} px further: ${JSON.stringify(r)}`).toBe(true);
+          // the section fills the window: neither the picture nor Bakgrunn,
+          // and no empty strip above or below it
+          expect(await page.evaluate(() => [0, window.innerHeight - 1].map((q) => document.getElementById("om-meg").contains(document.elementFromPoint(1, q)) || !!document.elementFromPoint(1, q).closest("nav")))).toEqual([true, true]);
+          expect(r.top, JSON.stringify(r)).toBeLessThanOrEqual(1);
+          expect(r.bottom, JSON.stringify(r)).toBeGreaterThanOrEqual(height - 1);
+        }
+        // from there the page scrolls on as ever, Bakgrunn right behind
+        const end = await page.evaluate(() => { const s = document.getElementById("om-meg").getBoundingClientRect(); return document.querySelector(".front").getBoundingClientRect().bottom + window.scrollY - s.bottom; });
+        await go(page, Math.round(end) + 200);
+        const next = await look(page);
+        expect(Math.abs(next.top - (start.top - 200)), JSON.stringify(next)).toBeLessThanOrEqual(1);
+        expect(Math.abs(await page.evaluate(() => document.getElementById("bakgrunn").getBoundingClientRect().top) - next.bottom)).toBeLessThanOrEqual(1);
+      });
+    }
+
+    test("a mouse wheel stops there for five clicks in a row", async ({ page }) => {
+      await page.setViewportSize({ width: 1901, height: 945 });
+      await page.goto(PAGE_URL);
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      await page.mouse.move(950, 500);
+      const seen = [];
+      for (let click = 1; click <= 16; click++) {
+        await page.mouse.wheel(0, 100);
+        await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(click * 100);
+        const r = await look(page);
+        seen.push(r.edge <= 0 && Math.abs(r.top + 36) <= 1 && (await whole(page)));
+      }
+      expect(seen.filter(Boolean).length, seen.join(" ")).toBe(5);
+      expect(seen.lastIndexOf(true) - seen.indexOf(true), seen.join(" ")).toBe(4);
+    });
+
+    for (const [width, height] of [[1901, 945], [2560, 1305], [390, 844]]) {
+      test(`the menu brings the section to where it stands still, with room to scroll either way (${width}x${height})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(PAGE_URL);
+        await expect(page.locator(".front")).toHaveClass(/lifts/);
+        for (const from of [0, 1e6]) {
+          await go(page, from);
+          if (width <= 768) await page.locator("#hamburger").click();
+          await page.locator('nav a[href="#om-meg"]').click();
+          // (the page glides there: wait until it has come to rest)
+          let last = -1, same = 0;
+          await expect.poll(async () => {
+            const y = await page.evaluate(() => window.scrollY), r = await look(page);
+            same = y === last ? same + 1 : 0;
+            last = y;
+            return same >= 2 && r.edge <= 0 && Math.abs(r.bottom - height) <= 1;
+          }, { intervals: [120], timeout: 10000 }).toBe(true);
+          const at = await look(page);
+          // a click of the wheel up or down leaves it there
+          for (const step of [-100, 100]) {
+            await go(page, last + step);
+            const r = await look(page);
+            expect(Math.abs(r.top - at.top) + Math.abs(r.bottom - at.bottom), `${from}, ${step}: ${JSON.stringify(r)}`).toBeLessThanOrEqual(1);
+            expect(r.edge, JSON.stringify(r)).toBeLessThanOrEqual(0);
+          }
+        }
+      });
+    }
+
+    test("it is there from the first layout on: nothing below moves when the script comes, and a reload keeps the reader's place", async ({ page }) => {
+      await page.setViewportSize({ width: 1901, height: 945 });
+      let let_go;
+      const held = new Promise((done) => { let_go = done; });
+      await page.route("**/assets/js/site.js", async (route) => { await held; await route.continue(); });
+      await page.goto(PAGE_URL, { waitUntil: "commit" });
+      const place = () => page.evaluate(() => { const b = document.getElementById("bakgrunn"); return b ? Math.round(b.getBoundingClientRect().top + window.scrollY) : null; });
+      await expect.poll(place).not.toBeNull();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator(".front")).not.toHaveClass(/lifts/);
+      const before = await place();
+      let_go();
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      expect(await place()).toBe(before);
+      await go(page, before + 300);
+      await page.reload();
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(before + 300);
+      expect(await place()).toBe(before);
+    });
+
+    // a phone's browser takes its own bars away and brings them back
+    test("on a phone the section keeps its place when the window grows and shrinks", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 745 });
+      await page.goto(PAGE_URL);
+      await expect(page.locator(".front")).toHaveClass(/lifts/);
+      await go(page, 745 + 120);
+      for (const height of [745, 700, 664, 745]) {
+        await page.setViewportSize({ width: 390, height });
+        await go(page, 745 + 120);
+        expect(Math.abs((await look(page)).top), `${height}`).toBeLessThanOrEqual(1);
+      }
+    });
+  });
 
   // On a window shorter than the section its foot hangs below the window
   // while it waits: with the foot on the window's edge the heading would be
@@ -1539,8 +1658,10 @@ test.describe("The front picture lifts off About me", () => {
     await go(page, 400);
     const r = await look(page);
     expect(Math.abs(r.top - r.edge)).toBeLessThanOrEqual(1);
+    await expect(page.locator("#hjem")).toHaveCSS("margin-bottom", "0px");
     await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
     await expect(page.locator("#om-meg")).toHaveCSS("position", "relative");
+    await expect(page.locator("#hjem")).toHaveCSS("margin-bottom", "0px");
   });
 
   // "Om meg" lies right behind the picture: were the picture itself to fade
@@ -1832,8 +1953,10 @@ test.describe("About me mountain background", () => {
       expect(share).toBeLessThan(0.62);
       // on laptops and desktops the section is as tall as it was with the
       // three photos under the text (980 px); on very wide screens it grows a
-      // little, so the whole picture still fits edge to edge below the text
-      if (width >= 1280 && width <= 1920) expect(Math.abs(r.section.height - 980)).toBeLessThanOrEqual(20);
+      // little, so the whole picture still fits edge to edge below the text.
+      // On a window taller than that it is as tall as the window, which it
+      // fills while it stands still there (the front, 2026-12-23)
+      if (width >= 1280 && width <= 1920) expect(Math.abs(r.section.height - Math.max(980, height))).toBeLessThanOrEqual(20);
       if (width > 1920) expect(r.section.height).toBeGreaterThanOrEqual(960);
     });
   }

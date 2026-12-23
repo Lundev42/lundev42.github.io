@@ -198,11 +198,19 @@
        window's lower edge. On a window too short for all of it the foot hangs
        below that edge, so that its heading still comes out from under the
        picture, just below the menu bar: --about-tuck is how much of its empty
-       top may stay above the window. site.js measures the section (--about-h)
-       and sets it going (.lifts). Without scripts, in print and for readers
-       who want less movement the two simply scroll one after the other. */
+       top may stay above the window.
+       When the picture has gone, the section stands still for another
+       --about-stay of scrolling before the page moves on, about five clicks
+       of a mouse wheel: without it the heading, the text and the picture
+       were all in view in one spot only, hard to stop at (the owner,
+       2026-12-23: "i have to scroll a little extra to continue scrolling
+       after About Me").
+       site.js measures the section (--about-h) and sets it going (.lifts).
+       Without scripts, in print and for readers who want less movement the
+       two simply scroll one after the other. */
     .front {
       --about-tuck: 40px;
+      --about-stay: 460px;
       isolation: isolate;
       /* A section that stands still cannot leave the block it is in. So the
          block starts that much above the page (the picture stays at the
@@ -221,10 +229,39 @@
       .front { --about-tuck: 0px; }
     }
 
+    /* phones, upright or on their side */
+    @media (max-width: 768px), (max-height: 600px) {
+      .front { --about-stay: 300px; }
+    }
+
     @media screen and (prefers-reduced-motion: no-preference) {
-      .front.lifts #om-meg {
+      /* The extra scrolling is there from the first layout on, before
+         site.js has run, so that nothing below ever moves. */
+      .js .front > #hjem { margin-bottom: var(--about-stay); }
+
+      /* On a window taller than the section its sky goes on upwards, so
+         that it fills the window while it stands there. */
+      .js .front > #om-meg {
+        min-height: 100vh;
+        justify-content: flex-end;
+      }
+
+      /* The section lies under the picture from the block's top on, and may
+         stand still all the way down to where the block ends. (Held by its
+         top, not by its foot: on a phone the window grows and shrinks with
+         the browser's own bars.) */
+      .front.lifts {
+        display: grid;
+        grid-template: auto var(--about-h) / minmax(0, 1fr);
+      }
+
+      .front.lifts > #hjem { grid-area: 1 / 1; }
+
+      .front.lifts > #om-meg {
+        grid-area: 1 / 1 / 3 / 2;
+        align-self: start;
         position: sticky;
-        bottom: min(0px, 100svh + var(--about-tuck) - var(--about-h));
+        top: max(-1 * var(--about-tuck), min(0px, 100vh - var(--about-h)));
       }
     }
 

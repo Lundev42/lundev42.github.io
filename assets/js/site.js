@@ -204,13 +204,16 @@
      The front picture lifts off "Om meg" while that section stands still
      under it (.front in index.html, position: sticky), so the section's own
      box says where it waits, not where in the page it is. What the menu needs
-     is its resting place: it ends where the block of the two ends. Every other
-     section is where its box says. */
+     is its resting place: it ends where the block of the two ends. "stay" is
+     how much further up the picture's edge is by then, for the section stands
+     still a little longer than the picture takes to go. Every other section
+     is where its box says. */
   function restingBox(section) {
     var r = section.getBoundingClientRect();
     var front = section.id === "om-meg" ? section.closest(".front") : null;
     var bottom = front ? front.getBoundingClientRect().bottom : r.bottom;
-    return { top: bottom - r.height, bottom: bottom, height: r.height };
+    var stay = front ? bottom - r.height - front.querySelector("#hjem").getBoundingClientRect().bottom : 0;
+    return { top: bottom - r.height, bottom: bottom, height: r.height, stay: stay };
   }
 
   /* ── Hero fade-in (index page only) ── */
@@ -274,7 +277,8 @@
       var line = window.innerHeight * 0.3;
       var index = 0;
       for (var i = 0; i < sections.length; i++) {
-        if (restingBox(sections[i]).top <= line) index = i;
+        var r = restingBox(sections[i]);
+        if (r.top - r.stay <= line) index = i;
       }
       if ((window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 2)) {
         index = sections.length - 1;
@@ -732,7 +736,12 @@
       var r = restingBox(section);
       var view = window.innerHeight;
       var bar = parseFloat(getComputedStyle(root).getPropertyValue("--nav-height")) || 0;
-      return Math.round(window.scrollY + (r.height + bar < view ? r.top : r.bottom - view));
+      var y = r.height + bar < view ? r.top : r.bottom - view;
+      // It stands still there for a while (.front in index.html): half way
+      // through, so that a little scrolling up or down leaves it in place.
+      var held = parseFloat(getComputedStyle(section).top);
+      if (Math.abs(held + r.height - view) <= 1) y -= r.stay / 2;
+      return Math.round(window.scrollY + y);
     }
     function go() {
       var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -754,7 +763,7 @@
     // where it waits.)
     var front = section.closest(".front");
     if (front && window.ResizeObserver) {
-      var measure = function () { front.style.setProperty("--about-h", section.offsetHeight + "px"); };
+      var measure = function () { front.style.setProperty("--about-h", section.getBoundingClientRect().height + "px"); };
       measure();
       front.classList.add("lifts");
       new ResizeObserver(measure).observe(section);
