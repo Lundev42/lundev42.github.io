@@ -75,6 +75,11 @@
   font-style: italic;
 }
 
+/* the two long steps on two lines, for a phone */
+.cycle-narrow {
+  display: none;
+}
+
 .rock-cycle figcaption {
   margin-top: 16px;
   text-align: center;
@@ -138,13 +143,35 @@
   border-bottom: 1px solid var(--accent-border);
 }
 
-.geo-timeline a:hover {
-  border-bottom-color: var(--accent);
+@media (hover: hover) {
+  .geo-timeline a:hover {
+    border-bottom-color: var(--accent);
+  }
 }
 
 @media (max-width: 768px) {
   .cycle-node-label {
     font-size: 24px;
   }
+}
 
+/* On a phone the whole drawing is about half its size, and its words were too
+   small to read: they are set larger here. */
+@media (max-width: 560px) {
+  .cycle-wide {
+    display: none;
+  }
+
+  .cycle-narrow {
+    display: inline;
+  }
+
+  .cycle-step {
+    font-size: 23px;
+  }
+
+  .cycle-node-label {
+    font-size: 25px;
+    transform: translateY(2px);
+  }
 }

@@ -28,6 +28,28 @@
     Array.prototype.forEach.call(list, fn);
   }
 
+  /* ── Touch screens ── */
+  // A click or tap anywhere. iPhones send no click for a tap on plain text
+  // or an empty spot, so there the finger lifting is what counts (a finger
+  // that scrolls the page ends in pointercancel instead).
+  function onPress(fn) {
+    document.addEventListener("click", fn);
+    document.addEventListener("pointerup", function (e) {
+      if (e.pointerType !== "mouse") fn(e);
+    });
+  }
+
+  // iPhones show the pressed look of a button (:active) only on a page that
+  // listens for touches.
+  document.addEventListener("touchstart", function () {}, { passive: true });
+
+  // The page menu and the colour menu: opening one closes the other.
+  var closeOpenMenu = null;
+  function menuOpens(close) {
+    if (closeOpenMenu && closeOpenMenu !== close) closeOpenMenu();
+    closeOpenMenu = close;
+  }
+
   /* ── Translations ── */
   var translations = {};
   var dataEl = document.getElementById("i18n-data");
@@ -133,7 +155,12 @@
       return toggle.getAttribute("aria-expanded") === "true";
     }
 
+    function shut() {
+      setOpen(false);
+    }
+
     function setOpen(open, returnFocus) {
+      if (open) menuOpens(shut);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       menu.classList.toggle("open", open);
       if (open) {
@@ -176,7 +203,7 @@
     });
 
     // Close when focus or a click moves elsewhere
-    document.addEventListener("click", function (e) {
+    onPress(function (e) {
       if (isOpen() && !picker.contains(e.target)) setOpen(false);
     });
     picker.addEventListener("focusout", function (e) {
@@ -214,12 +241,6 @@
     var bottom = front ? front.getBoundingClientRect().bottom : r.bottom;
     var stay = front ? bottom - r.height - front.querySelector("#hjem").getBoundingClientRect().bottom : 0;
     return { top: bottom - r.height, bottom: bottom, height: r.height, stay: stay };
-  }
-
-  /* ── Hero fade-in (index page only) ── */
-  var hero = document.getElementById("hjem");
-  if (hero) {
-    requestAnimationFrame(function () { hero.classList.add("loaded"); });
   }
 
   /* ── Scroll reveal ── */
@@ -664,9 +685,11 @@
       var name = g.getAttribute("data-group");
       var title = g.querySelector(".peak-group-name");
       function hover(on) { hovered = on ? name : (hovered === name ? null : hovered); outlines(); }
-      title.addEventListener("mouseenter", function () { hover(true); });
-      title.addEventListener("mouseleave", function () { hover(false); });
-      title.addEventListener("focus", function () { hover(true); });
+      // (a mouse or the keyboard on the name; a finger never leaves it again,
+      // and the ridge would stay lit after the names have been put away)
+      title.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover(true); });
+      title.addEventListener("pointerleave", function () { hover(false); });
+      title.addEventListener("focus", function () { if (title.matches(":focus-visible")) hover(true); });
       title.addEventListener("blur", function () { hover(false); });
       title.addEventListener("click", function () { toggle(g, !open[name]); });
     });
@@ -716,7 +739,10 @@
      does the section's top go to the window's top instead (the picture is
      then fully in view anyway); a little taller than that, the top of the
      section simply slides under the menu bar, so no strip of Bakgrunn
-     shows under the picture. ── */
+     shows under the picture. On a phone the section is a good deal taller
+     than the window, and it lands with its heading just under the menu bar
+     instead: the picture's foot at the window's foot left the heading, and
+     on a small phone most of the words, above the window. ── */
   (function () {
     var root = document.documentElement;
     var section = document.getElementById("om-meg");
@@ -732,20 +758,29 @@
     else window.addEventListener("load", settled);
 
     if (!section) return;
-    function target() {
+    // (the same screens as the shorter --about-stay in index.html)
+    var phone = window.matchMedia && window.matchMedia("(max-width: 768px), (max-height: 600px)");
+    function target(focused) {
       var r = restingBox(section);
       var view = window.innerHeight;
       var bar = parseFloat(getComputedStyle(root).getPropertyValue("--nav-height")) || 0;
       var y = r.height + bar < view ? r.top : r.bottom - view;
       // It stands still there for a while (.front in index.html): half way
       // through, so that a little scrolling up or down leaves it in place.
-      var held = parseFloat(getComputedStyle(section).top);
-      if (Math.abs(held + r.height - view) <= 1) y -= r.stay / 2;
+      var held = parseFloat(getComputedStyle(section).top) || 0;
+      if (phone && phone.matches) {
+        // (what the keyboard has reached can lie below the window there:
+        // then the section's foot is where to go)
+        var inView = !focused || held + focused.getBoundingClientRect().bottom - section.getBoundingClientRect().top <= view;
+        if (inView) y = r.top - held - r.stay / 2;
+      } else if (Math.abs(held + r.height - view) <= 1) {
+        y -= r.stay / 2;
+      }
       return Math.round(window.scrollY + y);
     }
-    function go() {
+    function go(focused) {
       var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollTo({ top: target(), behavior: calm ? "auto" : "smooth" });
+      window.scrollTo({ top: target(focused), behavior: calm ? "auto" : "smooth" });
     }
     forEach(document.querySelectorAll('a[href="#om-meg"]'), function (link) {
       link.addEventListener("click", function (e) {
@@ -775,7 +810,7 @@
     // goes on to the section here, once the browser has made its own move.
     section.addEventListener("focusin", function (e) {
       var waiting = restingBox(section).top - section.getBoundingClientRect().top > 1;
-      if (waiting && e.target.matches(":focus-visible")) requestAnimationFrame(go);
+      if (waiting && e.target.matches(":focus-visible")) requestAnimationFrame(function () { go(e.target); });
     });
 
     // Coming from another page to index.html#om-meg lands the same way as
@@ -979,15 +1014,18 @@
         else open(link);
         return;
       }
-      if (!pop) return;
-      if (!pop.contains(e.target)) {
-        close(false);
-      } else if (e.target.closest(".term-pop-close")) {
+      if (!pop || !pop.contains(e.target)) return;
+      if (e.target.closest(".term-pop-close")) {
         close(true);
       } else if (e.target.closest(".term-pop-more")) {
         // let the jump to the glossary happen first
         setTimeout(function () { close(false); }, 0);
       }
+    });
+
+    // a click or tap anywhere else closes it (another term opens its own)
+    onPress(function (e) {
+      if (pop && !pop.contains(e.target) && !termOf(e.target)) close(false);
     });
 
     document.addEventListener("keydown", function (e) {
@@ -1010,6 +1048,23 @@
     markTerms();
   })();
 
+  /* ── Tables too wide for a small phone (bacheloroppgave.html) ──
+     Their right-hand edge fades out while there is more to see that way. */
+  forEach(document.querySelectorAll(".table-wrap"), function (wrap) {
+    function mark() {
+      wrap.classList.toggle("more-right", wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 4);
+    }
+    mark();
+    wrap.addEventListener("scroll", mark, { passive: true });
+    if (window.ResizeObserver) {
+      var size = new ResizeObserver(mark);
+      size.observe(wrap);
+      if (wrap.firstElementChild) size.observe(wrap.firstElementChild);
+    } else {
+      window.addEventListener("resize", mark);
+    }
+  });
+
   /* ── Mobile menu ── */
   (function () {
     var hamburger = document.getElementById("hamburger");
@@ -1020,8 +1075,13 @@
       return navMenu.classList.contains("nav-open");
     }
 
+    function shut() {
+      toggleMenu(false);
+    }
+
     function toggleMenu(open) {
       var next = open !== undefined ? open : !isOpen();
+      if (next) menuOpens(shut);
       navMenu.classList.toggle("nav-open", next);
       hamburger.classList.toggle("active", next);
       hamburger.setAttribute("aria-expanded", next ? "true" : "false");
@@ -1033,7 +1093,7 @@
       link.addEventListener("click", function () { toggleMenu(false); });
     });
 
-    document.addEventListener("click", function (e) {
+    onPress(function (e) {
       if (isOpen() && !e.target.closest("nav")) toggleMenu(false);
     });
 
@@ -1051,5 +1111,27 @@
       if (desktop.addEventListener) desktop.addEventListener("change", onChange);
       else if (desktop.addListener) desktop.addListener(onChange);
     }
+  })();
+
+  /* ── The North Sea drawing (index page): not on phones ──
+     Its scripts wait in a template at the end of the page. They are added in
+     a window wider than a phone's, at once or when the window grows to it. */
+  (function () {
+    var waiting = document.getElementById("wide-scripts");
+    if (!waiting || !waiting.content || !window.matchMedia) return;
+    var wide = window.matchMedia("(min-width: 769px)");
+    function add() {
+      if (!waiting || !wide.matches) return;
+      forEach(waiting.content.querySelectorAll("script"), function (from) {
+        var script = document.createElement("script");
+        script.src = from.getAttribute("src");
+        script.async = false; // one after the other, as they stand there
+        document.body.appendChild(script);
+      });
+      waiting = null;
+    }
+    add();
+    if (wide.addEventListener) wide.addEventListener("change", add);
+    else if (wide.addListener) wide.addListener(add);
   })();
 })();

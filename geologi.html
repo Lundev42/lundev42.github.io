@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- iPhones would turn numbers such as year ranges into phone links -->
+  <meta name="format-detection" content="telephone=no">
   <meta name="description" content="En enkel innføring i geologi for nysgjerrige: bergarter, platetektonikk og Norges geologiske historie.">
   <meta property="og:title" content="Hva er geologi? – Vetle Lunde">
   <meta property="og:description" content="En enkel innføring i geologi for nysgjerrige: bergarter, platetektonikk og Norges geologiske historie.">
@@ -22,6 +24,7 @@
   <link rel="canonical" href="https://lundev42.github.io/geologi.html">
   <title>Hva er geologi? – Vetle Lunde</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🪨</text></svg>">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/subpage.css">
@@ -85,7 +88,7 @@
           </div>
           <div class="info-card">
             <div class="card-label" data-i18n="geo.fact3.label">Høyeste fjell</div>
-            <div class="card-value" data-i18n="geo.fact3.value">Galdhøpiggen, 2469 moh.</div>
+            <div class="card-value" data-i18n="geo.fact3.value">Galdhøpiggen, 2469 moh.</div>
           </div>
         </div>
         <div class="toc" role="navigation" aria-label="Innhold" data-i18n-aria-label="geo.toc.label">
@@ -139,9 +142,14 @@
             <text class="cycle-node-label" x="320" y="65" data-i18n="geo.cycle.igneous">Magmatisk</text>
             <text class="cycle-node-label" x="120" y="345" data-i18n="geo.cycle.sedimentary">Sedimentær</text>
             <text class="cycle-node-label" x="520" y="345" data-i18n="geo.cycle.metamorphic">Metamorf</text>
-            <text class="cycle-step" x="200" y="200" text-anchor="end" data-i18n="geo.cycle.step1">Forvitring og erosjon</text>
+            <text class="cycle-step cycle-wide" x="200" y="200" text-anchor="end" data-i18n="geo.cycle.step1">Forvitring og erosjon</text>
             <text class="cycle-step" x="320" y="388" text-anchor="middle" data-i18n="geo.cycle.step2">Varme og trykk</text>
-            <text class="cycle-step" x="440" y="200" text-anchor="start" data-i18n="geo.cycle.step3">Smelting og størkning</text>
+            <text class="cycle-step cycle-wide" x="440" y="200" text-anchor="start" data-i18n="geo.cycle.step3">Smelting og størkning</text>
+            <!-- on a phone: the same words, larger and on two lines (geology.css) -->
+            <text class="cycle-step cycle-narrow" x="197" y="188" text-anchor="end" data-i18n="geo.cycle.step1a">Forvitring</text>
+            <text class="cycle-step cycle-narrow" x="197" y="216" text-anchor="end" data-i18n="geo.cycle.step1b">og erosjon</text>
+            <text class="cycle-step cycle-narrow" x="443" y="188" text-anchor="start" data-i18n="geo.cycle.step3a">Smelting</text>
+            <text class="cycle-step cycle-narrow" x="443" y="216" text-anchor="start" data-i18n="geo.cycle.step3b">og størkning</text>
           </svg>
           <figcaption data-i18n="geo.cycle.caption">Bergartenes kretsløp, forenklet. I virkeligheten kan alle tre typene gå over i hverandre.</figcaption>
         </figure>
@@ -174,7 +182,7 @@
           <li>
             <span class="geo-time" data-i18n="geo.t2.time">For rundt 400 millioner år siden</span>
             <h3 data-i18n="geo.t2.title">Den kaledonske fjellkjeden</h3>
-            <p data-i18n-html="geo.t2.text">Iapetushavet lukket seg, og kontinentene som i dag er Skandinavia og Grønland/Nord-Amerika kolliderte. Det dannet en fjellkjede på høyde med Himalaya, og havbunn ble skjøvet opp på land. Toppene <a href="index.html#om-meg">Alden og Tvibyrge</a> og bergartene i <a href="bacheloroppgave.html">bacheloroppgaven min</a> stammer fra denne tiden.</p>
+            <p data-i18n-html="geo.t2.text">Iapetushavet lukket seg, og kontinentene som i dag er Skandinavia og Grønland/Nord-Amerika kolliderte. Det dannet en fjellkjede på høyde med Himalaya, og havbunn ble skjøvet opp på land. Toppene Alden og Tvibyrge og bergartene i <a href="bacheloroppgave.html">bacheloroppgaven min</a> stammer fra denne tiden.</p>
           </li>
           <li>
             <span class="geo-time" data-i18n="geo.t3.time">For 150–60 millioner år siden</span>
@@ -208,7 +216,7 @@
         "geo.fact2.label": "Siste istid",
         "geo.fact2.value": "Norge var dekket av is for rundt 20 000 år siden",
         "geo.fact3.label": "Høyeste fjell",
-        "geo.fact3.value": "Galdhøpiggen, 2469 moh.",
+        "geo.fact3.value": "Galdhøpiggen, 2469 moh.",
         "geo.toc.title": "På denne siden",
         "geo.rocks.label": "Bergarter",
         "geo.plates.label": "Platetektonikk",
@@ -231,8 +239,12 @@
         "geo.cycle.sedimentary": "Sedimentær",
         "geo.cycle.metamorphic": "Metamorf",
         "geo.cycle.step1": "Forvitring og erosjon",
+        "geo.cycle.step1a": "Forvitring",
+        "geo.cycle.step1b": "og erosjon",
         "geo.cycle.step2": "Varme og trykk",
         "geo.cycle.step3": "Smelting og størkning",
+        "geo.cycle.step3a": "Smelting",
+        "geo.cycle.step3b": "og størkning",
         "geo.cycle.caption": "Bergartenes kretsløp, forenklet. I virkeligheten kan alle tre typene gå over i hverandre.",
         "geo.plates.title": "Kontinenter på vandring",
         "geo.plates.p1": "Jordas ytterste skall er delt opp i store plater som flyter på en varm og seig mantel under. Platene beveger seg bare noen få centimeter i året – omtrent like fort som neglene dine vokser – men over millioner av år blir det tusenvis av kilometer.",
@@ -245,7 +257,7 @@
         "geo.t1.text": "De eldste bergartene i Norge er harde gneiser og granitter som ble dannet dypt i jordskorpa. De utgjør fortsatt fundamentet under store deler av landet.",
         "geo.t2.time": "For rundt 400 millioner år siden",
         "geo.t2.title": "Den kaledonske fjellkjeden",
-        "geo.t2.text": "Iapetushavet lukket seg, og kontinentene som i dag er Skandinavia og Grønland/Nord-Amerika kolliderte. Det dannet en fjellkjede på høyde med Himalaya, og havbunn ble skjøvet opp på land. Toppene <a href=\"index.html#om-meg\">Alden og Tvibyrge<\/a> og bergartene i <a href=\"bacheloroppgave.html\">bacheloroppgaven min<\/a> stammer fra denne tiden.",
+        "geo.t2.text": "Iapetushavet lukket seg, og kontinentene som i dag er Skandinavia og Grønland/Nord-Amerika kolliderte. Det dannet en fjellkjede på høyde med Himalaya, og havbunn ble skjøvet opp på land. Toppene Alden og Tvibyrge og bergartene i <a href=\"bacheloroppgave.html\">bacheloroppgaven min<\/a> stammer fra denne tiden.",
         "geo.t3.time": "For 150–60 millioner år siden",
         "geo.t3.title": "Nordsjøen tar form",
         "geo.t3.text": "Mens Atlanterhavet åpnet seg, sank områder i Nordsjøen ned og ble fylt med sedimenter. Organisk materiale ble etter hvert til olje og gass, som samlet seg i porøse bergarter som kritt. Det er dette jeg har jobbet med på <a href=\"conocophillips-2025.html\">Ekofiskfeltet<\/a>.",
@@ -288,7 +300,7 @@
         "geo.fact2.label": "Last ice age",
         "geo.fact2.value": "Norway was covered by ice around 20,000 years ago",
         "geo.fact3.label": "Highest mountain",
-        "geo.fact3.value": "Galdhøpiggen, 2,469 m a.s.l.",
+        "geo.fact3.value": "Galdhøpiggen, 2,469 m a.s.l.",
         "geo.toc.title": "On this page",
         "geo.rocks.label": "Rocks",
         "geo.plates.label": "Plate tectonics",
@@ -311,8 +323,12 @@
         "geo.cycle.sedimentary": "Sedimentary",
         "geo.cycle.metamorphic": "Metamorphic",
         "geo.cycle.step1": "Weathering and erosion",
+        "geo.cycle.step1a": "Weathering",
+        "geo.cycle.step1b": "and erosion",
         "geo.cycle.step2": "Heat and pressure",
         "geo.cycle.step3": "Melting and cooling",
+        "geo.cycle.step3a": "Melting",
+        "geo.cycle.step3b": "and cooling",
         "geo.cycle.caption": "The rock cycle, simplified. In reality all three types can turn into one another.",
         "geo.plates.title": "Continents on the move",
         "geo.plates.p1": "The Earth’s outer shell is broken into large plates that float on a hot, slowly flowing mantle beneath. The plates move only a few centimetres a year – about as fast as your fingernails grow – but over millions of years that adds up to thousands of kilometres.",
@@ -325,7 +341,7 @@
         "geo.t1.text": "Norway’s oldest rocks are hard gneisses and granites that formed deep in the crust. They still form the foundation beneath much of the country.",
         "geo.t2.time": "Around 400 million years ago",
         "geo.t2.title": "The Caledonian mountains",
-        "geo.t2.text": "The Iapetus Ocean closed and the continents that are now Scandinavia and Greenland/North America collided. This built a mountain range as high as the Himalayas and pushed ocean floor up onto land. The peaks <a href=\"index.html#om-meg\">Alden and Tvibyrge<\/a> and the rocks in <a href=\"bacheloroppgave.html\">my bachelor thesis<\/a> date from this time.",
+        "geo.t2.text": "The Iapetus Ocean closed and the continents that are now Scandinavia and Greenland/North America collided. This built a mountain range as high as the Himalayas and pushed ocean floor up onto land. The peaks Alden and Tvibyrge and the rocks in <a href=\"bacheloroppgave.html\">my bachelor thesis<\/a> date from this time.",
         "geo.t3.time": "150–60 million years ago",
         "geo.t3.title": "The North Sea takes shape",
         "geo.t3.text": "As the Atlantic opened, parts of the North Sea subsided and filled with sediment. Organic material eventually became oil and gas, which collected in porous rocks such as chalk. This is what I worked with on the <a href=\"conocophillips-2025.html\">Ekofisk field<\/a>.",

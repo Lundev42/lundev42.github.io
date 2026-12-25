@@ -2,7 +2,8 @@
  * Runs synchronously in <head>, before first paint.
  * - Marks the document as JS-enabled (enables reveal animations).
  * - Applies the saved colour theme, or the operating system preference, so
- *   the page never flashes the wrong colours.
+ *   the page never flashes the wrong colours, and gives the phone's own bars
+ *   round the page the same colour.
  *
  * data-theme is a geological period: hadean, cambrian, devonian, cretaceous
  * or quaternary. data-mode is dark or light and drives the few styles shared
@@ -21,6 +22,8 @@
 
   var MODES = { hadean: "dark", cambrian: "dark", devonian: "dark", cretaceous: "dark", quaternary: "light" };
   var OLD = { dark: "cretaceous", light: "quaternary", white: "quaternary", green: "cambrian", purple: "hadean", natural: "devonian" };
+  // browser UI colour (must match site.js)
+  var UI_COLORS = { hadean: "#160c0a", cambrian: "#0c1612", devonian: "#17130e", cretaceous: "#0f1117", quaternary: "#d6dae1" };
 
   var theme = null;
   try { theme = localStorage.getItem("theme"); } catch (e) { /* storage unavailable */ }
@@ -31,6 +34,8 @@
   }
   root.setAttribute("data-theme", theme);
   root.setAttribute("data-mode", MODES[theme]);
+  var bars = document.querySelector('meta[name="theme-color"]');
+  if (bars) bars.setAttribute("content", UI_COLORS[theme]);
 
   var lang = null;
   try { lang = localStorage.getItem("lang"); } catch (e) { /* storage unavailable */ }

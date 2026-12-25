@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- iPhones would turn numbers such as year ranges into phone links -->
+  <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Portefølje for Vetle Øyvind Larsen Lunde – masterstudent i geologi i Trondheim, med bachelor i geologi og geofare fra Høgskulen på Vestlandet i Sogndal.">
   <meta property="og:title" content="Velkommen – Vetle Lunde">
   <meta property="og:description" content="Portefølje for Vetle Øyvind Larsen Lunde – masterstudent i geologi i Trondheim, med bachelor i geologi og geofare fra Høgskulen på Vestlandet i Sogndal.">
@@ -22,9 +24,11 @@
   <link rel="canonical" href="https://lundev42.github.io/">
   <title>Velkommen – Vetle Lunde</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🪨</text></svg>">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-2000.webp" media="(min-width: 1201px)">
-  <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-1200.webp" media="(max-width: 1200px)">
+  <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-1200.webp" media="(min-width: 601px) and (max-width: 1200px), (max-width: 600px) and (orientation: landscape)">
+  <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-phone.webp" media="(max-width: 600px) and (orientation: portrait)">
   <link rel="stylesheet" href="assets/css/site.css">
   <script src="assets/js/theme-init.js"></script>
   <style>
@@ -169,8 +173,10 @@
       color: var(--accent);
     }
 
-    .timeline-content p a:hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      .timeline-content p a:hover {
+        text-decoration: underline;
+      }
     }
 
     .media-col img {
@@ -272,8 +278,12 @@
       text-align: center;
       justify-content: center;
       flex-direction: column;
+      /* The photo, 40 x 30 pixels: a blurred stand-in, part of the page
+         itself, until the real one has come */
+      --hero-tiny: url('data:image/webp;base64,UklGRlQBAABXRUJQVlA4IEgBAACQBwCdASooAB4APt1krFAopSQipWsxEBuJZQDGfy/eDFVSsGH/5p68rGgFG8dBjgPf9CV963efm6sI7VThk8PcOLKFX4AA/vj1Ww5XyjrpPcISf6Ldy5NtMRDnchTOb18MGbNnv84k1YZj42yY34dtlgeCIw0FIFTeKkt7bO+KyirHpZDZz1Q5D/rTePEhBpJwJocQlZto+D+FCTq/UD1HAJjAEDGXFbzOtfMPoV+eUxdvcrFPA9EAIMIyRhFuELkSldoEFPTNmw6Hp7yNrzGDajeKcE+ysr2FKJHTDzE5gLI1V/gpFNSdgwo4e8XyhTPrZ5RIEFpuieZUSRkQLnNMgnpbZXlvaxxSxLomaZWGq2H6iNqf1O+y1qcJ5kMabVJVoKKC75PlBPI4H/sk5bYYiFPJhdyn4ShKxSLhmrNNUBN+u9uFAAAA');
       /* Optimised copy of images/IMG_7173.JPG (EXIF stripped, WebP) */
-      background: #1b1f27 url('images/optimized/hero-galdhopiggen-2000.webp') center 42% / cover no-repeat;
+      background: url('images/optimized/hero-galdhopiggen-2000.webp') center 42% / cover no-repeat,
+        var(--hero-tiny) center 42% / cover no-repeat #1b1f27;
       min-height: 100vh;
       min-height: 100svh;
       padding: 0;
@@ -289,13 +299,24 @@
 
     @media (max-width: 1200px) {
       #hjem {
-        background-image: url('images/optimized/hero-galdhopiggen-1200.webp');
+        background-image: url('images/optimized/hero-galdhopiggen-1200.webp'), var(--hero-tiny);
+      }
+    }
+
+    /* A phone held upright shows only the middle of the photo. It gets a copy
+       with that part alone (17% to 83% of the photo's width), so that the
+       same bytes make a sharper picture. */
+    @media (max-width: 600px) and (orientation: portrait) {
+      #hjem {
+        background-image: url('images/optimized/hero-galdhopiggen-phone.webp'), var(--hero-tiny);
       }
     }
 
     /* The picture fades in as the page opens: the page's own colour lies over
        it and fades away. (The picture itself is never see-through, for "Om meg"
-       lies right behind it and would show.) */
+       lies right behind it and would show.) It runs by itself: waiting for
+       site.js, which comes after the whole page, left a phone on a slow
+       connection with an empty screen for seconds. */
     .js #hjem::after {
       content: "";
       position: absolute;
@@ -303,11 +324,27 @@
       z-index: 3;
       background: linear-gradient(to bottom, var(--air-top), var(--bg-primary) 820px);
       pointer-events: none;
-      transition: opacity var(--duration-layout) var(--ease-out-expo), visibility 0s linear var(--duration-layout);
+      opacity: 0;
+      visibility: hidden;
+      animation: hero-cover var(--duration-layout) var(--ease-out-expo), hero-cover-there var(--duration-layout);
     }
 
-    .js #hjem.loaded::after {
-      opacity: 0;
+    /* Two animations, for a browser can only run the fade by itself, while the
+       page's scripts are busy, if nothing but the opacity changes in it. */
+    @keyframes hero-cover {
+      from { opacity: 1; }
+    }
+
+    @keyframes hero-cover-there {
+      from, to { visibility: visible; }
+    }
+
+    /* A reader who has chosen English gets the page in Norwegian first, until
+       site.js has put the English words in: the few words on the picture wait
+       for that. (The name and the poem are the same in both.) */
+    .js[lang="en"] .no-transition #hjem .hero-geolog,
+    .js[lang="en"] .no-transition #hjem .scroll-hint,
+    .js[lang="en"] .no-transition #hjem .hero-caption {
       visibility: hidden;
     }
 
@@ -368,6 +405,11 @@
       margin: 0 auto;
       padding: 0 24px;
       transform: translateY(-40px);
+      animation: hero-words var(--duration-entrance) var(--ease-out-expo);
+    }
+
+    @keyframes hero-words {
+      from { opacity: 0; }
     }
 
     #hjem h1 {
@@ -653,7 +695,9 @@
       transition: transform 0.4s var(--ease-out-quart);
     }
 
-    #om-meg .peak-group-name:hover::after { transform: scaleX(0.35); }
+    @media (hover: hover) {
+      #om-meg .peak-group-name:hover::after { transform: scaleX(0.35); }
+    }
     #om-meg .peak-group.is-open .peak-group-name::after { transform: scaleX(1); }
 
     #om-meg .peak-group-name:focus:not(:focus-visible) { outline: none; }
@@ -750,10 +794,15 @@
        with scripts on it is the switch for the mountain names, and under
        the mouse or while they show its words are a little brighter. */
     .js #om-meg .scene-caption { cursor: pointer; }
-    .js #om-meg .scene-caption:hover,
     .js #om-meg .scene-caption[aria-expanded="true"] {
       color: #fff;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.55);
+    }
+    @media (hover: hover) {
+      .js #om-meg .scene-caption:hover {
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.55);
+      }
     }
     #om-meg .scene-caption:focus:not(:focus-visible) { outline: none; }
     #om-meg .scene-caption:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
@@ -763,10 +812,15 @@
       color: rgba(20, 32, 51, 0.9);
       text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.8), 0 0 16px rgba(255, 255, 255, 0.5);
     }
-    .js[data-theme="quaternary"] #om-meg .scene-caption:hover,
     .js[data-theme="quaternary"] #om-meg .scene-caption[aria-expanded="true"] {
       color: #142033;
       text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 10px rgba(255, 255, 255, 0.85), 0 0 18px rgba(255, 255, 255, 0.55);
+    }
+    @media (hover: hover) {
+      .js[data-theme="quaternary"] #om-meg .scene-caption:hover {
+        color: #142033;
+        text-shadow: 0 0 2px rgba(255, 255, 255, 0.95), 0 0 10px rgba(255, 255, 255, 0.85), 0 0 18px rgba(255, 255, 255, 0.55);
+      }
     }
 
     /* a small tapping hand tells readers the caption does something */
@@ -1973,7 +2027,12 @@
       transform: rotate(-135deg);
     }
 
-    .accordion summary:hover,
+    @media (hover: hover) {
+      .accordion summary:hover {
+        background: var(--accent-hover);
+      }
+    }
+
     .accordion summary:focus-visible {
       background: var(--accent-hover);
     }
@@ -3434,6 +3493,8 @@
     @media (max-width: 900px) {
       #kontakt p {
         white-space: normal;
+        /* no line with only its last word */
+        text-wrap: balance;
       }
     }
 
@@ -3442,8 +3503,10 @@
       text-decoration: none;
     }
 
-    #kontakt a:not(.contact-link-btn):hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      #kontakt a:not(.contact-link-btn):hover {
+        text-decoration: underline;
+      }
     }
 
 
@@ -3566,6 +3629,13 @@
       #om-meg .peak-title { font-size: 0.82rem; }
       #om-meg .peak-alt { font-size: 0.74rem; }
       #om-meg .scene-caption { right: 8px; bottom: 10px; padding: 7px 13px; font-size: 0.78rem; }
+      /* (low letters, but 44 px for a finger) */
+      #om-meg .scene-caption::before { content: ""; position: absolute; inset: -8px -8px -6px; }
+
+      /* The mountains are some hundred shapes with shades and blurred light.
+         On a layer of their own they are drawn once and then only moved:
+         Safari drew all of them again for every step of the scrolling. */
+      #om-meg .about-scene { will-change: transform; }
 
       #om-meg .media-col {
         flex: 0 0 auto;
@@ -3579,6 +3649,7 @@
         bottom: 10px;
         max-width: calc(100% - 16px);
         font-size: 0.78rem;
+        text-wrap: balance;
       }
 
       /* Bakgrunn: the degree blocks use the full width */
@@ -3611,6 +3682,41 @@
         justify-content: center;
       }
 
+    }
+
+    /* On a phone the course tables are set a little tighter, so that all
+       three columns fit (the last one was cut off in Norwegian) */
+    @media (max-width: 480px) {
+      .accordion-content {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+
+      .course-table th,
+      .course-table td {
+        padding: 8px 6px;
+      }
+
+      .course-table thead th {
+        font-size: 0.8rem;
+        vertical-align: bottom;
+      }
+
+      .course-table tr > :first-child {
+        padding-left: 8px;
+      }
+    }
+
+    @media (max-width: 340px) {
+      .course-table th,
+      .course-table td {
+        padding: 8px 4px;
+        font-size: 0.78rem;
+      }
+
+      .course-table thead th {
+        font-size: 0.72rem;
+      }
     }
 
     /* ── Small phone (≤ 380px) ── */
@@ -3672,11 +3778,18 @@
       color: #fff;
     }
 
-    [data-mode="light"] .contact-link-btn:hover,
     [data-mode="light"] .contact-link-btn:focus-visible {
       background: #fff;
       color: var(--accent);
       border-color: var(--accent);
+    }
+
+    @media (hover: hover) {
+      [data-mode="light"] .contact-link-btn:hover {
+        background: #fff;
+        color: var(--accent);
+        border-color: var(--accent);
+      }
     }
 
     /* ── Figure captions inside gallery ── */
@@ -3740,11 +3853,18 @@
       position: relative;
     }
 
-    .contact-link-btn:hover,
     .contact-link-btn:focus-visible {
       color: #0f1117;
       background: #fff;
       border-color: #fff;
+    }
+
+    @media (hover: hover) {
+      .contact-link-btn:hover {
+        color: #0f1117;
+        background: #fff;
+        border-color: #fff;
+      }
     }
 
     .contact-link-btn:active {
@@ -3792,10 +3912,29 @@
       transition: background var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
     }
 
-    .reveal-slider-tab:hover,
     .reveal-slider-tab:focus-visible {
       background: var(--accent-hover);
       border-color: var(--accent);
+    }
+
+    @media (hover: hover) {
+      .reveal-slider-tab:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent);
+      }
+    }
+
+    /* (a small pill, but as easy to hit as a big one: 44 px for a finger) */
+    @media (pointer: coarse) {
+      .reveal-slider-tab {
+        position: relative;
+      }
+
+      .reveal-slider-tab::after {
+        content: "";
+        position: absolute;
+        inset: -7px -6px;
+      }
     }
 
     .reveal-slider-tab .arrow-icon {
@@ -3810,23 +3949,28 @@
       transition: transform var(--duration-state) var(--ease-out-quart);
     }
 
-    .reveal-slider-tab:hover .arrow-icon {
-      transform: translateX(3px);
+    @media (hover: hover) {
+      .reveal-slider-tab:hover .arrow-icon {
+        transform: translateX(3px);
+      }
     }
 
     /* In Bakgrunn the pill lies on the aurora glow: a veil of page colour
        under its tint keeps the text as clear as on a plain page */
-    #bakgrunn .reveal-slider-tab,
-    #bakgrunn .reveal-slider-tab:hover,
-    #bakgrunn .reveal-slider-tab:focus-visible {
+    #bakgrunn .reveal-slider-tab {
       background: color-mix(in srgb, var(--bg-primary) 70%, transparent);
       box-shadow: inset 0 0 0 40px var(--accent-bg);
       transition: box-shadow var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
     }
 
-    #bakgrunn .reveal-slider-tab:hover,
     #bakgrunn .reveal-slider-tab:focus-visible {
       box-shadow: inset 0 0 0 40px var(--accent-hover);
+    }
+
+    @media (hover: hover) {
+      #bakgrunn .reveal-slider-tab:hover {
+        box-shadow: inset 0 0 0 40px var(--accent-hover);
+      }
     }
 
     /* accent headings over the glow use the accent ink */
@@ -4024,7 +4168,7 @@
     <!-- Hero -->
     <section id="hjem">
       <div class="hero-overlay"></div>
-      <div class="hero-content reveal">
+      <div class="hero-content">
         <p class="hero-geolog" data-i18n="hero.geolog">geolog</p>
         <h1 data-i18n="hero.title">Vetle Øyvind Larsen Lunde</h1>
         <p class="subtitle" data-i18n-html="hero.subtitle">Bergvæg, brist med drøn og brag<br>for mit tunge hammerslag!<br>Nedad må jeg vejen bryde,<br>til jeg hører malmen lyde.<br><span class="quote-attr">&ndash; Henrik Ibsen</span></p>
@@ -5678,8 +5822,8 @@
             <!-- BSc – Sogndal -->
             <div class="degree-row">
               <div class="degree">
-                <h4 class="degree-title" data-i18n="background.bsc.title">Bachelor i geologi og geofare – Sogndal 2023–2026</h4>
-                  <p data-i18n="study.text">Jeg fullførte bachelorgraden i Geologi og geofare ved Høgskulen på Vestlandet i Sogndal i 2026. Studiet ga meg et solid fundament i geologi, med særlig vekt på geofare. Gjennom hyppig og omfattende feltarbeid opparbeidet jeg meg erfaring med geologisk kartlegging, datainnsamling og tolkning for å forstå komplekse geologiske systemer. Etter tre års studier avsluttet jeg graden med en bacheloroppgave om litologi og geokronologi i Trondheimsdekkekomplekset.</p>
+                <h4 class="degree-title" data-i18n-html="background.bsc.title">Bachelor i geologi og geofare&nbsp;– <span class="nowrap">Sogndal 2023–2026</span></h4>
+                  <p data-i18n="study.text">Jeg fullførte bachelorgraden i geologi og geofare ved Høgskulen på Vestlandet i Sogndal i 2026. Studiet ga meg et solid fundament i geologi, med særlig vekt på geofare. Gjennom hyppig og omfattende feltarbeid opparbeidet jeg meg erfaring med geologisk kartlegging, datainnsamling og tolkning for å forstå komplekse geologiske systemer. Etter tre års studier avsluttet jeg graden med en bacheloroppgave om litologi og geokronologi i Trondheimsdekkekomplekset.</p>
                   <details class="accordion">
                 <summary data-i18n="study.accordion.title">Oppnådd faglig kompetanse</summary>
                 <div class="accordion-content" data-i18n-html="study.accordion.content">
@@ -5809,7 +5953,7 @@
 
             <!-- MSc – Trondheim -->
             <div class="degree degree-narrow">
-              <h4 class="degree-title" data-i18n="background.msc.title">Master i geologi – Trondheim 2026–2028</h4>
+              <h4 class="degree-title" data-i18n-html="background.msc.title">Master i geologi&nbsp;– <span class="nowrap">Trondheim 2026–2028</span></h4>
               <p data-i18n="msc.text">Kommer ...</p>
               <details class="accordion">
                 <summary data-i18n="msc.accordion.title">Oppnådd faglig kompetanse</summary>
@@ -5910,7 +6054,7 @@
                     </div>
                     <div class="timeline-content">
                       <h4 class="job-title" data-i18n="about.job2.title">ConocoPhillips</h4>
-                      <p data-i18n-html="about.job2.text">Som en del av Well Delivery-teamet arbeidet jeg med å utvikle et omfattende bibliotek av re-styrte brønner på Ekofiskfeltet. Arbeidet ble utført i programvaren <a href="https://www.rogii.com/products/starsteer" target="_blank" rel="noopener noreferrer">StarSteer</a> ved å integrere biostratigrafi, bildeloggtolkninger og geofysiske logger (CPI). Formålet var å forbedre treffsikkerheten for fremtidige brønner og støtte implementeringen av sanntidsoperasjoner i 2025. Prosjektet innebar avansert korrelasjon og analyse av tetthet og resistivitetslogger, samt bruk av utdata til å identifisere avvik i strukturelle geomodeller (Petrel) for målrettet modellforbedring på Ekofisk og Eldfisk-feltene.</p>
+                      <p data-i18n-html="about.job2.text">Som en del av Well Delivery-teamet arbeidet jeg med å utvikle et omfattende bibliotek av re-styrte brønner på Ekofiskfeltet. Arbeidet ble utført i programvaren <a href="https://www.rogii.com/products/starsteer" target="_blank" rel="noopener noreferrer">StarSteer</a> ved å integrere biostratigrafi, bildeloggtolkninger og geofysiske logger (CPI). Formålet var å forbedre treffsikkerheten for fremtidige brønner og støtte implementeringen av sanntidsoperasjoner i 2025. Prosjektet innebar avansert korrelasjon og analyse av tetthets- og resistivitetslogger, samt bruk av utdata til å identifisere avvik i strukturelle geomodeller (Petrel) for målrettet modellforbedring på Ekofisk- og Eldfiskfeltene.</p>
                     </div>
                     <a href="conocophillips-2025.html" class="reveal-slider-tab" aria-label="Les mer om ConocoPhillips 2025" data-i18n-aria-label="about.job2.more">
                       <span data-i18n="about.readmore">Les mer</span>
@@ -5924,7 +6068,7 @@
                   <div class="timeline-entry-with-slider">
                     <div class="timeline-content">
                       <h4 class="job-title" data-i18n="about.job1.title">ConocoPhillips</h4>
-                      <p data-i18n="about.job1.text">Arbeidet mitt besto av å hjelpe reservoarkarakteriserings teamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten bestod av databehandling i Excel etterfulgt av analysearbeid i Spotfire.</p>
+                      <p data-i18n="about.job1.text">Arbeidet mitt besto av å hjelpe reservoarkarakteriseringsteamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten besto av databehandling i Excel etterfulgt av analysearbeid i Spotfire.</p>
                     </div>
                     <a href="conocophillips-2024.html" class="reveal-slider-tab" aria-label="Les mer om ConocoPhillips 2024" data-i18n-aria-label="about.job1.more">
                       <span data-i18n="about.readmore">Les mer</span>
@@ -5936,8 +6080,8 @@
                   <span class="timeline-date">2022–2023</span>
                   <div class="timeline-marker"></div>
                   <div class="timeline-content">
-                    <h4 class="job-title" data-i18n="about.job0.title">Vaktsoldat – Akershus Festning</h4>
-                    <p data-i18n="about.job0.text">Tjenestegjorde som vaktsoldat ved Akershus festning i Oslo. Her jobbet vi med å ivareta sikkerhet gjennom døgnkontinuerlig vakthold. Hovedoppgavene inkluderer portvakt, streifvakter (patruljering) og flaggpost, samt bistand ved arrangementer. Tjenesten innebar tett kontakt med sivile på en av Oslo's største turistattraksjoner.</p>
+                    <h4 class="job-title" data-i18n="about.job0.title">Vaktsoldat&nbsp;– Akershus&nbsp;festning</h4>
+                    <p data-i18n="about.job0.text">Tjenestegjorde som vaktsoldat ved Akershus festning i Oslo. Her jobbet vi med å ivareta sikkerhet gjennom døgnkontinuerlig vakthold. Hovedoppgavene inkluderte portvakt, streifvakter (patruljering) og flaggpost, samt bistand ved arrangementer. Tjenesten innebar tett kontakt med sivile på en av Oslos største turistattraksjoner.</p>
                   </div>
                 </div>
                 <div class="timeline-entry">
@@ -5945,7 +6089,7 @@
                   <div class="timeline-marker"></div>
                   <div class="timeline-content">
                     <h4 class="job-title" data-i18n="about.job_ren.title">Renovasjonen IKS</h4>
-                    <p data-i18n="about.job_ren.text">Som en sommerjobb i coronatiden jobbet jeg med avfallshåndtering, både husholdning, elektronisk og annet diverse. Jobben startet tidlig og innebar mye fysisk arbeid, samt samhandling med kollegaer.</p>
+                    <p data-i18n="about.job_ren.text">Som en sommerjobb i koronatiden jobbet jeg med avfallshåndtering, både husholdning, elektronisk og annet diverse. Jobben startet tidlig og innebar mye fysisk arbeid, samt samhandling med kollegaer.</p>
                   </div>
                 </div>
               </div>
@@ -6055,22 +6199,22 @@
         "about.portrait.alt": "Portrett av Vetle",
         "about.text2": "Siden barndommen har jeg hatt en stor interesse for geologi. Ønsket om å forstå hvorfor landskapet ser ut slik som det gjør, har vært en viktig drivkraft i min interesse for faget.",
         "about.job1.title": "ConocoPhillips",
-        "about.job1.text": "Arbeidet mitt besto av å hjelpe reservoarkarakteriserings teamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten bestod av databehandling i Excel etterfulgt av analysearbeid i Spotfire.",
+        "about.job1.text": "Arbeidet mitt besto av å hjelpe reservoarkarakteriseringsteamet med å lage en brukbar biostratigrafisk database. Dette arbeidet støtter den geologiske tolkningen etter borekampanjen på gasskondensatfeltet Tommeliten A, og bidro til den fullstendige modelloppdateringen for 2024/2025. Arbeidsflyten besto av databehandling i Excel etterfulgt av analysearbeid i Spotfire.",
         "about.job2.title": "ConocoPhillips",
-        "about.job2.text": "Som en del av Well Delivery-teamet arbeidet jeg med å utvikle et omfattende bibliotek av re-styrte brønner på Ekofiskfeltet. Arbeidet ble utført i programvaren <a href=\"https://www.rogii.com/products/starsteer\" target=\"_blank\" rel=\"noopener noreferrer\">StarSteer<\/a> ved å integrere biostratigrafi, bildeloggtolkninger og geofysiske logger (CPI). Formålet var å forbedre treffsikkerheten for fremtidige brønner og støtte implementeringen av sanntidsoperasjoner i 2025. Prosjektet innebar avansert korrelasjon og analyse av tetthet og resistivitetslogger, samt bruk av utdata til å identifisere avvik i strukturelle geomodeller (Petrel) for målrettet modellforbedring på Ekofisk og Eldfisk-feltene.",
-        "about.job0.title": "Vaktsoldat – Akershus Festning",
-        "about.job0.text": "Tjenestegjorde som vaktsoldat ved Akershus festning i Oslo. Her jobbet vi med å ivareta sikkerhet gjennom døgnkontinuerlig vakthold. Hovedoppgavene inkluderer portvakt, streifvakter (patruljering) og flaggpost, samt bistand ved arrangementer. Tjenesten innebar tett kontakt med sivile på en av Oslo's største turistattraksjoner.",
+        "about.job2.text": "Som en del av Well Delivery-teamet arbeidet jeg med å utvikle et omfattende bibliotek av re-styrte brønner på Ekofiskfeltet. Arbeidet ble utført i programvaren <a href=\"https://www.rogii.com/products/starsteer\" target=\"_blank\" rel=\"noopener noreferrer\">StarSteer<\/a> ved å integrere biostratigrafi, bildeloggtolkninger og geofysiske logger (CPI). Formålet var å forbedre treffsikkerheten for fremtidige brønner og støtte implementeringen av sanntidsoperasjoner i 2025. Prosjektet innebar avansert korrelasjon og analyse av tetthets- og resistivitetslogger, samt bruk av utdata til å identifisere avvik i strukturelle geomodeller (Petrel) for målrettet modellforbedring på Ekofisk- og Eldfiskfeltene.",
+        "about.job0.title": "Vaktsoldat\u00a0– Akershus\u00a0festning",
+        "about.job0.text": "Tjenestegjorde som vaktsoldat ved Akershus festning i Oslo. Her jobbet vi med å ivareta sikkerhet gjennom døgnkontinuerlig vakthold. Hovedoppgavene inkluderte portvakt, streifvakter (patruljering) og flaggpost, samt bistand ved arrangementer. Tjenesten innebar tett kontakt med sivile på en av Oslos største turistattraksjoner.",
         "about.job_ren.title": "Renovasjonen IKS",
-        "about.job_ren.text": "Som en sommerjobb i coronatiden jobbet jeg med avfallshåndtering, både husholdning, elektronisk og annet diverse. Jobben startet tidlig og innebar mye fysisk arbeid, samt samhandling med kollegaer.",
+        "about.job_ren.text": "Som en sommerjobb i koronatiden jobbet jeg med avfallshåndtering, både husholdning, elektronisk og annet diverse. Jobben startet tidlig og innebar mye fysisk arbeid, samt samhandling med kollegaer.",
         "background.title": "Bakgrunn",
         "background.study.title": "Faglig bakgrunn",
         "background.job.title": "Jobberfaring",
         "map.label": "Kart over Norge med Sogndal og Trondheim markert",
         "map.bsc": "Bachelor",
         "map.msc": "Master",
-        "study.text": "Jeg fullførte bachelorgraden i Geologi og geofare ved Høgskulen på Vestlandet i Sogndal i 2026. Studiet ga meg et solid fundament i geologi, med særlig vekt på geofare. Gjennom hyppig og omfattende feltarbeid opparbeidet jeg meg erfaring med geologisk kartlegging, datainnsamling og tolkning for å forstå komplekse geologiske systemer. Etter tre års studier avsluttet jeg graden med en bacheloroppgave om litologi og geokronologi i Trondheimsdekkekomplekset.",
-        "background.bsc.title": "Bachelor i geologi og geofare – Sogndal 2023–2026",
-        "background.msc.title": "Master i geologi – Trondheim 2026–2028",
+        "study.text": "Jeg fullførte bachelorgraden i geologi og geofare ved Høgskulen på Vestlandet i Sogndal i 2026. Studiet ga meg et solid fundament i geologi, med særlig vekt på geofare. Gjennom hyppig og omfattende feltarbeid opparbeidet jeg meg erfaring med geologisk kartlegging, datainnsamling og tolkning for å forstå komplekse geologiske systemer. Etter tre års studier avsluttet jeg graden med en bacheloroppgave om litologi og geokronologi i Trondheimsdekkekomplekset.",
+        "background.bsc.title": "Bachelor i geologi og geofare&nbsp;– <span class=\"nowrap\">Sogndal 2023–2026</span>",
+        "background.msc.title": "Master i geologi&nbsp;– <span class=\"nowrap\">Trondheim 2026–2028</span>",
         "msc.text": "Kommer ...",
         "msc.accordion.title": "Oppnådd faglig kompetanse",
         "msc.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Emnekode<\/th><th scope=\"col\">Emnenavn<\/th><th scope=\"col\">Studiepoeng<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>TPG4175<\/td><td>Petrofysikk – Borehullslogging, grunnkurs<\/td><td>7,5 sp<\/td><\/tr><tr><td>TGB4266<\/td><td>Tektonikk<\/td><td>7,5 sp<\/td><\/tr><tr><td>TGB4265<\/td><td>Strukturgeologi, videregående kurs<\/td><td>7,5 sp<\/td><\/tr><tr><td>TPG4255<\/td><td>Geomekanikk for CO₂-lagring<\/td><td>7,5 sp<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td colspan=\"3\" class=\"course-pending\">Kommer snart ...<\/td><\/tr><\/tbody><\/table>",
@@ -6142,19 +6286,19 @@
         "about.job1.text": "My work consisted of helping the reservoir characterisation team to create a usable biostratigraphic database. This work supports the geological interpretation following the drilling campaign on the Tommeliten A gas condensate field, and contributed to the complete model update for 2024/2025. The workflow consisted of data processing in Excel followed by analysis work in Spotfire.",
         "about.job2.title": "ConocoPhillips",
         "about.job2.text": "As part of the Well Delivery team, I worked on developing a comprehensive library of re-steered wells on the Ekofisk field. The work was carried out in the <a href=\"https://www.rogii.com/products/starsteer\" target=\"_blank\" rel=\"noopener noreferrer\">StarSteer<\/a> software by integrating biostratigraphy, image log interpretations and geophysical logs (CPI). The purpose was to improve the accuracy of future wells and support the implementation of real-time operations in 2025. The project involved advanced correlation and analysis of density and resistivity logs, as well as using the output to identify discrepancies in structural geomodels (Petrel) for targeted model improvement on the Ekofisk and Eldfisk fields.",
-        "about.job0.title": "Guard Soldier – Akershus Fortress",
-        "about.job0.text": "Served as a guard soldier at Akershus Fortress in Oslo. We worked to maintain security through round-the-clock guard duty. Main tasks included gate guard, patrol rounds and flag post, as well as assistance at events. The service involved close contact with civilians at one of Oslo's largest tourist attractions.",
+        "about.job0.title": "Guard Soldier\u00a0– Akershus\u00a0Fortress",
+        "about.job0.text": "Served as a guard soldier at Akershus Fortress in Oslo. We worked to maintain security through round-the-clock guard duty. Main tasks included gate guard, patrol rounds and flag post, as well as assistance at events. The service involved close contact with civilians at one of Oslo’s largest tourist attractions.",
         "about.job_ren.title": "Renovasjonen IKS",
         "about.job_ren.text": "As a summer job during the COVID period, I worked with waste management, including household, electronic and other miscellaneous waste. The job started early and involved a lot of physical work, as well as collaboration with colleagues.",
         "background.title": "Background",
         "background.study.title": "Academic background",
-        "background.job.title": "Work Experience",
+        "background.job.title": "Work experience",
         "map.label": "Map of Norway with Sogndal and Trondheim marked",
         "map.bsc": "Bachelor’s",
         "map.msc": "Master’s",
         "study.text": "I completed my bachelor’s degree in Geology and Geohazards at Western Norway University of Applied Sciences in Sogndal in 2026. The programme provided me with a strong foundation in geology, with a particular emphasis on geohazards. Through frequent and extensive fieldwork I developed experience in geological mapping, data collection and interpretation skills to understand complex geological systems. After three years of study, I concluded my degree with a bachelor’s thesis focusing on rock lithology and geochronology of the Trondheim Nappe Complex.",
-        "background.bsc.title": "Bachelor in Geology and Geohazards – Sogndal 2023–2026",
-        "background.msc.title": "Master in Geology – Trondheim 2026–2028",
+        "background.bsc.title": "Bachelor in Geology and Geohazards&nbsp;– <span class=\"nowrap\">Sogndal 2023–2026</span>",
+        "background.msc.title": "Master in Geology&nbsp;– <span class=\"nowrap\">Trondheim 2026–2028</span>",
         "msc.text": "Coming soon ...",
         "msc.accordion.title": "Achieved Academic Competence",
         "msc.accordion.content": "<table class=\"course-table\"><thead><tr><th scope=\"col\">Course Code<\/th><th scope=\"col\">Course Name<\/th><th scope=\"col\">Credits<\/th><\/tr><\/thead><tbody><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 1<\/th><\/tr><tr><td>TPG4175<\/td><td>Petrophysics – Borehole Logging, Introductory Course<\/td><td>7.5 ECTS<\/td><\/tr><tr><td>TGB4266<\/td><td>Tectonics<\/td><td>7.5 ECTS<\/td><\/tr><tr><td>TGB4265<\/td><td>Structural Geology, Advanced Course<\/td><td>7.5 ECTS<\/td><\/tr><tr><td>TPG4255<\/td><td>Geomechanics for CO₂ Storage<\/td><td>7.5 ECTS<\/td><\/tr><tr class=\"semester-row\"><th colspan=\"3\" scope=\"row\">Semester 2<\/th><\/tr><tr><td colspan=\"3\" class=\"course-pending\">Coming soon ...<\/td><\/tr><\/tbody><\/table>",
@@ -6195,8 +6339,14 @@
     }
   </script>
   <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/zechstein.js" defer></script>
-  <script src="assets/js/subsurface.js" defer></script>
+  <!-- The North Sea drawing, for windows wider than a phone's: site.js adds
+       its scripts there, so that phones don't fetch what they never show -->
+  <link rel="preload" as="script" href="assets/js/zechstein.js" media="(min-width: 769px)">
+  <link rel="preload" as="script" href="assets/js/subsurface.js" media="(min-width: 769px)">
+  <template id="wide-scripts">
+    <script src="assets/js/zechstein.js"></script>
+    <script src="assets/js/subsurface.js"></script>
+  </template>
 
 
 </body>

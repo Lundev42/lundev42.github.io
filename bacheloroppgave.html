@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- iPhones would turn numbers such as year ranges into phone links -->
+  <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Vetle Lundes bacheloroppgave i geologi, forklart for alle: feltkartlegging, tynnslip og zirkondatering av Gula- og Funnsjøgruppen i Trondheimsdekkekomplekset.">
   <meta property="og:title" content="Bacheloroppgave – Vetle Lunde">
   <meta property="og:description" content="Vetle Lundes bacheloroppgave i geologi, forklart for alle: feltkartlegging, tynnslip og zirkondatering av Gula- og Funnsjøgruppen i Trondheimsdekkekomplekset.">
@@ -22,6 +24,7 @@
   <link rel="canonical" href="https://lundev42.github.io/bacheloroppgave.html">
   <title>Bacheloroppgave – Vetle Lunde</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🪨</text></svg>">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/subpage.css">
@@ -96,7 +99,7 @@
           </div>
           <div class="info-card">
             <div class="card-label" data-i18n="bachelor.fact4.label">Metoder</div>
-            <div class="card-value" data-i18n="bachelor.fact4.value">Feltkartlegging, tynnslip og U-Pb-datering av zirkon</div>
+            <div class="card-value" data-i18n-html="bachelor.fact4.value">Feltkartlegging, tynnslip og <span class="nowrap">U-Pb-datering</span> av zirkon</div>
           </div>
         </div>
         <aside class="tldr">
@@ -125,14 +128,14 @@
       <div class="page-inner reveal">
         <div class="prose">
           <h2 data-i18n="thesis.big.title">Halve Norge mangler detaljerte berggrunnskart</h2>
-          <p data-i18n="thesis.big.p1">Berggrunnen er grunnmuren under alt vi bygger og bruker. Vi trenger kunnskap om den når vi forvalter naturressurser, planlegger veier, tunneler og boligfelt, forsker på jordas historie og vurderer faren for skred. Likevel mangler omtrent 48 prosent av Norge fortsatt berggrunnskart i målestokk 1:50 000, som er standarden for detaljerte kart.</p>
-          <p data-i18n="thesis.big.p2">En av de hvite flekkene ligger sørøst for Trondheim. Der har Norges geologiske undersøkelse (NGU) startet MERØ-prosjektet, som har fått navnet sitt fra Meråker og Røros. Målet er seks berggrunnskart i målestokk 1:50 000 fra Røros i sør til Meråker i nord: tre nye og tre oppdaterte. Bacheloroppgaven vår er et bidrag til dette arbeidet, og feltområdet vårt ligger på kartbladet Ålen.</p>
+          <p data-i18n="thesis.big.p1">Berggrunnen er grunnmuren under alt vi bygger og bruker. Vi trenger kunnskap om den når vi forvalter naturressurser, planlegger veier, tunneler og boligfelt, forsker på jordas historie og vurderer faren for skred. Likevel mangler omtrent 48 prosent av Norge fortsatt berggrunnskart i målestokk 1:50 000, som er standarden for detaljerte kart.</p>
+          <p data-i18n="thesis.big.p2">En av de hvite flekkene ligger sørøst for Trondheim. Der har Norges geologiske undersøkelse (NGU) startet MERØ-prosjektet, som har fått navnet sitt fra Meråker og Røros. Målet er seks berggrunnskart i målestokk 1:50 000 fra Røros i sør til Meråker i nord: tre nye og tre oppdaterte. Bacheloroppgaven vår er et bidrag til dette arbeidet, og feltområdet vårt ligger på kartbladet Ålen.</p>
         </div>
         <figure class="thesis-fig" id="figur-1">
           <div class="fig-slot" data-figure="1">
             <p class="fig-slot-label">[<span data-i18n="thesis.fig.insert">SETT INN FIGUR</span> 1: Kart over dekningsgraden av utgitte berggrunnskart og MERØ-prosjektet]</p>
           </div>
-          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 1</span> <span data-i18n="thesis.fig1.cap">a) Hvor mye av landet som er dekket av berggrunnskart i 1:50 000, og skyvedekkene i Trondheimsdekkekomplekset. b) De seks kartbladene i MERØ-prosjektet: tre nye og tre som oppdateres. Den røde boksen viser feltområdet vårt på kartbladet Ålen.</span></figcaption>
+          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 1</span> <span data-i18n="thesis.fig1.cap">a) Hvor mye av landet som er dekket av berggrunnskart i 1:50 000, og skyvedekkene i Trondheimsdekkekomplekset. b) De seks kartbladene i MERØ-prosjektet: tre nye og tre som oppdateres. Den røde boksen viser feltområdet vårt på kartbladet Ålen.</span></figcaption>
         </figure>
         <div class="prose">
           <h3 data-i18n="thesis.ocean.title">Et hav som forsvant</h3>
@@ -168,7 +171,7 @@
         <div class="prose">
           <h3 data-i18n="thesis.tnc.title">Trondheims­dekke­komplekset</h3>
           <p data-i18n="thesis.tnc.p1">Feltområdet vårt ligger i Trondheimsdekkekomplekset, en av de største og best bevarte restene av Iapetushavet i hele den skandinaviske fjellkjeden. Komplekset strekker seg rundt 320 kilometer fra Dombås i sør til Grong-Olden-området i nord, og består av tre dekker fra vest mot øst: Størendekket, Guladekket og Meråkerdekket. Funnsjøgruppen og Dalsbygdgruppen hører til Meråkerdekket.</p>
-          <p data-i18n="thesis.tnc.p2">Dekkene har en lang og urolig historie. For 439–431 millioner år siden trengte store mengder magma inn i dem mens de fortsatt lå ute i havet. Den største av disse størknede magmakroppene, det 160 km² store Fongen–Hyllingen-komplekset, ligger like øst for feltområdet vårt. Kort tid etter ble hele komplekset deformert, omdannet og skjøvet inn over Baltika. Fossilene peker også mot ulik opprinnelse: i Størendekket ligner de på fossiler fra Laurentia, mens fossilene i Meråkerdekket ligner mer på dem fra Baltika.</p>
+          <p data-i18n="thesis.tnc.p2">Dekkene har en lang og urolig historie. For 439–431 millioner år siden trengte store mengder magma inn i dem mens de fortsatt lå ute i havet. Den største av disse størknede magmakroppene, det 160 km² store Fongen–Hyllingen-komplekset, ligger like øst for feltområdet vårt. Kort tid etter ble hele komplekset deformert, omdannet og skjøvet inn over Baltika. Fossilene peker også mot ulik opprinnelse: i Størendekket ligner de på fossiler fra Laurentia, mens fossilene i Meråkerdekket ligner mer på dem fra Baltika.</p>
         </div>
         <figure class="thesis-fig" id="figur-6">
           <div class="fig-slot" data-figure="6">
@@ -178,7 +181,7 @@
         </figure>
         <div class="prose">
           <h3 data-i18n="thesis.border.title">En omstridt grense</h3>
-          <p data-i18n-html="thesis.border.p1">Trøndelag har vært forsket på i over 150 år, men grensen mellom Gula- og Funnsjøgruppen er fortsatt dårlig forstått. De to berggrunnskartene som finnes over området, Trondheim (1976) og Røros og Sveg (1989), er begge i målestokk 1:250 000, og de er ikke enige. Der Trondheim-kartet viser migmatittgneis i den østlige Gulagruppen, viser Røros-kartet fyllitt og skifer. Røros-kartet tegner flere <a class="term" href="#ord-skyvegrense">skyvegrenser</a> mellom Gula og Funnsjø, Trondheim-kartet bare én.</p>
+          <p data-i18n-html="thesis.border.p1">Trøndelag har vært forsket på i over 150 år, men grensen mellom Gula- og Funnsjøgruppen er fortsatt dårlig forstått. De to berggrunnskartene som finnes over området, Trondheim (1976) og Røros og Sveg (1989), er begge i målestokk 1:250 000, og de er ikke enige. Der Trondheim-kartet viser migmatittgneis i den østlige Gulagruppen, viser Røros-kartet fyllitt og skifer. Røros-kartet tegner flere <a class="term" href="#ord-skyvegrense">skyvegrenser</a> mellom Gula og Funnsjø, Trondheim-kartet bare én.</p>
           <p data-i18n="thesis.border.p2">Selv hvordan dekkene er stablet, er omdiskutert. Er Guladekket en soppformet fold under de andre dekkene, et løsrevet flak som ligger oppå dem, eller et dekke som er klemt inn mellom dem?</p>
         </div>
         <figure class="thesis-fig" id="figur-7">
@@ -321,16 +324,16 @@
             <thead><tr><th scope="col" data-i18n="thesis.th.sample">Prøve</th><th scope="col" data-i18n="thesis.th.unit">Enhet</th><th scope="col" data-i18n="thesis.th.place">Sted</th><th scope="col" data-i18n="thesis.th.thin">Tynnslip</th><th scope="col" data-i18n="thesis.th.dated">Datert</th></tr></thead>
             <tbody>
               <tr><th scope="row" class="mono">163706</th><td>Gula</td><td>Tydalen</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
-              <tr><th scope="row" class="mono">EM28</th><td>Gula</td><td>Bukkhåmmaren</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
+              <tr><th scope="row" class="mono">EM28</th><td>Gula</td><td>Bukk&shy;håmmaren</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">SK25-1</th><td>Gula</td><td>Blåstøten</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check check--no"><span aria-hidden="true">–</span><span class="sr-only" data-i18n="thesis.no">nei</span></td></tr>
               <tr><th scope="row" class="mono">SK25-2</th><td>Gula</td><td>Tverråfjellet</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">SK25-3</th><td>Gula</td><td>Blåstøten</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check check--no"><span aria-hidden="true">–</span><span class="sr-only" data-i18n="thesis.no">nei</span></td></tr>
-              <tr><th scope="row" class="mono">DG12</th><td>Funnsjø</td><td><span data-i18n="thesis.place.dg12">Sørøst for Litjbukkhåmmaren</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
+              <tr><th scope="row" class="mono">DG12</th><td>Funnsjø</td><td><span data-i18n="thesis.place.dg12">Sørøst for Litj&shy;bukk&shy;håmmaren</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">AK_121</th><td>Funnsjø</td><td><span data-i18n="thesis.place.ak121">Øst for Grønfjellet</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">119037</th><td>Funnsjø</td><td>Kjølifjellet</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">GM34</th><td>Funnsjø</td><td>Kjølifjellet</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">DG27</th><td>Funnsjø</td><td>Storvollhøgda</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
-              <tr><th scope="row" class="mono">DGA14_MN_121</th><td>Funnsjø</td><td><span data-i18n="thesis.place.dga14mn121">Sørøst for Gardåhøgda</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
+              <tr><th scope="row" class="mono">DGA14_<wbr>MN_121</th><td>Funnsjø</td><td><span data-i18n="thesis.place.dga14mn121">Sørøst for Gardåhøgda</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
               <tr><th scope="row" class="mono">AK_001</th><td>Dalsbygd</td><td>Dalsbygda</td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td><td class="check"><span aria-hidden="true">✓</span><span class="sr-only" data-i18n="thesis.yes">ja</span></td></tr>
             </tbody>
           </table>
@@ -352,10 +355,10 @@
           <p data-i18n-html="thesis.zircon.p1"><a class="term" href="#ord-zirkon">Zirkon</a> er et lite, seigt mineral som finnes i mange bergarter. Det tåler både forvitring og lang transport, og kan overleve flere runder med erosjon og avsetning. For å finne zirkonene må resten av bergarten bort. Det gjorde vi selv i laboratoriet i Sogndal, for vår egen prøve SK25-2 og tre prøver fra NGU:</p>
         </div>
         <ol class="steps">
-          <li data-i18n-html="thesis.step.1"><strong>Knusing.</strong> Prøven ble slått i biter på 2–3 cm med geologhammer og malt i en slagkvern til korn mindre enn en halv millimeter.</li>
-          <li data-i18n-html="thesis.step.2"><strong>Vannbord.</strong> Et ristende brett med riller og rennende vann sorterer kornene etter tetthet, omtrent som når man vasker gull. Zirkon er tungt (4,65 g/cm³) og blir liggende i de første rillene, mens lette mineraler som kvarts (2,62 g/cm³) og feltspat skylles videre.</li>
+          <li data-i18n-html="thesis.step.1"><strong>Knusing.</strong> Prøven ble slått i biter på 2–3 cm med geologhammer og malt i en slagkvern til korn mindre enn en halv millimeter.</li>
+          <li data-i18n-html="thesis.step.2"><strong>Vannbord.</strong> Et ristende brett med riller og rennende vann sorterer kornene etter tetthet, omtrent som når man vasker gull. Zirkon er tungt (4,65 g/cm³) og blir liggende i de første rillene, mens lette mineraler som kvarts (2,62 g/cm³) og feltspat skylles videre.</li>
           <li data-i18n-html="thesis.step.3"><strong>Magnet.</strong> Prøven var full av det magnetiske mineralet magnetitt, som vi fjernet med magnet, gang på gang.</li>
-          <li data-i18n-html="thesis.step.4"><strong>Tungvæske.</strong> Kornene ble helt i metylenjodid, en giftig væske med tetthet 3,32 g/cm³. Zirkon og andre tunge mineraler synker, mens kvarts, feltspat og glimmer flyter.</li>
+          <li data-i18n-html="thesis.step.4"><strong>Tungvæske.</strong> Kornene ble helt i metylenjodid, en giftig væske med tetthet 3,32 g/cm³. Zirkon og andre tunge mineraler synker, mens kvarts, feltspat og glimmer flyter.</li>
           <li data-i18n-html="thesis.step.5"><strong>Plukking.</strong> Til slutt plukket vi zirkonene én og én med en nål under binokularlupe og festet dem på dobbeltsidig teip. Zirkon kjennes på den avlange formen med spisse ender, men korn som har reist langt, er ofte avrundet.</li>
         </ol>
         <div class="prose">
@@ -383,7 +386,7 @@
         </div>
         <div class="prose">
           <h3 data-i18n="thesis.clock.title">4. Krystaller som klokker</h3>
-          <p data-i18n-html="thesis.clock.p1">Når en zirkon krystalliserer, bygger den inn uran, men nesten ikke bly. Uran er radioaktivt og omdannes sakte til bly i et kjent tempo. Ved å måle forholdet mellom uran og bly kan vi regne ut hvor lenge klokka har gått, altså hvor gammel zirkonen er. Dette kalles <a class="term" href="#ord-upb">U-Pb-datering</a>.</p>
+          <p data-i18n-html="thesis.clock.p1">Når en zirkon krystalliserer, bygger den inn uran, men nesten ikke bly. Uran er radioaktivt og omdannes sakte til bly i et kjent tempo. Ved å måle forholdet mellom uran og bly kan vi regne ut hvor lenge klokka har gått, altså hvor gammel zirkonen er. Dette kalles <a class="term nowrap" href="#ord-upb">U-Pb-datering</a>.</p>
           <p data-i18n-html="thesis.clock.p2">Det smarte er at zirkon har to klokker. To typer uran, uran-238 og uran-235, blir til to typer bly, bly-206 og bly-207, i hvert sitt tempo. Viser begge klokkene samme alder, er målingen <a class="term" href="#ord-konkordant">konkordant</a> og regnes som pålitelig. Er de uenige, har krystallen gjerne mistet bly, og målingen er diskordant. Vi forkastet alle målinger der klokkene var mer enn 10 prosent uenige.</p>
           <p data-i18n="thesis.clock.p3">Målingene ble gjort ved NGU i Trondheim. Zirkonene ble støpt inn i epoksy, polert og fotografert i elektronmikroskop, slik at vi kunne unngå sprekker og urenheter. Så skjøt en laser et 20 mikrometer bredt krater i hver zirkon i 30 sekunder, og det fordampede materialet ble ført inn i et massespektrometer som teller atomene. Metoden heter LA-ICP-MS. Etter hver sjuende måling ble en referansezirkon med kjent alder målt to ganger, og fire andre referansezirkoner ble brukt som ekstra kontroll.</p>
           <p data-i18n="thesis.clock.p4">For korn eldre enn 900 millioner år bruker vi alderen fra bly-207 og bly-206, for yngre korn alderen fra uran-238 og bly-206, fordi hver klokke er mest presis i sitt eget aldersområde.</p>
@@ -399,7 +402,7 @@
             <div class="fig-slot" data-figure="52">
               <p class="fig-slot-label">[<span data-i18n="thesis.fig.insert">SETT INN FIGUR</span> 52: CL- og binokularbilder av zirkoner fra prøve 163706]</p>
             </div>
-            <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 52</span> <span data-i18n="thesis.fig52.cap">Zirkoner fra 163706, omtrent 0,1 mm store. a) I katodeluminescens (CL) lyser vekstsoner, inneslutninger og sprekker opp. Boksene viser korn med inneslutninger (grønn), soner (rød) og sprekker (blå). b) De samme kornene i binokularlupe. Den avrundede formen er typisk for korn som er slitt av transport.</span></figcaption>
+            <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 52</span> <span data-i18n="thesis.fig52.cap">Zirkoner fra 163706, omtrent 0,1 mm store. a) I katodeluminescens (CL) lyser vekstsoner, inneslutninger og sprekker opp. Boksene viser korn med inneslutninger (grønn), soner (rød) og sprekker (blå). b) De samme kornene i binokularlupe. Den avrundede formen er typisk for korn som er slitt av transport.</span></figcaption>
           </figure>
         </div>
         <div class="prose">
@@ -431,7 +434,7 @@
           <h3 data-i18n="thesis.f1.title">Det gamle kartet stemmer ikke helt</h3>
         </div>
         <div class="prose">
-          <p data-i18n="thesis.f1.p1">Berggrunnen i feltområdet består mest av metasandstein, glimmerskifer, marmor og konglomerat, med noen innslag av mafiske bergarter, mørke bergarter som en gang var basalt eller gabbro. Vi tegnet et nytt berggrunnskart i målestokk 1:20 000 og sammenlignet det med Røros-kartet fra 1989.</p>
+          <p data-i18n="thesis.f1.p1">Berggrunnen i feltområdet består mest av metasandstein, glimmerskifer, marmor og konglomerat, med noen innslag av mafiske bergarter, mørke bergarter som en gang var basalt eller gabbro. Vi tegnet et nytt berggrunnskart i målestokk 1:20 000 og sammenlignet det med Røros-kartet fra 1989.</p>
           <p data-i18n-html="thesis.f1.p2">Den største forskjellen gjelder et belte av grønnstein og amfibolitt fra Funnsjøgruppen, som på Røros-kartet går tvers gjennom feltområdet fra sør til nord, med skyvegrenser på begge sider. Der fant vi for det meste glimmerskifer og kvartsrik metasandstein. Vi fant heller ingen <a class="term" href="#ord-mylonitt">mylonitt</a>, den sterkt deformerte bergarten som kjennetegner skyvegrensene ellers i regionen. Mafiske bergarter finnes, men bare som små linser.</p>
         </div>
         <div class="prose">
@@ -439,14 +442,14 @@
             <li data-i18n="thesis.f1.li1">På toppen av Tverråfjellet skilte vi ut en metasandstein som ikke er med på det gamle kartet.</li>
             <li data-i18n="thesis.f1.li2">Marmorlaget kan følges lenger sør enn kartet viser, og kan kanskje kobles til andre marmorlag i området.</li>
             <li data-i18n="thesis.f1.li3">Konglomeratet tolker vi som én sammenhengende sone i stedet for to, men det bygger på én enkelt observasjon i tett vegetasjon.</li>
-            <li data-i18n="thesis.f1.li4">Noe av forskjellen skyldes målestokken: et kart i 1:250 000 må forenkle mye mer enn et kart i 1:20 000.</li>
+            <li data-i18n="thesis.f1.li4">Noe av forskjellen skyldes målestokken: et kart i 1:250 000 må forenkle mye mer enn et kart i 1:20 000.</li>
           </ul>
         </div>
         <figure class="thesis-fig" id="figur-56">
           <div class="fig-slot" data-figure="56">
             <p class="fig-slot-label">[<span data-i18n="thesis.fig.insert">SETT INN FIGUR</span> 56: Sammenligning av Røros-kartet og vårt nye kart]</p>
           </div>
-          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 56</span> <span data-i18n="thesis.fig56.cap">Før og etter. a) Røros og Sveg-kartet med feltområdet markert. b) Vårt nye kart i målestokk 1:20 000 over det samme området.</span></figcaption>
+          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 56</span> <span data-i18n="thesis.fig56.cap">Før og etter. a) Røros og Sveg-kartet med feltområdet markert. b) Vårt nye kart i målestokk 1:20 000 over det samme området.</span></figcaption>
         </figure>
         <aside class="callout callout--key">
           <p class="callout-label" data-i18n="thesis.key.label">Viktigste funn</p>
@@ -470,7 +473,7 @@
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock4.name">Glimmerskifer med porfyroblaster</p>
-            <p data-i18n-html="thesis.rock4.text">Full av <a class="term" href="#ord-porfyroblast">porfyroblaster</a>: granat fra 0,1 mm til 2 cm, staurolitt og, på ett eneste sted, kyanitt opptil 4 mm.</p>
+            <p data-i18n-html="thesis.rock4.text">Full av <a class="term" href="#ord-porfyroblast">porfyroblaster</a>: granat fra 0,1 mm til 2 cm, staurolitt og, på ett eneste sted, kyanitt opptil 4 mm.</p>
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock5.name">Granatamfibolitt</p>
@@ -478,7 +481,7 @@
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock6.name">Kvartsrik metasandstein</p>
-            <p data-i18n-html="thesis.rock6.text">Svakt båndet, med 1–3 cm tykke lag av ren kvarts og oransje forvitringsfarge.</p>
+            <p data-i18n-html="thesis.rock6.text">Svakt båndet, med 1–3 cm tykke lag av ren kvarts og oransje forvitringsfarge.</p>
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock7.name">Marmor</p>
@@ -486,11 +489,11 @@
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock8.name">Glimmerskifer</p>
-            <p data-i18n-html="thesis.rock8.text">Den vanligste bergarten i området: finkornet, med tydelig skifrighet og foldede kvartsårer på 10–50 cm.</p>
+            <p data-i18n-html="thesis.rock8.text">Den vanligste bergarten i området: finkornet, med tydelig skifrighet og foldede kvartsårer på 10–50 cm.</p>
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock9.name">Konglomerat</p>
-            <p data-i18n-html="thesis.rock9.text">Hvite småstein av kvartsitt på 0,5–1 cm som stikker ut av en mørk, finkornet grunnmasse.</p>
+            <p data-i18n-html="thesis.rock9.text">Hvite småstein av kvartsitt på 0,5–1 cm som stikker ut av en mørk, finkornet grunnmasse.</p>
           </li>
           <li class="rock-item">
             <p class="rock-name" data-i18n="thesis.rock10.name">Tonalitt</p>
@@ -519,7 +522,7 @@
           <div class="origin-row origin-head" role="row" id="origin-head"><span role="columnheader" data-i18n="thesis.origin.h1">I dag</span><span role="columnheader" data-i18n="thesis.origin.h2">Opprinnelig</span><span role="columnheader" data-i18n="thesis.origin.h3">Dannet i</span></div>
           <div class="origin-row" role="row"><span class="origin-now" role="cell" data-i18n="thesis.origin.r1.now">Glimmerskifer</span><span class="origin-then" role="cell" data-i18n="thesis.origin.r1.then">Leire og silt</span><span class="origin-where" role="cell" data-i18n="thesis.origin.r1.where">Rolig vann: kontinentalsokkel, dyphavsbasseng eller innsjø</span></div>
           <div class="origin-row" role="row"><span class="origin-now" role="cell" data-i18n="thesis.origin.r2.now">Marmor</span><span class="origin-then" role="cell" data-i18n="thesis.origin.r2.then">Kalkstein av skjell, koraller og mikroorganismer</span><span class="origin-where" role="cell" data-i18n="thesis.origin.r2.where">Varmt, grunt og rolig hav</span></div>
-          <div class="origin-row" role="row"><span class="origin-now" role="cell" data-i18n="thesis.origin.r3.now">Metasandstein</span><span class="origin-then" role="cell" data-i18n="thesis.origin.r3.then">Sandstein</span><span class="origin-where" role="cell" data-i18n="thesis.origin.r3.where">Mer energi: elveløp, deltaer og grunt hav</span></div>
+          <div class="origin-row" role="row"><span class="origin-now" role="cell" data-i18n="thesis.origin.r3.now">Meta&shy;sandstein</span><span class="origin-then" role="cell" data-i18n="thesis.origin.r3.then">Sandstein</span><span class="origin-where" role="cell" data-i18n="thesis.origin.r3.where">Mer energi: elveløp, deltaer og grunt hav</span></div>
           <div class="origin-row" role="row"><span class="origin-now" role="cell" data-i18n="thesis.origin.r4.now">Amfibolitt</span><span class="origin-then" role="cell" data-i18n="thesis.origin.r4.then">Basalt eller gabbro</span><span class="origin-where" role="cell" data-i18n="thesis.origin.r4.where">Et vulkansk aktivt basseng</span></div>
         </div>
         <div class="prose">
@@ -530,7 +533,7 @@
           <h3 data-i18n="thesis.f2.title">Under mikroskopet er de forvekslingsbare</h3>
         </div>
         <div class="prose">
-          <p data-i18n-html="thesis.f2.p1">Tynnslipene viser stor variasjon i kornstørrelse, fra over 1 mm i EM28 og AK_001 til 0,1–0,2 mm i DG27, SK25-2 og GM34. De varierer også i mineralinnhold og i hvor sterkt mineralene er rettet inn i lag, såkalt <a class="term" href="#ord-foliasjon">foliasjon</a>. Vi delte prøvene inn i fire grupper: metasandstein, metagråvakke, glimmerskifer og amfibolitt.</p>
+          <p data-i18n-html="thesis.f2.p1">Tynnslipene viser stor variasjon i kornstørrelse, fra over 1 mm i EM28 og AK_001 til 0,1–0,2 mm i DG27, SK25-2 og GM34. De varierer også i mineralinnhold og i hvor sterkt mineralene er rettet inn i lag, såkalt <a class="term" href="#ord-foliasjon">foliasjon</a>. Vi delte prøvene inn i fire grupper: metasandstein, metagråvakke, glimmerskifer og amfibolitt.</p>
           <p data-i18n="thesis.f2.p2">Men ingen av kjennetegnene finnes bare i én av enhetene. Metasandsteinene, den største gruppen, kommer fra både Gula, Funnsjø og Dalsbygd. Mikroskopet alene kan altså ikke skille Gula fra Funnsjø.</p>
           <h4 data-i18n="thesis.f2.details">Små detaljer, store historier</h4>
         </div>
@@ -544,7 +547,7 @@
           <div class="fig-slot" data-figure="57">
             <p class="fig-slot-label">[<span data-i18n="thesis.fig.insert">SETT INN FIGUR</span> 57: Sammenlignende oversikt over tynnslipbildene fra alle prøvene]</p>
           </div>
-          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 57</span> <span data-i18n="thesis.fig57.cap">Alle tynnslipene side om side (målestokk 1 mm), i planpolarisert og krysspolarisert lys, sortert i fire grupper. Blå prøvenavn er fra Gula, røde fra Funnsjø og gult fra Dalsbygd.</span></figcaption>
+          <figcaption><span class="fig-num"><span data-i18n="thesis.fig.word">Figur</span> 57</span> <span data-i18n="thesis.fig57.cap">Alle tynnslipene side om side (målestokk 1 mm), i planpolarisert og krysspolarisert lys, sortert i fire grupper. Blå prøvenavn er fra Gula, røde fra Funnsjø og gult fra Dalsbygd.</span></figcaption>
         </figure>
         <aside class="callout callout--key">
           <p class="callout-label" data-i18n="thesis.key.label">Viktigste funn</p>
@@ -570,19 +573,19 @@
           <li class="age-group age-group--old">
             <p class="age-name" data-i18n="thesis.age.old.name">Arkeikum</p>
             <p class="age-range" data-i18n="thesis.age.old.range">3100–2400 mill. år</p>
-            <p class="age-share" data-i18n="thesis.age.old.share">0–9 % av kornene</p>
+            <p class="age-share" data-i18n="thesis.age.old.share">0–9 % av kornene</p>
             <p class="age-text" data-i18n="thesis.age.old.text">Spredte, svært gamle korn.</p>
           </li>
           <li class="age-group age-group--main">
             <p class="age-name" data-i18n="thesis.age.main.name">Paleo- til mesoproterozoikum</p>
             <p class="age-range" data-i18n="thesis.age.main.range">2100–900 mill. år</p>
-            <p class="age-share" data-i18n="thesis.age.main.share">76–99 % av kornene</p>
+            <p class="age-share" data-i18n="thesis.age.main.share">76–99 % av kornene</p>
             <p class="age-text" data-i18n="thesis.age.main.text">Hovedgruppen i alle prøvene, med en tydelig topp ved 1100–1000 mill. år.</p>
           </li>
           <li class="age-group age-group--young">
             <p class="age-name" data-i18n="thesis.age.young.name">Neoproterozoikum til kambrium</p>
             <p class="age-range" data-i18n="thesis.age.young.range">750–500 mill. år</p>
-            <p class="age-share" data-i18n="thesis.age.young.share">0–22 % av kornene</p>
+            <p class="age-share" data-i18n="thesis.age.young.share">0–22 % av kornene</p>
             <p class="age-text" data-i18n="thesis.age.young.text">De yngste kornene, og den store forskjellen mellom enhetene.</p>
           </li>
         </ol>
@@ -610,9 +613,9 @@
         <figure class="share-compare">
           <figcaption data-i18n="thesis.share.caption">Andel unge korn (750–500 mill. år) med alle prøvene i hver enhet samlet</figcaption>
           <ul class="share-list">
-            <li class="share share--gula"><span class="share-num" data-i18n="thesis.share.gula.value">1,1 %</span><span class="share-unit">Gula</span><span class="share-n" data-i18n="thesis.share.gula.n">3 daterte prøver</span></li>
-            <li class="share share--funnsjo"><span class="share-num" data-i18n="thesis.share.funnsjo.value">8,4 %</span><span class="share-unit">Funnsjø</span><span class="share-n" data-i18n="thesis.share.funnsjo.n">6 daterte prøver</span></li>
-            <li class="share share--dalsbygd"><span class="share-num" data-i18n="thesis.share.dalsbygd.value">3,5 %</span><span class="share-unit">Dalsbygd</span><span class="share-n" data-i18n="thesis.share.dalsbygd.n">1 datert prøve</span></li>
+            <li class="share share--gula"><span class="share-num" data-i18n="thesis.share.gula.value">1,1 %</span><span class="share-unit">Gula</span><span class="share-n" data-i18n="thesis.share.gula.n">3 daterte prøver</span></li>
+            <li class="share share--funnsjo"><span class="share-num" data-i18n="thesis.share.funnsjo.value">8,4 %</span><span class="share-unit">Funnsjø</span><span class="share-n" data-i18n="thesis.share.funnsjo.n">6 daterte prøver</span></li>
+            <li class="share share--dalsbygd"><span class="share-num" data-i18n="thesis.share.dalsbygd.value">3,5 %</span><span class="share-unit">Dalsbygd</span><span class="share-n" data-i18n="thesis.share.dalsbygd.n">1 datert prøve</span></li>
           </ul>
         </figure>
         <div class="prose">
@@ -637,7 +640,7 @@
           <h3 data-i18n="thesis.f5.title">Hvor gamle kan lagene være?</h3>
         </div>
         <div class="prose">
-          <p data-i18n-html="thesis.f5.p1">De maksimale avsetningsalderne spenner fra 968 ± 28 til 502,3 ± 7,7 millioner år (<a class="term" href="#ord-ma">Ma</a>). Tallet etter ± er usikkerheten. Prøvene faller i tre grupper:</p>
+          <p data-i18n-html="thesis.f5.p1">De maksimale avsetningsalderne spenner fra 968 ± 28 til 502,3 ± 7,7 millioner år (<a class="term" href="#ord-ma">Ma</a>). Tallet etter ± er usikkerheten. Prøvene faller i tre grupper:</p>
         </div>
         <figure class="table-block table-block--narrow">
           <figcaption id="tabell-mla" data-i18n="thesis.mla.caption">Maksimal avsetningsalder (MLA) for de ti daterte prøvene, fra yngst til eldst</figcaption>
@@ -649,7 +652,7 @@
               <tr class="period--cambrian"><th scope="row" class="mono">DG27</th><td>Funnsjø</td><td class="num"><span data-i18n="thesis.mla.dg27">507,9 ± 5,4</span></td><td><span class="period-tag" data-i18n="thesis.period.cambrian">Kambrium</span></td></tr>
               <tr class="period--cambrian"><th scope="row" class="mono">DG12</th><td>Funnsjø</td><td class="num">514 ± 17</td><td><span class="period-tag" data-i18n="thesis.period.cambrian">Kambrium</span></td></tr>
               <tr class="period--lateedi"><th scope="row" class="mono">AK_121</th><td>Funnsjø</td><td class="num">541 ± 19</td><td><span class="period-tag" data-i18n="thesis.period.lateedi">Sen ediacara</span></td></tr>
-              <tr class="period--lateedi"><th scope="row" class="mono">DGA14_MN_121</th><td>Funnsjø</td><td class="num">547 ± 15</td><td><span class="period-tag" data-i18n="thesis.period.lateedi">Sen ediacara</span></td></tr>
+              <tr class="period--lateedi"><th scope="row" class="mono">DGA14_<wbr>MN_121</th><td>Funnsjø</td><td class="num">547 ± 15</td><td><span class="period-tag" data-i18n="thesis.period.lateedi">Sen ediacara</span></td></tr>
               <tr class="period--earlyedi"><th scope="row" class="mono">163706</th><td>Gula</td><td class="num">620 ± 23</td><td><span class="period-tag" data-i18n="thesis.period.earlyedi">Tidlig ediacara</span></td></tr>
               <tr class="period--earlyedi"><th scope="row" class="mono">GM34</th><td>Funnsjø</td><td class="num">636 ± 20</td><td><span class="period-tag" data-i18n="thesis.period.earlyedi">Tidlig ediacara</span></td></tr>
               <tr class="period--tonian"><th scope="row" class="mono">SK25-2</th><td>Gula</td><td class="num">922 ± 20</td><td><span class="period-tag" data-i18n="thesis.period.tonian">Tonium</span></td></tr>
@@ -766,7 +769,7 @@
         </div>
         <div class="prose">
           <h3 data-i18n="thesis.next.title">Veien videre</h3>
-          <p data-i18n="thesis.next.p1">Vi foreslår mer detaljert feltkartlegging og flere U-Pb-dateringer, særlig fra Gula- og Dalsbygdgruppen. Det vil gi et sikrere grunnlag for å forstå grensen og historien til alle tre gruppene.</p>
+          <p data-i18n-html="thesis.next.p1">Vi foreslår mer detaljert feltkartlegging og flere <span class="nowrap">U-Pb-dateringer</span>, særlig fra Gula- og Dalsbygdgruppen. Det vil gi et sikrere grunnlag for å forstå grensen og historien til alle tre gruppene.</p>
         </div>
         <blockquote class="pullquote">
           <p data-i18n="thesis.quote">Bergartene i Trøndelag er rester av et hav som forsvant. Med hammer, mikroskop og laser kan vi fortsatt lese hvor sanden på bunnen av det havet kom fra.</p>
@@ -945,7 +948,7 @@
         "bachelor.fact3.label": "Prosjekt",
         "bachelor.fact3.value": "NGU – MERØ",
         "bachelor.fact4.label": "Metoder",
-        "bachelor.fact4.value": "Feltkartlegging, tynnslip og U-Pb-datering av zirkon",
+        "bachelor.fact4.value": "Feltkartlegging, tynnslip og <span class=\"nowrap\">U-Pb-datering</span> av zirkon",
         "thesis.tldr.title": "Kort fortalt",
         "thesis.tldr.1": "Vi kartla 102 lokaliteter i felt. Et belte av vulkanske Funnsjø-bergarter som det gamle kartet viser, finnes ikke i feltområdet vårt, og grensen mellom Gula og Funnsjø er mer sammensatt enn kartene antyder.",
         "thesis.tldr.2": "Under mikroskopet fant vi ingen kjennetegn som skiller Gula fra Funnsjø.",
@@ -959,9 +962,9 @@
         "thesis.meaning.label": "Hva betyr det?",
         "thesis.glossary.label": "Ordliste",
         "thesis.big.title": "Halve Norge mangler detaljerte berggrunnskart",
-        "thesis.big.p1": "Berggrunnen er grunnmuren under alt vi bygger og bruker. Vi trenger kunnskap om den når vi forvalter naturressurser, planlegger veier, tunneler og boligfelt, forsker på jordas historie og vurderer faren for skred. Likevel mangler omtrent 48 prosent av Norge fortsatt berggrunnskart i målestokk 1:50 000, som er standarden for detaljerte kart.",
-        "thesis.big.p2": "En av de hvite flekkene ligger sørøst for Trondheim. Der har Norges geologiske undersøkelse (NGU) startet MERØ-prosjektet, som har fått navnet sitt fra Meråker og Røros. Målet er seks berggrunnskart i målestokk 1:50 000 fra Røros i sør til Meråker i nord: tre nye og tre oppdaterte. Bacheloroppgaven vår er et bidrag til dette arbeidet, og feltområdet vårt ligger på kartbladet Ålen.",
-        "thesis.fig1.cap": "a) Hvor mye av landet som er dekket av berggrunnskart i 1:50 000, og skyvedekkene i Trondheimsdekkekomplekset. b) De seks kartbladene i MERØ-prosjektet: tre nye og tre som oppdateres. Den røde boksen viser feltområdet vårt på kartbladet Ålen.",
+        "thesis.big.p1": "Berggrunnen er grunnmuren under alt vi bygger og bruker. Vi trenger kunnskap om den når vi forvalter naturressurser, planlegger veier, tunneler og boligfelt, forsker på jordas historie og vurderer faren for skred. Likevel mangler omtrent 48 prosent av Norge fortsatt berggrunnskart i målestokk 1:50 000, som er standarden for detaljerte kart.",
+        "thesis.big.p2": "En av de hvite flekkene ligger sørøst for Trondheim. Der har Norges geologiske undersøkelse (NGU) startet MERØ-prosjektet, som har fått navnet sitt fra Meråker og Røros. Målet er seks berggrunnskart i målestokk 1:50 000 fra Røros i sør til Meråker i nord: tre nye og tre oppdaterte. Bacheloroppgaven vår er et bidrag til dette arbeidet, og feltområdet vårt ligger på kartbladet Ålen.",
+        "thesis.fig1.cap": "a) Hvor mye av landet som er dekket av berggrunnskart i 1:50 000, og skyvedekkene i Trondheimsdekkekomplekset. b) De seks kartbladene i MERØ-prosjektet: tre nye og tre som oppdateres. Den røde boksen viser feltområdet vårt på kartbladet Ålen.",
         "thesis.ocean.title": "Et hav som forsvant",
         "thesis.ocean.p1": "For å forstå bergartene i Trøndelag må vi langt tilbake i tid. For over 600 millioner år siden begynte superkontinentet Rodinia å sprekke opp. Etter hvert åpnet det seg et nytt hav mellom to kontinenter: <a class=\"term\" href=\"#ord-baltika\">Baltika</a>, som Norge og Sverige er en del av, og Laurentia, som i dag er kjernen i Nord-Amerika og Grønland. Havet kalles <a class=\"term\" href=\"#ord-iapetus\">Iapetushavet</a>.",
         "thesis.ocean.p2": "I <a class=\"term\" href=\"#ord-perioder\">ordovicium</a> snudde kreftene. Havbunnen begynte å synke ned under andre plater, vulkanske <a class=\"term\" href=\"#ord-oybue\">øybuer</a> vokste opp ute i havet, og havet krympet. I silur og tidlig devon kolliderte Baltika og Laurentia. Baltika ble presset ned under Laurentia, mens biter av havbunn, øybuer og kontinentkanter ble skjøvet langt inn over Baltika. Sammenstøtet varte i rundt 30 millioner år og bygde en fjellkjede som kan sammenlignes med dagens Himalaya: <a class=\"term\" href=\"#ord-kaledonidene\">den kaledonske fjellkjeden</a>.",
@@ -974,10 +977,10 @@
         "thesis.fig5.cap": "Den skandinaviske fjellkjeden som en stabel: stedegen berggrunn nederst, deretter nedre, midtre, øvre og øverste allokton. Jo høyere opp, desto lenger har bergartene reist.",
         "thesis.tnc.title": "Trondheims­dekke­komplekset",
         "thesis.tnc.p1": "Feltområdet vårt ligger i Trondheimsdekkekomplekset, en av de største og best bevarte restene av Iapetushavet i hele den skandinaviske fjellkjeden. Komplekset strekker seg rundt 320 kilometer fra Dombås i sør til Grong-Olden-området i nord, og består av tre dekker fra vest mot øst: Størendekket, Guladekket og Meråkerdekket. Funnsjøgruppen og Dalsbygdgruppen hører til Meråkerdekket.",
-        "thesis.tnc.p2": "Dekkene har en lang og urolig historie. For 439–431 millioner år siden trengte store mengder magma inn i dem mens de fortsatt lå ute i havet. Den største av disse størknede magmakroppene, det 160 km² store Fongen–Hyllingen-komplekset, ligger like øst for feltområdet vårt. Kort tid etter ble hele komplekset deformert, omdannet og skjøvet inn over Baltika. Fossilene peker også mot ulik opprinnelse: i Størendekket ligner de på fossiler fra Laurentia, mens fossilene i Meråkerdekket ligner mer på dem fra Baltika.",
+        "thesis.tnc.p2": "Dekkene har en lang og urolig historie. For 439–431 millioner år siden trengte store mengder magma inn i dem mens de fortsatt lå ute i havet. Den største av disse størknede magmakroppene, det 160 km² store Fongen–Hyllingen-komplekset, ligger like øst for feltområdet vårt. Kort tid etter ble hele komplekset deformert, omdannet og skjøvet inn over Baltika. Fossilene peker også mot ulik opprinnelse: i Størendekket ligner de på fossiler fra Laurentia, mens fossilene i Meråkerdekket ligner mer på dem fra Baltika.",
         "thesis.fig6.cap": "a) Trondheimsdekkekomplekset fra Dombås i sør til Grong-Olden-området i nord. b) Enhetene i Støren-, Gula- og Meråkerdekket. Den store røde boksen er studieområdet, den lille er feltområdet der vi kartla selv.",
         "thesis.border.title": "En omstridt grense",
-        "thesis.border.p1": "Trøndelag har vært forsket på i over 150 år, men grensen mellom Gula- og Funnsjøgruppen er fortsatt dårlig forstått. De to berggrunnskartene som finnes over området, Trondheim (1976) og Røros og Sveg (1989), er begge i målestokk 1:250 000, og de er ikke enige. Der Trondheim-kartet viser migmatittgneis i den østlige Gulagruppen, viser Røros-kartet fyllitt og skifer. Røros-kartet tegner flere <a class=\"term\" href=\"#ord-skyvegrense\">skyvegrenser</a> mellom Gula og Funnsjø, Trondheim-kartet bare én.",
+        "thesis.border.p1": "Trøndelag har vært forsket på i over 150 år, men grensen mellom Gula- og Funnsjøgruppen er fortsatt dårlig forstått. De to berggrunnskartene som finnes over området, Trondheim (1976) og Røros og Sveg (1989), er begge i målestokk 1:250 000, og de er ikke enige. Der Trondheim-kartet viser migmatittgneis i den østlige Gulagruppen, viser Røros-kartet fyllitt og skifer. Røros-kartet tegner flere <a class=\"term\" href=\"#ord-skyvegrense\">skyvegrenser</a> mellom Gula og Funnsjø, Trondheim-kartet bare én.",
         "thesis.border.p2": "Selv hvordan dekkene er stablet, er omdiskutert. Er Guladekket en soppformet fold under de andre dekkene, et løsrevet flak som ligger oppå dem, eller et dekke som er klemt inn mellom dem?",
         "thesis.fig7.cap": "Fire ulike tolkninger av hvordan dekkene ligger, langs det samme snittet fra vest-nordvest til øst-sørøst gjennom Trondheimsdekkekomplekset.",
         "thesis.groups.title": "De tre bergartsgruppene",
@@ -1033,7 +1036,7 @@
         "thesis.th.place": "Sted",
         "thesis.th.thin": "Tynnslip",
         "thesis.th.dated": "Datert",
-        "thesis.place.dg12": "Sørøst for Litjbukkhåmmaren",
+        "thesis.place.dg12": "Sørøst for Litj\u00adbukk\u00adhåmmaren",
         "thesis.place.ak121": "Øst for Grønfjellet",
         "thesis.place.dga14mn121": "Sørøst for Gardåhøgda",
         "thesis.thin.title": "2. Stein tynnere enn et hårstrå",
@@ -1042,22 +1045,22 @@
         "thesis.fig44.cap": "SK25-3 under mikroskopet. Krystaller av granat og staurolitt ligger i lag av glimmer som bøyer seg rundt dem.",
         "thesis.zircon.title": "3. Jakten på zirkon",
         "thesis.zircon.p1": "<a class=\"term\" href=\"#ord-zirkon\">Zirkon</a> er et lite, seigt mineral som finnes i mange bergarter. Det tåler både forvitring og lang transport, og kan overleve flere runder med erosjon og avsetning. For å finne zirkonene må resten av bergarten bort. Det gjorde vi selv i laboratoriet i Sogndal, for vår egen prøve SK25-2 og tre prøver fra NGU:",
-        "thesis.step.1": "<strong>Knusing.</strong> Prøven ble slått i biter på 2–3 cm med geologhammer og malt i en slagkvern til korn mindre enn en halv millimeter.",
-        "thesis.step.2": "<strong>Vannbord.</strong> Et ristende brett med riller og rennende vann sorterer kornene etter tetthet, omtrent som når man vasker gull. Zirkon er tungt (4,65 g/cm³) og blir liggende i de første rillene, mens lette mineraler som kvarts (2,62 g/cm³) og feltspat skylles videre.",
+        "thesis.step.1": "<strong>Knusing.</strong> Prøven ble slått i biter på 2–3 cm med geologhammer og malt i en slagkvern til korn mindre enn en halv millimeter.",
+        "thesis.step.2": "<strong>Vannbord.</strong> Et ristende brett med riller og rennende vann sorterer kornene etter tetthet, omtrent som når man vasker gull. Zirkon er tungt (4,65 g/cm³) og blir liggende i de første rillene, mens lette mineraler som kvarts (2,62 g/cm³) og feltspat skylles videre.",
         "thesis.step.3": "<strong>Magnet.</strong> Prøven var full av det magnetiske mineralet magnetitt, som vi fjernet med magnet, gang på gang.",
-        "thesis.step.4": "<strong>Tungvæske.</strong> Kornene ble helt i metylenjodid, en giftig væske med tetthet 3,32 g/cm³. Zirkon og andre tunge mineraler synker, mens kvarts, feltspat og glimmer flyter.",
+        "thesis.step.4": "<strong>Tungvæske.</strong> Kornene ble helt i metylenjodid, en giftig væske med tetthet 3,32 g/cm³. Zirkon og andre tunge mineraler synker, mens kvarts, feltspat og glimmer flyter.",
         "thesis.step.5": "<strong>Plukking.</strong> Til slutt plukket vi zirkonene én og én med en nål under binokularlupe og festet dem på dobbeltsidig teip. Zirkon kjennes på den avlange formen med spisse ender, men korn som har reist langt, er ofte avrundet.",
         "thesis.zircon.p2": "Vi fikk rundt 120 zirkoner hver fra SK25-2 og 163706, men bare 50 fra 119037. Prøven DG44 hadde ingen zirkoner i det hele tatt, trolig fordi den er en vulkansk bergart, og ble tatt ut av studien.",
         "thesis.fig14.cap": "Separasjon av SK25-2 på vannbordet: a) magnetitt fjernes med magnet, b) brettet i arbeid, c) de tunge kornene hentes fra de første rillene, d) en siste runde med magneten.",
         "thesis.fig15.cap": "Tungvæske: zirkon og andre tunge mineraler synker til bunns, mens kvarts og feltspat flyter på toppen.",
         "thesis.fig16.cap": "Zirkonene plukkes ut under binokularlupe og festes på teip: 163706 til venstre, SK25-2 i midten og 119037 til høyre.",
         "thesis.clock.title": "4. Krystaller som klokker",
-        "thesis.clock.p1": "Når en zirkon krystalliserer, bygger den inn uran, men nesten ikke bly. Uran er radioaktivt og omdannes sakte til bly i et kjent tempo. Ved å måle forholdet mellom uran og bly kan vi regne ut hvor lenge klokka har gått, altså hvor gammel zirkonen er. Dette kalles <a class=\"term\" href=\"#ord-upb\">U-Pb-datering</a>.",
+        "thesis.clock.p1": "Når en zirkon krystalliserer, bygger den inn uran, men nesten ikke bly. Uran er radioaktivt og omdannes sakte til bly i et kjent tempo. Ved å måle forholdet mellom uran og bly kan vi regne ut hvor lenge klokka har gått, altså hvor gammel zirkonen er. Dette kalles <a class=\"term nowrap\" href=\"#ord-upb\">U-Pb-datering</a>.",
         "thesis.clock.p2": "Det smarte er at zirkon har to klokker. To typer uran, uran-238 og uran-235, blir til to typer bly, bly-206 og bly-207, i hvert sitt tempo. Viser begge klokkene samme alder, er målingen <a class=\"term\" href=\"#ord-konkordant\">konkordant</a> og regnes som pålitelig. Er de uenige, har krystallen gjerne mistet bly, og målingen er diskordant. Vi forkastet alle målinger der klokkene var mer enn 10 prosent uenige.",
         "thesis.clock.p3": "Målingene ble gjort ved NGU i Trondheim. Zirkonene ble støpt inn i epoksy, polert og fotografert i elektronmikroskop, slik at vi kunne unngå sprekker og urenheter. Så skjøt en laser et 20 mikrometer bredt krater i hver zirkon i 30 sekunder, og det fordampede materialet ble ført inn i et massespektrometer som teller atomene. Metoden heter LA-ICP-MS. Etter hver sjuende måling ble en referansezirkon med kjent alder målt to ganger, og fire andre referansezirkoner ble brukt som ekstra kontroll.",
         "thesis.clock.p4": "For korn eldre enn 900 millioner år bruker vi alderen fra bly-207 og bly-206, for yngre korn alderen fra uran-238 og bly-206, fordi hver klokke er mest presis i sitt eget aldersområde.",
         "thesis.fig17.cap": "a) Laseren som fordamper en liten flekk av hver zirkon, koblet til massespektrometeret som teller uran- og blyatomer. b) Brettet med zirkonprøver og referansemateriale som plasseres i laseren.",
-        "thesis.fig52.cap": "Zirkoner fra 163706, omtrent 0,1 mm store. a) I katodeluminescens (CL) lyser vekstsoner, inneslutninger og sprekker opp. Boksene viser korn med inneslutninger (grønn), soner (rød) og sprekker (blå). b) De samme kornene i binokularlupe. Den avrundede formen er typisk for korn som er slitt av transport.",
+        "thesis.fig52.cap": "Zirkoner fra 163706, omtrent 0,1 mm store. a) I katodeluminescens (CL) lyser vekstsoner, inneslutninger og sprekker opp. Boksene viser korn med inneslutninger (grønn), soner (rød) og sprekker (blå). b) De samme kornene i binokularlupe. Den avrundede formen er typisk for korn som er slitt av transport.",
         "thesis.print.title": "5. Fra tusen tall til et fingeravtrykk",
         "thesis.print.p1": "En sandstein består av korn fra mange forskjellige steder. Hver <a class=\"term\" href=\"#ord-detrital\">detrital</a> zirkon har sin egen alder, som forteller når den krystalliserte i en fjellkjede eller et vulkanområde et sted. Når vi daterer mange zirkoner fra samme prøve, får vi en aldersfordeling som er et slags fingeravtrykk av landskapene sanden kom fra. Geologer kaller dette <a class=\"term\" href=\"#ord-proveniens\">proveniens</a>.",
         "thesis.guest.label": "Tenk deg en gjestebok",
@@ -1069,13 +1072,13 @@
         "thesis.findings.p1": "Resultatene følger de tre målestokkene: først kartet, så mikroskopet og til slutt zirkonene.",
         "thesis.f1.kicker": "Funn 1 · Feltkartlegging",
         "thesis.f1.title": "Det gamle kartet stemmer ikke helt",
-        "thesis.f1.p1": "Berggrunnen i feltområdet består mest av metasandstein, glimmerskifer, marmor og konglomerat, med noen innslag av mafiske bergarter, mørke bergarter som en gang var basalt eller gabbro. Vi tegnet et nytt berggrunnskart i målestokk 1:20 000 og sammenlignet det med Røros-kartet fra 1989.",
+        "thesis.f1.p1": "Berggrunnen i feltområdet består mest av metasandstein, glimmerskifer, marmor og konglomerat, med noen innslag av mafiske bergarter, mørke bergarter som en gang var basalt eller gabbro. Vi tegnet et nytt berggrunnskart i målestokk 1:20 000 og sammenlignet det med Røros-kartet fra 1989.",
         "thesis.f1.p2": "Den største forskjellen gjelder et belte av grønnstein og amfibolitt fra Funnsjøgruppen, som på Røros-kartet går tvers gjennom feltområdet fra sør til nord, med skyvegrenser på begge sider. Der fant vi for det meste glimmerskifer og kvartsrik metasandstein. Vi fant heller ingen <a class=\"term\" href=\"#ord-mylonitt\">mylonitt</a>, den sterkt deformerte bergarten som kjennetegner skyvegrensene ellers i regionen. Mafiske bergarter finnes, men bare som små linser.",
         "thesis.f1.li1": "På toppen av Tverråfjellet skilte vi ut en metasandstein som ikke er med på det gamle kartet.",
         "thesis.f1.li2": "Marmorlaget kan følges lenger sør enn kartet viser, og kan kanskje kobles til andre marmorlag i området.",
         "thesis.f1.li3": "Konglomeratet tolker vi som én sammenhengende sone i stedet for to, men det bygger på én enkelt observasjon i tett vegetasjon.",
-        "thesis.f1.li4": "Noe av forskjellen skyldes målestokken: et kart i 1:250 000 må forenkle mye mer enn et kart i 1:20 000.",
-        "thesis.fig56.cap": "Før og etter. a) Røros og Sveg-kartet med feltområdet markert. b) Vårt nye kart i målestokk 1:20 000 over det samme området.",
+        "thesis.f1.li4": "Noe av forskjellen skyldes målestokken: et kart i 1:250 000 må forenkle mye mer enn et kart i 1:20 000.",
+        "thesis.fig56.cap": "Før og etter. a) Røros og Sveg-kartet med feltområdet markert. b) Vårt nye kart i målestokk 1:20 000 over det samme området.",
         "thesis.f1.key": "Grensen mellom Gula og Funnsjø er mer sammensatt enn kartene antyder. Det sammenhengende Funnsjø-beltet finnes ikke i feltområdet vårt.",
         "thesis.rocks.title": "Bergartene vi fant",
         "thesis.rock1.name": "Metasandstein",
@@ -1085,17 +1088,17 @@
         "thesis.rock3.name": "Epidotamfibolitt",
         "thesis.rock3.text": "Foliert bergart av amfibol og plagioklas med tydelige lag av epidot. Funnet på tre lokaliteter i vest.",
         "thesis.rock4.name": "Glimmerskifer med porfyroblaster",
-        "thesis.rock4.text": "Full av <a class=\"term\" href=\"#ord-porfyroblast\">porfyroblaster</a>: granat fra 0,1 mm til 2 cm, staurolitt og, på ett eneste sted, kyanitt opptil 4 mm.",
+        "thesis.rock4.text": "Full av <a class=\"term\" href=\"#ord-porfyroblast\">porfyroblaster</a>: granat fra 0,1 mm til 2 cm, staurolitt og, på ett eneste sted, kyanitt opptil 4 mm.",
         "thesis.rock5.name": "Granatamfibolitt",
         "thesis.rock5.text": "Foldet, med lyse lag av plagioklas, mørke lag av amfibol og centimeterstore granater. Funnet på fire lokaliteter øst for Blåstøten.",
         "thesis.rock6.name": "Kvartsrik metasandstein",
-        "thesis.rock6.text": "Svakt båndet, med 1–3 cm tykke lag av ren kvarts og oransje forvitringsfarge.",
+        "thesis.rock6.text": "Svakt båndet, med 1–3 cm tykke lag av ren kvarts og oransje forvitringsfarge.",
         "thesis.rock7.name": "Marmor",
         "thesis.rock7.text": "Hvit til grå marmor av kalkspat, stedvis med grønn kromglimmer (fuksitt). En bekk forsvinner ned i marmoren og dukker opp igjen 100–150 meter lenger ned.",
         "thesis.rock8.name": "Glimmerskifer",
-        "thesis.rock8.text": "Den vanligste bergarten i området: finkornet, med tydelig skifrighet og foldede kvartsårer på 10–50 cm.",
+        "thesis.rock8.text": "Den vanligste bergarten i området: finkornet, med tydelig skifrighet og foldede kvartsårer på 10–50 cm.",
         "thesis.rock9.name": "Konglomerat",
-        "thesis.rock9.text": "Hvite småstein av kvartsitt på 0,5–1 cm som stikker ut av en mørk, finkornet grunnmasse.",
+        "thesis.rock9.text": "Hvite småstein av kvartsitt på 0,5–1 cm som stikker ut av en mørk, finkornet grunnmasse.",
         "thesis.rock10.name": "Tonalitt",
         "thesis.rock10.text": "Lys, grovkornet bergart som har trengt inn som ganger i de andre bergartene. Ofte dekket av grønn kartlav, som gjør den lett å kjenne igjen.",
         "thesis.fig24.cap": "Glimmerskifer med porfyroblaster. a) Millimeterstore granater. b) Staurolitt og granat. c og d) Kyanitt, som vi bare fant på ett sted.",
@@ -1111,7 +1114,7 @@
         "thesis.origin.r2.now": "Marmor",
         "thesis.origin.r2.then": "Kalkstein av skjell, koraller og mikroorganismer",
         "thesis.origin.r2.where": "Varmt, grunt og rolig hav",
-        "thesis.origin.r3.now": "Metasandstein",
+        "thesis.origin.r3.now": "Meta\u00adsandstein",
         "thesis.origin.r3.then": "Sandstein",
         "thesis.origin.r3.where": "Mer energi: elveløp, deltaer og grunt hav",
         "thesis.origin.r4.now": "Amfibolitt",
@@ -1120,14 +1123,14 @@
         "thesis.origin.note": "Kalksilikatlinsene i metasandsteinen tyder på et blandet miljø der sand ble blandet med kalkholdig slam. Metamorfosen har visket ut de fleste opprinnelige sedimentstrukturene, så tolkningene bygger på mineraler og tekstur.",
         "thesis.f2.kicker": "Funn 2 · Tynnslip",
         "thesis.f2.title": "Under mikroskopet er de forvekslingsbare",
-        "thesis.f2.p1": "Tynnslipene viser stor variasjon i kornstørrelse, fra over 1 mm i EM28 og AK_001 til 0,1–0,2 mm i DG27, SK25-2 og GM34. De varierer også i mineralinnhold og i hvor sterkt mineralene er rettet inn i lag, såkalt <a class=\"term\" href=\"#ord-foliasjon\">foliasjon</a>. Vi delte prøvene inn i fire grupper: metasandstein, metagråvakke, glimmerskifer og amfibolitt.",
+        "thesis.f2.p1": "Tynnslipene viser stor variasjon i kornstørrelse, fra over 1 mm i EM28 og AK_001 til 0,1–0,2 mm i DG27, SK25-2 og GM34. De varierer også i mineralinnhold og i hvor sterkt mineralene er rettet inn i lag, såkalt <a class=\"term\" href=\"#ord-foliasjon\">foliasjon</a>. Vi delte prøvene inn i fire grupper: metasandstein, metagråvakke, glimmerskifer og amfibolitt.",
         "thesis.f2.p2": "Men ingen av kjennetegnene finnes bare i én av enhetene. Metasandsteinene, den største gruppen, kommer fra både Gula, Funnsjø og Dalsbygd. Mikroskopet alene kan altså ikke skille Gula fra Funnsjø.",
         "thesis.f2.details": "Små detaljer, store historier",
         "thesis.f2.d1": "<strong>Strålingsskader.</strong> I biotitt i flere prøver ligger små mørke ringer, såkalte haloer. De er skader etter alfastråling fra bittesmå radioaktive zirkoner inne i glimmeret.",
         "thesis.f2.d2": "<strong>Granat som vokste i bevegelse.</strong> I SK25-3 bøyer glimmerlagene seg rundt granatene. Granaten vokste altså mens bergarten ble deformert, ved middels til høy metamorfosegrad.",
         "thesis.f2.d3": "<strong>En sandstein som nesten ikke har forandret seg.</strong> 119037 har kantete korn av kvarts og feltspat i en finkornet grunnmasse, og nesten ingen foliasjon. Det er en metagråvakke (<a class=\"term\" href=\"#ord-gravakke\">gråvakke</a>), som tyder på kort transport og rask avsetning.",
         "thesis.f2.d4": "<strong>Kloritt i DG27.</strong> DG27 inneholder både biotitt og kloritt. Det kan bety lavere temperatur under omdanningen, eller en annen kjemisk sammensetning i den opprinnelige leira.",
-        "thesis.fig57.cap": "Alle tynnslipene side om side (målestokk 1 mm), i planpolarisert og krysspolarisert lys, sortert i fire grupper. Blå prøvenavn er fra Gula, røde fra Funnsjø og gult fra Dalsbygd.",
+        "thesis.fig57.cap": "Alle tynnslipene side om side (målestokk 1 mm), i planpolarisert og krysspolarisert lys, sortert i fire grupper. Blå prøvenavn er fra Gula, røde fra Funnsjø og gult fra Dalsbygd.",
         "thesis.f2.key": "Tynnslipene varierer mye innad i både Gula og Funnsjø, men ingen trekk er unike for én av dem.",
         "thesis.f3.kicker": "Funn 3 · Zirkonaldre",
         "thesis.f3.title": "Gammel sand fra kontinentene",
@@ -1136,15 +1139,15 @@
         "thesis.f3.p2": "Alderne faller i tre grupper:",
         "thesis.age.old.name": "Arkeikum",
         "thesis.age.old.range": "3100–2400 mill. år",
-        "thesis.age.old.share": "0–9 % av kornene",
+        "thesis.age.old.share": "0–9 % av kornene",
         "thesis.age.old.text": "Spredte, svært gamle korn.",
         "thesis.age.main.name": "Paleo- til mesoproterozoikum",
         "thesis.age.main.range": "2100–900 mill. år",
-        "thesis.age.main.share": "76–99 % av kornene",
+        "thesis.age.main.share": "76–99 % av kornene",
         "thesis.age.main.text": "Hovedgruppen i alle prøvene, med en tydelig topp ved 1100–1000 mill. år.",
         "thesis.age.young.name": "Neoproterozoikum til kambrium",
         "thesis.age.young.range": "750–500 mill. år",
-        "thesis.age.young.share": "0–22 % av kornene",
+        "thesis.age.young.share": "0–22 % av kornene",
         "thesis.age.young.text": "De yngste kornene, og den store forskjellen mellom enhetene.",
         "thesis.f3.p3": "Toppen ved 1100–1000 millioner år passer med fjellkjededannelser på den tiden i Baltika og Laurentia, den <a class=\"term\" href=\"#ord-svekonorvegisk\">svekonorvegiske</a> og den grenvilliske. Sanden i både Gula og Funnsjø kommer altså for det meste fra gammel kontinentskorpe. Dalsbygd-prøven AK_001 skiller seg ut med en topp rundt 1700 millioner år. Den passer med Det transskandinaviske magmatiske beltet, et belte av størkningsbergarter fra Nord-Norge til Sørøst-Sverige, og knytter prøven tydeligere til Baltika.",
         "thesis.f3.p4": "Det er overraskende for Funnsjøgruppen. Hvis sedimentene bare kom fra en vulkansk øybue ute i havet, ville vi ventet mange unge zirkoner fra selve vulkanene. I stedet domineres de av gamle korn fra kontinentene. Funnsjø-sedimentene ble derfor trolig avsatt nær en kontinentkant, fikk resirkulert materiale fra Baltika eller ble blandet med gammel kontinental sand.",
@@ -1154,11 +1157,11 @@
         "thesis.f4.title": "Én forskjell skiller seg ut",
         "thesis.f4.p1": "Den tydeligste forskjellen finnes blant de yngste zirkonene, de som er 750–500 millioner år gamle. Gula-prøvene EM28 og SK25-2 har ingen slike korn, og 163706 har bare tre. Flere Funnsjø-prøver har derimot en tydelig ung gruppe: 22 prosent av kornene i DG12 og 19 prosent i DG27, der de unge kornene samler seg i en skarp topp rundt 550–560 millioner år.",
         "thesis.share.caption": "Andel unge korn (750–500 mill. år) med alle prøvene i hver enhet samlet",
-        "thesis.share.gula.value": "1,1 %",
+        "thesis.share.gula.value": "1,1 %",
         "thesis.share.gula.n": "3 daterte prøver",
-        "thesis.share.funnsjo.value": "8,4 %",
+        "thesis.share.funnsjo.value": "8,4 %",
         "thesis.share.funnsjo.n": "6 daterte prøver",
-        "thesis.share.dalsbygd.value": "3,5 %",
+        "thesis.share.dalsbygd.value": "3,5 %",
         "thesis.share.dalsbygd.n": "1 datert prøve",
         "thesis.f4.p2": "Funnsjø har altså omtrent åtte ganger så stor andel unge zirkoner som Gula. Sammenlignet med andre kaledonske enheter i Skandinavia ligger Funnsjø midt i spennet, mens Gula ligger helt nederst.",
         "thesis.caveat.label": "Men pass på",
@@ -1167,7 +1170,7 @@
         "thesis.f4.key": "Unge zirkoner på 750–500 millioner år er vanlige i Funnsjø, men nesten fraværende i Gula. Det kan bli et verktøy for å skille enhetene.",
         "thesis.f5.kicker": "Funn 5 · Avsetningsalder",
         "thesis.f5.title": "Hvor gamle kan lagene være?",
-        "thesis.f5.p1": "De maksimale avsetningsalderne spenner fra 968 ± 28 til 502,3 ± 7,7 millioner år (<a class=\"term\" href=\"#ord-ma\">Ma</a>). Tallet etter ± er usikkerheten. Prøvene faller i tre grupper:",
+        "thesis.f5.p1": "De maksimale avsetningsalderne spenner fra 968 ± 28 til 502,3 ± 7,7 millioner år (<a class=\"term\" href=\"#ord-ma\">Ma</a>). Tallet etter ± er usikkerheten. Prøvene faller i tre grupper:",
         "thesis.mla.caption": "Maksimal avsetningsalder (MLA) for de ti daterte prøvene, fra yngst til eldst",
         "thesis.th.mla": "MLA (millioner år)",
         "thesis.th.period": "Periode",
@@ -1216,7 +1219,7 @@
         "thesis.unknown.3": "Ulike kildeområder kan gi overlappende aldre, så zirkonaldre alene gir sjelden et entydig svar. Tolkningen trenger også strukturgeologi og sedimentologi.",
         "thesis.unknown.4": "Metamorfosen har visket ut mange av de opprinnelige sporene i sedimentene.",
         "thesis.next.title": "Veien videre",
-        "thesis.next.p1": "Vi foreslår mer detaljert feltkartlegging og flere U-Pb-dateringer, særlig fra Gula- og Dalsbygdgruppen. Det vil gi et sikrere grunnlag for å forstå grensen og historien til alle tre gruppene.",
+        "thesis.next.p1": "Vi foreslår mer detaljert feltkartlegging og flere <span class=\"nowrap\">U-Pb-dateringer</span>, særlig fra Gula- og Dalsbygdgruppen. Det vil gi et sikrere grunnlag for å forstå grensen og historien til alle tre gruppene.",
         "thesis.quote": "Bergartene i Trøndelag er rester av et hav som forsvant. Med hammer, mikroskop og laser kan vi fortsatt lese hvor sanden på bunnen av det havet kom fra.",
         "thesis.more": "Vil du vite mer? Hele bacheloroppgaven finner du på <a href=\"https://nva.sikt.no/registration/019f9400af1a-0e0fcddc-d41b-4506-89a6-247f57fd2d7c\" target=\"_blank\" rel=\"noopener noreferrer\">nva.sikt.no</a>.",
         "thesis.thanks": "Takk til veilederen vår, Deta Gasser, og til NGU for muligheten til å være med i MERØ-prosjektet. Takk også til Magdalena Huyskens, Isabel Carter og Trond Slagstad ved NGU for hjelp med prøvepreparering og zirkondatering.",
@@ -1322,7 +1325,7 @@
         "bachelor.fact3.label": "Project",
         "bachelor.fact3.value": "NGU – MERØ",
         "bachelor.fact4.label": "Methods",
-        "bachelor.fact4.value": "Field mapping, thin sections and U-Pb zircon dating",
+        "bachelor.fact4.value": "Field mapping, thin sections and <span class=\"nowrap\">U-Pb</span> zircon dating",
         "thesis.tldr.title": "Summary",
         "thesis.tldr.1": "We mapped 102 localities in the field. A belt of volcanic Funnsjø rocks shown on the old map isn’t there in our field area, and the Gula–Funnsjø boundary is more complex than the maps suggest.",
         "thesis.tldr.2": "Under the microscope, no feature sets Gula apart from Funnsjø.",
@@ -1351,7 +1354,7 @@
         "thesis.fig5.cap": "The Scandinavian Caledonides as a stack: native bedrock at the bottom, then the Lower, Middle, Upper and Uppermost Allochthon. The higher up, the farther the rocks have travelled.",
         "thesis.tnc.title": "The Trondheim Nappe Complex",
         "thesis.tnc.p1": "Our field area lies in the Trondheim Nappe Complex, one of the largest and best-preserved remnants of the Iapetus Ocean in the whole Scandinavian mountain range. It stretches about 320 kilometres from Dombås in the south to the Grong–Olden area in the north and consists of three nappes, from west to east: the Støren, Gula and Meråker nappes. The Funnsjø and Dalsbygd groups belong to the Meråker Nappe.",
-        "thesis.tnc.p2": "The nappes have a long and restless history. Between 439 and 431 million years ago, large volumes of magma forced their way into them while they still lay out in the ocean. The largest of these solidified magma bodies, the 160 km² Fongen–Hyllingen complex, lies just east of our field area. Shortly afterwards the whole complex was deformed, metamorphosed and pushed onto Baltica. Fossils hint at different origins too: those in the Støren Nappe resemble fossils from Laurentia, while those in the Meråker Nappe look more like Baltica’s.",
+        "thesis.tnc.p2": "The nappes have a long and restless history. Between 439 and 431 million years ago, large volumes of magma forced their way into them while they still lay out in the ocean. The largest of these solidified magma bodies, the 160 km² Fongen–Hyllingen complex, lies just east of our field area. Shortly afterwards the whole complex was deformed, metamorphosed and pushed onto Baltica. Fossils hint at different origins too: those in the Støren Nappe resemble fossils from Laurentia, while those in the Meråker Nappe look more like Baltica’s.",
         "thesis.fig6.cap": "a) The Trondheim Nappe Complex from Dombås in the south to the Grong–Olden area in the north. b) The units of the Støren, Gula and Meråker nappes. The large red box is the study area, the small one the field area we mapped ourselves.",
         "thesis.border.title": "A disputed border",
         "thesis.border.p1": "Trøndelag has been studied for more than 150 years, yet the boundary between the Gula and Funnsjø groups is still poorly understood. The two bedrock maps of the area, Trondheim (1976) and Røros og Sveg (1989), are both at 1:250,000, and they disagree. Where the Trondheim map shows migmatite gneiss in the eastern Gula Group, the Røros map shows phyllite and schist. The Røros map draws several <a class=\"term\" href=\"#ord-skyvegrense\">thrust boundaries</a> between Gula and Funnsjø, the Trondheim map only one.",
@@ -1396,7 +1399,7 @@
         "bachelor.img1.alt": "Bachelor thesis – fieldwork photo 1",
         "bachelor.caption1": "The beautiful nature of Trøndelag",
         "bachelor.img2.alt": "Bachelor thesis – fieldwork photo 2",
-        "bachelor.caption2": "Steep mountain sides",
+        "bachelor.caption2": "Steep mountainsides",
         "bachelor.img3.alt": "Vetle examining the bedrock on a steep mountainside",
         "bachelor.caption3": "Examining the bedrock in the field",
         "thesis.fig20.cap": "Much of the bedrock is hidden. a) Map of the loose deposits in the field area. b) From Blåstøten towards Tverråfjellet, bare rock becomes more and more common. c) A typical view, with rock poking up between moraine, small lakes and bog.",
@@ -1410,7 +1413,7 @@
         "thesis.th.place": "Location",
         "thesis.th.thin": "Thin section",
         "thesis.th.dated": "Dated",
-        "thesis.place.dg12": "Southeast of Litjbukkhåmmaren",
+        "thesis.place.dg12": "Southeast of Litj\u00adbukk\u00adhåmmaren",
         "thesis.place.ak121": "East of Grønfjellet",
         "thesis.place.dga14mn121": "Southeast of Gardåhøgda",
         "thesis.thin.title": "2. Rock thinner than a hair",
@@ -1419,22 +1422,22 @@
         "thesis.fig44.cap": "SK25-3 under the microscope. Garnet and staurolite crystals sit in layers of mica that bend around them.",
         "thesis.zircon.title": "3. Hunting for zircon",
         "thesis.zircon.p1": "<a class=\"term\" href=\"#ord-zirkon\">Zircon</a> is a small, tough mineral found in many rocks. It survives both weathering and long journeys and can outlast several rounds of erosion and deposition. To find the zircons, the rest of the rock has to go. We did this ourselves in the lab in Sogndal, for our own sample SK25-2 and three samples from NGU:",
-        "thesis.step.1": "<strong>Crushing.</strong> The sample was broken into 2–3 cm pieces with a rock hammer and ground in a mill to grains smaller than half a millimetre.",
-        "thesis.step.2": "<strong>Water table.</strong> A shaking tray with riffles and running water sorts the grains by density, much like panning for gold. Zircon is heavy (4.65 g/cm³) and stays in the first riffles, while light minerals such as quartz (2.62 g/cm³) and feldspar wash on.",
+        "thesis.step.1": "<strong>Crushing.</strong> The sample was broken into 2–3 cm pieces with a rock hammer and ground in a mill to grains smaller than half a millimetre.",
+        "thesis.step.2": "<strong>Water table.</strong> A shaking tray with riffles and running water sorts the grains by density, much like panning for gold. Zircon is heavy (4.65 g/cm³) and stays in the first riffles, while light minerals such as quartz (2.62 g/cm³) and feldspar wash on.",
         "thesis.step.3": "<strong>Magnet.</strong> The sample was full of the magnetic mineral magnetite, which we pulled out with a magnet, again and again.",
-        "thesis.step.4": "<strong>Heavy liquid.</strong> The grains were poured into methylene iodide, a toxic liquid with a density of 3.32 g/cm³. Zircon and other heavy minerals sink, while quartz, feldspar and mica float.",
+        "thesis.step.4": "<strong>Heavy liquid.</strong> The grains were poured into methylene iodide, a toxic liquid with a density of 3.32 g/cm³. Zircon and other heavy minerals sink, while quartz, feldspar and mica float.",
         "thesis.step.5": "<strong>Picking.</strong> Finally we picked the zircons one by one with a needle under a binocular microscope and stuck them onto double-sided tape. Zircon is known by its elongated shape with pointed ends, but grains that have travelled far are often rounded.",
         "thesis.zircon.p2": "We got about 120 zircons each from SK25-2 and 163706, but only 50 from 119037. Sample DG44 had no zircons at all, probably because it is a volcanic rock, so it was left out of the study.",
         "thesis.fig14.cap": "Separating SK25-2 on the water table: a) removing magnetite with a magnet, b) the table at work, c) collecting the heavy grains from the first riffles, d) a final round with the magnet.",
         "thesis.fig15.cap": "Heavy liquid: zircon and other heavy minerals sink to the bottom while quartz and feldspar float on top.",
         "thesis.fig16.cap": "Picking zircons under a binocular microscope and mounting them on tape: 163706 on the left, SK25-2 in the middle and 119037 on the right.",
         "thesis.clock.title": "4. Crystals as clocks",
-        "thesis.clock.p1": "When a zircon crystallises, it takes in uranium but almost no lead. Uranium is radioactive and slowly turns into lead at a known rate. By measuring the ratio of uranium to lead, we can work out how long the clock has been ticking, that is, how old the zircon is. This is called <a class=\"term\" href=\"#ord-upb\">U-Pb dating</a>.",
+        "thesis.clock.p1": "When a zircon crystallises, it takes in uranium but almost no lead. Uranium is radioactive and slowly turns into lead at a known rate. By measuring the ratio of uranium to lead, we can work out how long the clock has been ticking, that is, how old the zircon is. This is called <a class=\"term nowrap\" href=\"#ord-upb\">U-Pb dating</a>.",
         "thesis.clock.p2": "The clever part is that zircon contains two clocks. Two kinds of uranium, uranium-238 and uranium-235, turn into two kinds of lead, lead-206 and lead-207, each at its own pace. If both clocks show the same age, the measurement is <a class=\"term\" href=\"#ord-konkordant\">concordant</a> and considered reliable. If they disagree, the crystal has usually lost some lead, and the measurement is discordant. We discarded every measurement where the clocks disagreed by more than 10 per cent.",
         "thesis.clock.p3": "The measurements were made at NGU in Trondheim. The zircons were set in epoxy, polished and photographed in an electron microscope so we could avoid cracks and impurities. Then a laser drilled a 20-micrometre crater into each zircon for 30 seconds, and the vaporised material was carried into a mass spectrometer that counts the atoms. The technique is called LA-ICP-MS. After every seventh measurement, a reference zircon of known age was measured twice, and four other reference zircons served as an extra check.",
         "thesis.clock.p4": "For grains older than 900 million years we use the age from lead-207 and lead-206, and for younger grains the age from uranium-238 and lead-206, because each clock is most precise in its own age range.",
         "thesis.fig17.cap": "a) The laser that vaporises a tiny spot of each zircon, coupled to the mass spectrometer that counts uranium and lead atoms. b) The tray with zircon mounts and reference material that goes into the laser.",
-        "thesis.fig52.cap": "Zircons from 163706, about 0.1 mm across. a) In cathodoluminescence (CL), growth zones, inclusions and cracks light up. Boxes mark grains with inclusions (green), zoning (red) and cracks (blue). b) The same grains through a binocular microscope. Their rounded shapes are typical of grains worn down by transport.",
+        "thesis.fig52.cap": "Zircons from 163706, about 0.1 mm across. a) In cathodoluminescence (CL), growth zones, inclusions and cracks light up. Boxes mark grains with inclusions (green), zoning (red) and cracks (blue). b) The same grains through a binocular microscope. Their rounded shapes are typical of grains worn down by transport.",
         "thesis.print.title": "5. From a thousand numbers to a fingerprint",
         "thesis.print.p1": "A sandstone is made of grains from many different places. Each <a class=\"term\" href=\"#ord-detrital\">detrital</a> zircon has its own age, telling when it crystallised in a mountain range or volcanic area somewhere. Date many zircons from one sample and you get an age distribution that is a kind of fingerprint of the landscapes the sand came from. Geologists call this <a class=\"term\" href=\"#ord-proveniens\">provenance</a>.",
         "thesis.guest.label": "Think of a guest book",
@@ -1462,17 +1465,17 @@
         "thesis.rock3.name": "Epidote amphibolite",
         "thesis.rock3.text": "A foliated rock of amphibole and plagioclase with distinct layers of epidote. Found at three localities in the west.",
         "thesis.rock4.name": "Mica schist with porphyroblasts",
-        "thesis.rock4.text": "Packed with <a class=\"term\" href=\"#ord-porfyroblast\">porphyroblasts</a>: garnet from 0.1 mm to 2 cm, staurolite and, in a single spot, kyanite up to 4 mm.",
+        "thesis.rock4.text": "Packed with <a class=\"term\" href=\"#ord-porfyroblast\">porphyroblasts</a>: garnet from 0.1 mm to 2 cm, staurolite and, in a single spot, kyanite up to 4 mm.",
         "thesis.rock5.name": "Garnet amphibolite",
         "thesis.rock5.text": "Folded, with pale plagioclase layers, dark amphibole layers and centimetre-sized garnets. Found at four localities on the east side of Blåstøten.",
         "thesis.rock6.name": "Quartz-rich metasandstone",
-        "thesis.rock6.text": "Faintly banded, with 1–3 cm layers of pure quartz and an orange weathered surface.",
+        "thesis.rock6.text": "Faintly banded, with 1–3 cm layers of pure quartz and an orange weathered surface.",
         "thesis.rock7.name": "Marble",
         "thesis.rock7.text": "White to grey calcite marble, in places with green chromium mica (fuchsite). A stream disappears into the marble and resurfaces 100–150 metres further down.",
         "thesis.rock8.name": "Mica schist",
-        "thesis.rock8.text": "The most common rock in the area: fine-grained, with clear schistosity and folded quartz veins 10–50 cm thick.",
+        "thesis.rock8.text": "The most common rock in the area: fine-grained, with clear schistosity and folded quartz veins 10–50 cm thick.",
         "thesis.rock9.name": "Conglomerate",
-        "thesis.rock9.text": "White quartzite pebbles of 0.5–1 cm sticking out of a dark, fine-grained matrix.",
+        "thesis.rock9.text": "White quartzite pebbles of 0.5–1 cm sticking out of a dark, fine-grained matrix.",
         "thesis.rock10.name": "Tonalite",
         "thesis.rock10.text": "A pale, coarse-grained rock that intruded the others as dykes and sheets. Often covered in green map lichen, which makes it easy to recognise.",
         "thesis.fig24.cap": "Mica schist with porphyroblasts. a) Millimetre-sized garnets. b) Staurolite and garnet. c and d) Kyanite, which we found in only one spot.",
@@ -1488,7 +1491,7 @@
         "thesis.origin.r2.now": "Marble",
         "thesis.origin.r2.then": "Limestone made of shells, corals and microorganisms",
         "thesis.origin.r2.where": "A warm, shallow, calm sea",
-        "thesis.origin.r3.now": "Metasandstone",
+        "thesis.origin.r3.now": "Meta\u00adsandstone",
         "thesis.origin.r3.then": "Sandstone",
         "thesis.origin.r3.where": "More energy: river channels, deltas and shallow sea",
         "thesis.origin.r4.now": "Amphibolite",
@@ -1497,14 +1500,14 @@
         "thesis.origin.note": "The calc-silicate lenses in the metasandstone point to a mixed setting where sand mingled with limy mud. Metamorphism has erased most of the original sedimentary structures, so these interpretations rest on minerals and texture.",
         "thesis.f2.kicker": "Finding 2 · Thin sections",
         "thesis.f2.title": "Under the microscope, they’re look-alikes",
-        "thesis.f2.p1": "The thin sections vary a lot in grain size, from over 1 mm in EM28 and AK_001 to 0.1–0.2 mm in DG27, SK25-2 and GM34. They also vary in mineral content and in how strongly the minerals are lined up in layers, known as <a class=\"term\" href=\"#ord-foliasjon\">foliation</a>. We sorted the samples into four groups: metasandstone, metagreywacke, mica schist and amphibolite.",
+        "thesis.f2.p1": "The thin sections vary a lot in grain size, from over 1 mm in EM28 and AK_001 to 0.1–0.2 mm in DG27, SK25-2 and GM34. They also vary in mineral content and in how strongly the minerals are lined up in layers, known as <a class=\"term\" href=\"#ord-foliasjon\">foliation</a>. We sorted the samples into four groups: metasandstone, metagreywacke, mica schist and amphibolite.",
         "thesis.f2.p2": "But none of these features belongs to just one unit. The metasandstones, the largest group, come from Gula, Funnsjø and Dalsbygd alike. So the microscope alone cannot tell Gula from Funnsjø.",
         "thesis.f2.details": "Small details, big stories",
         "thesis.f2.d1": "<strong>Radiation scars.</strong> Biotite in several samples holds tiny dark rings called haloes. They are damage from alpha radiation given off by minute radioactive zircons inside the mica.",
         "thesis.f2.d2": "<strong>Garnet that grew on the move.</strong> In SK25-3 the mica layers bend around the garnets, so the garnet grew while the rock was being deformed, at medium to high metamorphic grade.",
         "thesis.f2.d3": "<strong>A sandstone that barely changed.</strong> 119037 has angular grains of quartz and feldspar in a fine-grained matrix and hardly any foliation. It is a metagreywacke (<a class=\"term\" href=\"#ord-gravakke\">greywacke</a>), which suggests short transport and rapid deposition.",
         "thesis.f2.d4": "<strong>Chlorite in DG27.</strong> DG27 contains both biotite and chlorite. That may mean lower temperatures during metamorphism, or a different chemical make-up in the original clay.",
-        "thesis.fig57.cap": "All the thin sections side by side (scale 1 mm), in plane- and cross-polarised light, sorted into four groups. Blue sample names are from Gula, red from Funnsjø and yellow from Dalsbygd.",
+        "thesis.fig57.cap": "All the thin sections side by side (scale 1 mm), in plane- and cross-polarised light, sorted into four groups. Blue sample names are from Gula, red from Funnsjø and yellow from Dalsbygd.",
         "thesis.f2.key": "The thin sections vary a lot within both Gula and Funnsjø, but no feature is unique to either.",
         "thesis.f3.kicker": "Finding 3 · Zircon ages",
         "thesis.f3.title": "Old sand from the continents",
@@ -1544,7 +1547,7 @@
         "thesis.f4.key": "Young zircons of 750–500 million years are common in Funnsjø but nearly absent in Gula. That could become a tool for telling the units apart.",
         "thesis.f5.kicker": "Finding 5 · Depositional age",
         "thesis.f5.title": "How old can the layers be?",
-        "thesis.f5.p1": "The maximum depositional ages range from 968 ± 28 to 502.3 ± 7.7 million years (<a class=\"term\" href=\"#ord-ma\">Ma</a>). The number after ± is the uncertainty. The samples fall into three groups:",
+        "thesis.f5.p1": "The maximum depositional ages range from 968 ± 28 to 502.3 ± 7.7 million years (<a class=\"term\" href=\"#ord-ma\">Ma</a>). The number after ± is the uncertainty. The samples fall into three groups:",
         "thesis.mla.caption": "Maximum depositional age (MLA) of the ten dated samples, youngest to oldest",
         "thesis.th.mla": "MLA (million years)",
         "thesis.th.period": "Period",
@@ -1593,7 +1596,7 @@
         "thesis.unknown.3": "Different source areas can produce overlapping ages, so zircon ages alone rarely give a unique answer. Interpretation also needs structural geology and sedimentology.",
         "thesis.unknown.4": "Metamorphism has wiped out many of the original clues in the sediments.",
         "thesis.next.title": "What comes next",
-        "thesis.next.p1": "We suggest more detailed field mapping and more U-Pb dating, especially from the Gula and Dalsbygd groups. That would give a firmer basis for understanding the boundary and the history of all three groups.",
+        "thesis.next.p1": "We suggest more detailed field mapping and more <span class=\"nowrap\">U-Pb dating</span>, especially from the Gula and Dalsbygd groups. That would give a firmer basis for understanding the boundary and the history of all three groups.",
         "thesis.quote": "The rocks of Trøndelag are remnants of an ocean that vanished. With a hammer, a microscope and a laser, we can still read where the sand on its floor came from.",
         "thesis.more": "Want to know more? You’ll find the full thesis (in Norwegian) at <a href=\"https://nva.sikt.no/registration/019f9400af1a-0e0fcddc-d41b-4506-89a6-247f57fd2d7c\" target=\"_blank\" rel=\"noopener noreferrer\">nva.sikt.no</a>.",
         "thesis.thanks": "Thanks to our supervisor, Deta Gasser, and to NGU for the chance to be part of the MERØ project. Thanks also to Magdalena Huyskens, Isabel Carter and Trond Slagstad at NGU for help with sample preparation and zircon dating.",
