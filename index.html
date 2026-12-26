@@ -303,12 +303,16 @@
       }
     }
 
-    /* A phone held upright shows only the middle of the photo. It gets a copy
-       with that part alone (17% to 83% of the photo's width), so that the
-       same bytes make a sharper picture. */
+    /* A phone held upright shows only a slice of the photo: not the middle,
+       which cut the owner's face in half, but a little to the right of it
+       (further right, the poem would lie over the glasses). It gets a copy
+       with that part alone, so that the same bytes make a sharper picture:
+       21.08% to 87.08% of the photo's width, for which 62% means the same
+       slice as for the whole photo. */
     @media (max-width: 600px) and (orientation: portrait) {
       #hjem {
         background-image: url('images/optimized/hero-galdhopiggen-phone.webp'), var(--hero-tiny);
+        background-position: 62% 42%;
       }
     }
 

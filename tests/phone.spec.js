@@ -82,7 +82,8 @@ test.describe("Opening on a phone", () => {
   });
 
   for (const { name, width, height, file, place } of [
-    { name: "an upright phone gets its own copy of the photo", width: 390, height: 664, file: "hero-galdhopiggen-phone.webp", place: "50% 42%" },
+    { name: "an upright phone gets its own copy of the photo", width: 390, height: 664, file: "hero-galdhopiggen-phone.webp", place: "62% 42%" },
+    { name: "an upright tablet gets the 1200 px one", width: 820, height: 1180, file: "hero-galdhopiggen-1200.webp", place: "50% 42%" },
     { name: "a phone held sideways gets the 1200 px one", width: 844, height: 390, file: "hero-galdhopiggen-1200.webp", place: "50% 42%" },
     { name: "a computer gets the 2000 px one", width: 1440, height: 900, file: "hero-galdhopiggen-2000.webp", place: "50% 42%" },
   ]) {
@@ -110,7 +111,7 @@ test.describe("Opening on a phone", () => {
         c.width = w; c.height = h;
         if (!g) throw new Error("no canvas");
         g.imageSmoothingQuality = "high";
-        g.drawImage(im, (w - im.width * k) * 0.5, (h - im.height * k) * 0.42, im.width * k, im.height * k);
+        g.drawImage(im, (w - im.width * k) * 0.62, (h - im.height * k) * 0.42, im.width * k, im.height * k);
         return g.getImageData(0, 0, w, h).data;
       };
       const [a, b] = await Promise.all(["phone", "2000"].map((n) => draw(`images/optimized/hero-galdhopiggen-${n}.webp`)));
@@ -119,6 +120,27 @@ test.describe("Opening on a phone", () => {
       return sum / a.length;
     });
     expect(apart).toBeLessThan(5);
+  });
+
+  // "Move the front photo on iPhone so your whole head shows?" "Move it a
+  // little": face and ear are in the picture, and the poem stays off them (its
+  // last letter may just touch the frame of the glasses). In the photo the
+  // glasses begin at 67.2% of its width and the ear ends at 71.7%.
+  test("the owner's face is in the picture on an upright phone, clear of the poem", async ({ page }) => {
+    await page.goto(INDEX);
+    for (const [width, height] of [[375, 629], [390, 664], [393, 659], [402, 681], [430, 739], [440, 763], [393, 852]]) {
+      await page.setViewportSize({ width, height });
+      const r = await page.evaluate(() => {
+        const hero = document.getElementById("hjem"), by = document.querySelector("#hjem .quote-attr");
+        if (!hero || !by) throw new Error("not found");
+        const box = hero.getBoundingClientRect(), photo = Math.max(box.width, box.height * 4 / 3), left = (box.width - photo) * 0.62;
+        const line = document.createRange();
+        line.selectNodeContents(by);
+        return { glasses: left + photo * 0.672, ear: left + photo * 0.717, screen: box.width, words: line.getBoundingClientRect().right };
+      });
+      expect(r.ear, `the ear at ${width}x${height}`).toBeLessThan(r.screen - 8);
+      expect(r.words, `the poem at ${width}x${height}`).toBeLessThanOrEqual(r.glasses + 8);
+    }
   });
 
   test("the North Sea drawing, which a phone never shows, is not fetched until the window is wider", async ({ page }) => {
