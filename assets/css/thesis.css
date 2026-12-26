@@ -12,6 +12,13 @@
   --unit-gula: #338ced;
   --unit-funnsjo: #ec4647;
   --unit-dalsbygd: #d28e05;
+  /* the colours of the international geological time scale (ICS) for the
+     periods in the three age groups */
+  --ics-archean: #f0047f;
+  --ics-paleoproterozoic: #f74370;
+  --ics-mesoproterozoic: #fdb462;
+  --ics-ediacaran: #fed96a;
+  --ics-cambrian: #7fa056;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -56,16 +63,18 @@
 .callout a:not(.term) {
   font-weight: 600;
   color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
-  transition: border-color var(--duration-state) var(--ease-out-quart);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 0.22em;
 }
 
 /* (hover styles only for a pointer that hovers: see site.css) */
 @media (hover: hover) {
   .thesis-banner a:hover,
   .callout a:not(.term):hover {
-    border-bottom-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--accent);
   }
 }
 
@@ -170,7 +179,7 @@
   padding-left: 22px;
   font-size: 1.05rem;
   line-height: 1.7;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .prose ul > li::before {
@@ -214,7 +223,6 @@ a.term,
   text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;
   text-underline-offset: 0.22em;
-  border-bottom: 0;
   border-radius: 2px;
   transition: color var(--duration-instant) var(--ease-out-quart);
 }
@@ -298,13 +306,14 @@ a.term[aria-expanded="true"] {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
 @media (hover: hover) {
   .term-pop-more:hover {
-    border-bottom-color: var(--accent);
+    text-decoration-thickness: 2px;
   }
 }
 
@@ -544,7 +553,7 @@ a.term[aria-expanded="true"] {
 .group-card p:not(.group-nappe) {
   font-size: 0.95rem;
   line-height: 1.65;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* ── Method: three scales ── */
@@ -596,7 +605,7 @@ a.term[aria-expanded="true"] {
 .scale-q {
   font-size: 0.95rem;
   line-height: 1.55;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* Headline numbers from the work */
@@ -627,7 +636,7 @@ a.term[aria-expanded="true"] {
 .stat-text {
   font-size: 0.85rem;
   line-height: 1.4;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* Fieldwork photos, three across */
@@ -755,7 +764,7 @@ a.term[aria-expanded="true"] {
   padding: 0 0 14px 28px;
   font-size: 1rem;
   line-height: 1.7;
-  color: var(--text-muted);
+  color: var(--text-primary);
   counter-increment: step;
 }
 
@@ -801,7 +810,7 @@ a.term[aria-expanded="true"] {
 .rock-item p:not(.rock-name) {
   font-size: 0.9rem;
   line-height: 1.6;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* What the rocks once were: today, originally, where */
@@ -840,7 +849,7 @@ a.term[aria-expanded="true"] {
 }
 
 .origin-where {
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .detail-list {
@@ -855,7 +864,7 @@ a.term[aria-expanded="true"] {
   padding-top: 12px;
   font-size: 0.98rem;
   line-height: 1.65;
-  color: var(--text-muted);
+  color: var(--text-primary);
   border-top: 1px solid var(--card-border);
 }
 
@@ -866,32 +875,48 @@ a.term[aria-expanded="true"] {
   color: var(--text-heading);
 }
 
-/* The three age groups, oldest first */
+/* The three age groups, oldest first, side by side under a strip of the
+   time scale */
 .age-groups {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 16px;
   margin: 20px 0 36px;
   list-style: none;
 }
 
 .age-group {
-  padding: 20px 22px 22px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
+  padding-right: 28px;
 }
 
-.age-group--main {
-  border-color: var(--accent-border);
+.age-group::before {
+  content: '';
+  display: block;
+  height: 18px;
+  margin: 0 -28px 14px 0;
+  background: var(--ics);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-right-width: 0;
 }
+
+.age-group:last-child {
+  padding-right: 0;
+}
+
+.age-group:last-child::before {
+  margin-right: 0;
+  border-right-width: 1px;
+}
+
+.age-group--old { --ics: var(--ics-archean); }
+.age-group--main { --ics: linear-gradient(90deg, var(--ics-paleoproterozoic) 50%, var(--ics-mesoproterozoic) 50%); }
+.age-group--young { --ics: linear-gradient(90deg, var(--ics-ediacaran) 76%, var(--ics-cambrian) 76%); }
 
 .age-group .age-name {
   margin-bottom: 8px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--accent-ink);
+  color: var(--text-secondary);
 }
 
 .age-group .age-range {
@@ -913,7 +938,7 @@ a.term[aria-expanded="true"] {
   margin-top: 10px;
   font-size: 0.92rem;
   line-height: 1.55;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* Share of young grains: one bar per unit, on a shared zero line and the
@@ -1043,7 +1068,7 @@ a.term[aria-expanded="true"] {
   padding-top: 14px;
   font-size: 0.93rem;
   line-height: 1.6;
-  color: var(--text-muted);
+  color: var(--text-primary);
   border-top: 1px solid var(--card-border);
 }
 
@@ -1073,7 +1098,7 @@ a.term[aria-expanded="true"] {
 .meaning-card p {
   font-size: 0.95rem;
   line-height: 1.65;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .pullquote {
@@ -1139,7 +1164,7 @@ a.term[aria-expanded="true"] {
 .gloss-item dd {
   font-size: 0.92rem;
   line-height: 1.6;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* ── Responsive ── */
@@ -1247,6 +1272,16 @@ a.term[aria-expanded="true"] {
 
   .age-groups {
     grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .age-group {
+    padding-right: 0;
+  }
+
+  .age-group::before {
+    margin-right: 0;
+    border-right-width: 1px;
   }
 
   .origin-row {

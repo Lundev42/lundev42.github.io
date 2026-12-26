@@ -3,7 +3,6 @@
  *   - Norwegian/English translations (strings live in each page's
  *     <script type="application/json" id="i18n-data"> block)
  *   - colour theme picker (geological periods: hadean, cambrian, devonian, cretaceous, quaternary)
- *   - scroll reveal animation
  *   - active section highlighting in the navigation
  *   - short explanations for glossary terms (bacheloroppgave.html)
  *   - mobile (hamburger) menu
@@ -242,27 +241,6 @@
     var stay = front ? bottom - r.height - front.querySelector("#hjem").getBoundingClientRect().bottom : 0;
     return { top: bottom - r.height, bottom: bottom, height: r.height, stay: stay };
   }
-
-  /* ── Scroll reveal ── */
-  (function () {
-    var reveals = document.querySelectorAll(".reveal");
-    if (!("IntersectionObserver" in window)) {
-      forEach(reveals, function (el) { el.classList.add("visible"); });
-      return;
-    }
-    var obs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("visible");
-          obs.unobserve(entry.target);
-        }
-      });
-    // Fade in once the top of a block is a little way into the window. (A
-    // share of the block's height would never be reached by a block taller
-    // than a few windows, which would then stay invisible.)
-    }, { threshold: 0, rootMargin: "0px 0px -10% 0px" });
-    forEach(reveals, function (el) { obs.observe(el); });
-  })();
 
   /* ── Active nav highlighting (in-page links only) ── */
   (function () {

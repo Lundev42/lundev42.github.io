@@ -1,19 +1,25 @@
 /* Styles for geologi.html (the "What is geology?" introduction). Loaded after subpage.css. */
 
-/* ── Rock type cards ── */
+/* ── The three rock types: a cut sample of each over its text, granite,
+   sandstone and gneiss (drawn by tools/rock-swatches.py) ── */
 .rock-types {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  gap: 32px;
   margin-top: 36px;
 }
 
-.rock-card {
-  padding: 22px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
+.rock-card::before {
+  content: '';
+  display: block;
+  height: 150px;
+  margin-bottom: 18px;
+  background: var(--rock) center / cover;
 }
+
+.rock-card:nth-child(1) { --rock: url('../img/rocks/granite.svg'); }
+.rock-card:nth-child(2) { --rock: url('../img/rocks/sandstone.svg'); }
+.rock-card:nth-child(3) { --rock: url('../img/rocks/gneiss.svg'); }
 
 .rock-card h3 {
   font-size: 1.1rem;
@@ -24,13 +30,13 @@
 .rock-card p {
   font-size: 0.95rem;
   line-height: 1.65;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .rock-card .rock-example {
   margin-top: 12px;
   font-size: 0.85rem;
-  color: var(--accent);
+  color: var(--text-secondary);
 }
 
 /* ── Rock cycle diagram ── */
@@ -87,42 +93,30 @@
   color: var(--text-muted);
 }
 
-/* ── Norway timeline ── */
+/* ── Norway's story: a ruled table, the ages in the left column ── */
 .geo-timeline {
   list-style: none;
   margin-top: 40px;
-  max-width: 760px;
-  border-left: 2px solid var(--accent-border);
 }
 
 .geo-timeline li {
-  position: relative;
-  padding: 0 0 32px 28px;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 720px);
+  padding: 20px 0 22px;
+  border-top: 1px solid var(--rule);
 }
 
-.geo-timeline li:last-child {
-  padding-bottom: 0;
+.geo-timeline li > * {
+  grid-column: 2;
 }
 
-.geo-timeline li::before {
-  content: '';
-  position: absolute;
-  left: -8px;
-  top: 4px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 3px solid var(--accent);
-  background: var(--bg-secondary);
-}
-
-.geo-time {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  margin-bottom: 4px;
+.geo-timeline .geo-time {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  padding: 3px 24px 0 0;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  text-wrap: balance;
 }
 
 .geo-timeline h3 {
@@ -134,24 +128,41 @@
 .geo-timeline p {
   font-size: 1rem;
   line-height: 1.7;
-  color: var(--text-muted);
+  color: var(--text-primary);
+  text-wrap: pretty;
 }
 
 .geo-timeline a {
   color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 0.22em;
 }
 
 @media (hover: hover) {
   .geo-timeline a:hover {
-    border-bottom-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--accent);
   }
 }
 
 @media (max-width: 768px) {
+  .rock-card::before {
+    height: 130px;
+  }
+
   .cycle-node-label {
     font-size: 24px;
+  }
+
+  .geo-timeline li {
+    display: block;
+  }
+
+  .geo-timeline .geo-time {
+    display: block;
+    padding: 0 0 4px;
   }
 }
 

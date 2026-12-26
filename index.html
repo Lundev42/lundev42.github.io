@@ -26,6 +26,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🪨</text></svg>">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/besley-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-2000.webp" media="(min-width: 1201px)">
   <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-1200.webp" media="(min-width: 601px) and (max-width: 1200px), (max-width: 600px) and (orientation: landscape)">
   <link rel="preload" as="image" type="image/webp" href="images/optimized/hero-galdhopiggen-phone.webp" media="(max-width: 600px) and (orientation: portrait)">
@@ -69,7 +70,7 @@
     .text-col h3 {
       font-size: 1.5rem;
       font-weight: 600;
-      color: var(--accent);
+      color: var(--text-heading);
       line-height: 1.3;
       margin-top: 28px;
       margin-bottom: 12px;
@@ -157,25 +158,26 @@
     .timeline-content p {
       font-size: 1.05rem;
       line-height: 1.75;
-      color: var(--text-muted);
+      color: var(--text-primary);
     }
 
     .text-col p + p {
       margin-top: 0.85em;
     }
 
-    .timeline-content p a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-
+    .timeline-content p a,
     .timeline-content p a:visited {
       color: var(--accent);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+      text-underline-offset: 0.22em;
     }
 
     @media (hover: hover) {
       .timeline-content p a:hover {
-        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-decoration-color: var(--accent);
       }
     }
 
@@ -184,15 +186,6 @@
       border-radius: 0;
       object-fit: cover;
       display: block;
-      transition: box-shadow var(--duration-state) var(--ease-out-quart), transform var(--duration-state) var(--ease-out-quart);
-    }
-
-    /* Hover motion only on devices that really hover (touch fires false hovers on tap) */
-    @media (hover: hover) and (pointer: fine) {
-      .media-col img:hover {
-        transform: scale(1.02);
-        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
-      }
     }
 
     /* ── The front: the picture lifts off "Om meg" ──
@@ -417,12 +410,13 @@
     }
 
     #hjem h1 {
+      font-family: 'Besley', Georgia, 'Times New Roman', serif;
       font-size: 3.4rem;
-      font-weight: 700;
+      font-weight: 600;
       color: #ffffff;
       margin-bottom: 20px;
       line-height: 1.15;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.012em;
       /* The full name always stays on one line */
       white-space: nowrap;
       text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
@@ -1991,24 +1985,21 @@
     /* ── Accordion ── */
     .accordion {
       margin-top: 24px;
-      border: 1px solid var(--accent-border);
-      border-radius: 12px;
-      overflow: hidden;
-      transition: border-color var(--duration-state) var(--ease-out-quart);
+      border: solid var(--rule);
+      border-width: 1px 0;
     }
 
     .accordion summary {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 20px;
+      padding: 16px 4px 16px 0;
       font-size: 1.05rem;
       font-weight: 600;
       color: var(--text-heading);
-      background: var(--accent-bg);
       cursor: pointer;
       list-style: none;
-      transition: background var(--duration-state) var(--ease-out-quart), color var(--duration-state) var(--ease-out-quart);
+      transition: color var(--duration-state) var(--ease-out-quart);
     }
 
     .accordion summary::-webkit-details-marker {
@@ -2033,25 +2024,27 @@
 
     @media (hover: hover) {
       .accordion summary:hover {
-        background: var(--accent-hover);
+        color: var(--accent-ink);
       }
     }
 
     .accordion summary:focus-visible {
-      background: var(--accent-hover);
+      color: var(--accent-ink);
     }
 
     .accordion-content {
-      padding: 16px 20px;
-      background: var(--card-bg);
-      transition: background-color var(--duration-state) var(--ease-out-quart);
+      padding: 4px 0 18px;
     }
 
     .background-subsection {
       margin-top: 32px;
     }
 
+    /* The words lie in a layer of their own over the drifting light: without
+       it Safari leaves out the lines that the light passes behind. */
     #bakgrunn .section-inner {
+      position: relative;
+      z-index: 0;
       align-items: flex-start;
     }
 
@@ -3338,7 +3331,7 @@
 
     .course-table th {
       text-align: left;
-      padding: 10px 12px;
+      padding: 10px 12px 10px 0;
       font-size: 0.95rem;
       font-weight: 600;
       color: var(--text-heading);
@@ -3346,9 +3339,9 @@
     }
 
     .course-table td {
-      padding: 10px 12px;
+      padding: 10px 12px 10px 0;
       font-size: 0.95rem;
-      color: var(--text-muted);
+      color: var(--text-primary);
       border-bottom: 1px solid var(--input-border);
     }
 
@@ -3481,7 +3474,7 @@
     }
 
     #kontakt p {
-      color: var(--text-secondary);
+      color: var(--text-primary);
       margin-top: 12px;
       white-space: nowrap;
     }
@@ -3545,7 +3538,7 @@
       #hjem h1 {
         /* Scales with the viewport so the full name stays on one line
            without overflowing on small phones */
-        font-size: clamp(1.2rem, 6.6vw, 1.8rem);
+        font-size: clamp(1.1rem, 5.9vw, 1.75rem);
         white-space: nowrap;
       }
 
@@ -3671,7 +3664,7 @@
       .course-table th,
       .course-table td {
         font-size: 0.85rem;
-        padding: 8px 8px;
+        padding: 8px 10px 8px 0;
       }
 
       /* Contact section */
@@ -3691,30 +3684,20 @@
     /* On a phone the course tables are set a little tighter, so that all
        three columns fit (the last one was cut off in Norwegian) */
     @media (max-width: 480px) {
-      .accordion-content {
-        padding-left: 12px;
-        padding-right: 12px;
-      }
-
-      .course-table th,
-      .course-table td {
-        padding: 8px 6px;
+      .course-table tr > :last-child {
+        padding-right: 0;
       }
 
       .course-table thead th {
         font-size: 0.8rem;
         vertical-align: bottom;
       }
-
-      .course-table tr > :first-child {
-        padding-left: 8px;
-      }
     }
 
     @media (max-width: 340px) {
       .course-table th,
       .course-table td {
-        padding: 8px 4px;
+        padding: 8px 7px 8px 0;
         font-size: 0.78rem;
       }
 
@@ -3761,7 +3744,7 @@
       }
 
       #hjem h1 {
-        font-size: min(2rem, 6.6vw);
+        font-size: min(2rem, 5.9vw);
         margin-bottom: 10px;
       }
 
@@ -3876,9 +3859,6 @@
     }
 
 
-    .accordion summary:active {
-      filter: brightness(1.1);
-    }
 
     .contact-link-btn .icon {
       flex-shrink: 0;
@@ -3903,32 +3883,27 @@
     .reveal-slider-tab {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 7px 14px 7px 16px;
-      font-size: 0.85rem;
+      height: 32px;
+      font-size: 0.95rem;
       font-weight: 600;
-      color: var(--accent-ink);
-      background: var(--accent-bg);
-      border: 1px solid var(--accent-border);
-      border-radius: 999px;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
+      /* (with a touch of the heading colour, for the light drifts by behind it) */
+      color: color-mix(in srgb, var(--accent-ink) 92%, var(--text-heading));
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.28em;
     }
 
     .reveal-slider-tab:focus-visible {
-      background: var(--accent-hover);
-      border-color: var(--accent);
+      text-decoration-thickness: 2px;
     }
 
     @media (hover: hover) {
       .reveal-slider-tab:hover {
-        background: var(--accent-hover);
-        border-color: var(--accent);
+        text-decoration-thickness: 2px;
       }
     }
 
-    /* (a small pill, but as easy to hit as a big one: 44 px for a finger) */
+    /* (two small words, but as easy to hit as a big button: 44 px for a finger) */
     @media (pointer: coarse) {
       .reveal-slider-tab {
         position: relative;
@@ -3941,44 +3916,7 @@
       }
     }
 
-    .reveal-slider-tab .arrow-icon {
-      display: block;
-      width: 14px;
-      height: 14px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2.5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      transition: transform var(--duration-state) var(--ease-out-quart);
-    }
-
-    @media (hover: hover) {
-      .reveal-slider-tab:hover .arrow-icon {
-        transform: translateX(3px);
-      }
-    }
-
-    /* In Bakgrunn the pill lies on the aurora glow: a veil of page colour
-       under its tint keeps the text as clear as on a plain page */
-    #bakgrunn .reveal-slider-tab {
-      background: color-mix(in srgb, var(--bg-primary) 70%, transparent);
-      box-shadow: inset 0 0 0 40px var(--accent-bg);
-      transition: box-shadow var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
-    }
-
-    #bakgrunn .reveal-slider-tab:focus-visible {
-      box-shadow: inset 0 0 0 40px var(--accent-hover);
-    }
-
-    @media (hover: hover) {
-      #bakgrunn .reveal-slider-tab:hover {
-        box-shadow: inset 0 0 0 40px var(--accent-hover);
-      }
-    }
-
-    /* accent headings over the glow use the accent ink */
-    #bakgrunn h3,
+    /* the names of the jobs keep the accent colour: over the glow, its ink */
     #bakgrunn h4.job-title {
       color: var(--accent-ink);
     }
@@ -5788,7 +5726,7 @@
       </div>
       <button type="button" class="scene-caption" aria-expanded="false" aria-controls="peak-groups" data-i18n-aria-label="peaks.toggle"
               aria-label="Dolomittene, Italia: vis navnene på fjellene"><span data-i18n="peaks.caption">Dolomittene, Italia</span><svg class="tap-hint" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path class="tap-arrow" d="M8 5.2 11.2 21 14 16 18.1 20.2 20.6 17.7 16.5 13.6 21.7 11.8Z"/><path class="tap-ray" d="M7.6 1v2M3.6 2.4 5 3.8M2 6.4h2"/></svg></button>
-      <div class="section-inner reveal">
+      <div class="section-inner">
         <div class="text-col">
           <h2 data-i18n="about.title">Om meg</h2>
           <p data-i18n="about.text">Hei, mitt navn er Vetle! Jeg er 23 år og kommer fra Stavanger.</p>
@@ -5814,7 +5752,7 @@
     <!-- Bakgrunn -->
     <section id="bakgrunn">
       <div class="aurora" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <div class="section-inner reveal">
+      <div class="section-inner">
         <div class="text-col">
           <h2 data-i18n="background.title">Bakgrunn</h2>
 
@@ -6062,7 +6000,6 @@
                     </div>
                     <a href="conocophillips-2025.html" class="reveal-slider-tab" aria-label="Les mer om ConocoPhillips 2025" data-i18n-aria-label="about.job2.more">
                       <span data-i18n="about.readmore">Les mer</span>
-                      <svg class="arrow-icon" aria-hidden="true" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
                     </a>
                   </div>
                 </div>
@@ -6076,7 +6013,6 @@
                     </div>
                     <a href="conocophillips-2024.html" class="reveal-slider-tab" aria-label="Les mer om ConocoPhillips 2024" data-i18n-aria-label="about.job1.more">
                       <span data-i18n="about.readmore">Les mer</span>
-                      <svg class="arrow-icon" aria-hidden="true" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
                     </a>
                   </div>
                 </div>
@@ -6142,7 +6078,7 @@
            gneiss and the half-grabens over it) run on down behind this
            section (drawn by assets/js/subsurface.js). -->
       <svg class="geo-basement" aria-hidden="true" focusable="false" hidden></svg>
-      <div class="section-inner reveal">
+      <div class="section-inner">
         <div class="text-col">
           <h2 data-i18n="contact.title">Ta kontakt</h2>
           <p data-i18n="contact.text">Har du noen spørsmål eller vil komme i kontakt? Ikke nøl med å sende meg en mail!</p>

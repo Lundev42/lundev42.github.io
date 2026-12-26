@@ -1,6 +1,6 @@
 /*
  * Runs synchronously in <head>, before first paint.
- * - Marks the document as JS-enabled (enables reveal animations).
+ * - Marks the document as JS-enabled.
  * - Applies the saved colour theme, or the operating system preference, so
  *   the page never flashes the wrong colours, and gives the phone's own bars
  *   round the page the same colour.

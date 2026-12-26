@@ -1040,10 +1040,10 @@ test.describe("StarSteer link", () => {
     await expect(link).toHaveAttribute("rel", /noopener/);
   });
 
-  test("StarSteer link has no underline", async ({ page }) => {
+  test("StarSteer link is underlined, like every link in the text", async ({ page }) => {
     const link = page.locator('#bakgrunn [data-i18n-html="about.job2.text"] a[href="https://www.rogii.com/products/starsteer"]');
     const textDecoration = await link.evaluate(el => getComputedStyle(el).textDecorationLine);
-    expect(textDecoration).toBe("none");
+    expect(textDecoration).toBe("underline");
   });
 
   test("StarSteer link visited colour matches accent colour", async ({ page }) => {
@@ -1265,27 +1265,32 @@ test.describe('Motion design (impeccable skill)', function () {
     expect(hasActiveRule).toBe(true);
   });
 
-  test('images have hover lift transform', async function ({ page }) {
-    await page.goto(PAGE_URL);
-    var hasHoverRule = await page.evaluate(function () {
-      var sheets = document.styleSheets;
-      for (var s = 0; s < sheets.length; s++) {
-        try {
-          // Look inside @media blocks too (hover motion is gated behind
-          // @media (hover: hover) and (pointer: fine))
-          var stack = Array.prototype.slice.call(sheets[s].cssRules);
-          while (stack.length) {
-            var rule = stack.pop();
-            if (rule.selectorText && rule.selectorText.indexOf('.media-col img:hover') !== -1) {
-              return true;
-            }
-            if (rule.cssRules) stack.push.apply(stack, Array.prototype.slice.call(rule.cssRules));
-          }
-        } catch (e) {}
-      }
-      return false;
-    });
-    expect(hasHoverRule).toBe(true);
+  test('photos hold still under the mouse', async function ({ page }) {
+    await page.goto(BACHELOR_URL);
+    var photo = page.locator('.gallery-grid img').first();
+    await photo.scrollIntoViewIfNeeded();
+    var before = await photo.boundingBox();
+    await photo.hover();
+    await page.waitForTimeout(400);
+    var after = await photo.boundingBox();
+    expect(after.width).toBe(before.width);
+    expect(after.height).toBe(before.height);
+    await expect(photo).toHaveCSS('box-shadow', 'none');
+  });
+
+  test('text is there at once: nothing waits to fade in while scrolling', async function ({ page }) {
+    // (the words on the front picture do fade in with it, as the page opens,
+    // and the ones in the closed Wilson model wait for it to be opened)
+    for (var path of ['/index.html', '/geologi.html', '/bacheloroppgave.html']) {
+      await page.goto(path);
+      var hidden = await page.evaluate(function () {
+        return Array.from(document.querySelectorAll('main p, main h2, main h3, main li')).filter(function (el) {
+          for (var n = el; n && n.nodeType === 1; n = n.parentElement) if (getComputedStyle(n).opacity !== '1') return !el.closest('#hjem, dialog, .work-sketches, .geo-scene, .about-scene, .peak-group');
+          return false;
+        }).map(function (el) { return el.textContent.trim().slice(0, 30); });
+      });
+      expect(hidden, path).toEqual([]);
+    }
   });
 
   test('prefers-reduced-motion is respected', async function ({ page }) {
@@ -1362,54 +1367,84 @@ test.describe("Round profile photo", () => {
   });
 });
 
-test.describe("Navigation active highlighting in light mode (Fix 2)", () => {
-  function hasLightNavActiveRule() {
-    var sheets = document.styleSheets;
-    for (var s = 0; s < sheets.length; s++) {
-      try {
-        var rules = sheets[s].cssRules;
-        for (var r = 0; r < rules.length; r++) {
-          if (rules[r].selectorText &&
-              rules[r].selectorText.indexOf('[data-mode="light"] nav a.nav-active') !== -1) {
-            return true;
-          }
-        }
-      } catch (e) {}
-    }
-    return false;
+test.describe("The menu shows where the reader is", () => {
+  for (const theme of ["devonian", "quaternary"]) {
+    test(`the current page's word stands out, with a small peak on the bar's lower edge (${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
+      for (const [url, word] of [[PAGE_URL, "Hjem"], [BACHELOR_URL, "Bacheloroppgave"], [STARSTEER_URL, "Bakgrunn"]]) {
+        await page.goto(url);
+        const active = page.locator("nav ul a.nav-active");
+        await expect(active).toHaveText(word);
+        // (after the colour has faded over)
+        await page.waitForTimeout(350);
+        const r = await active.evaluate((a) => {
+          const cs = getComputedStyle(a), peak = getComputedStyle(a, "::after"), other = getComputedStyle(document.querySelector("nav ul a:not(.nav-active)"));
+          const heading = document.createElement("i"); heading.style.color = "var(--text-heading)"; heading.style.background = "var(--accent)"; document.body.append(heading);
+          const h = getComputedStyle(heading);
+          return { color: cs.color, back: cs.backgroundColor, heading: h.color, accent: h.backgroundColor, weight: +cs.fontWeight, other: { color: other.color, weight: +other.fontWeight, peak: getComputedStyle(document.querySelector("nav ul a:not(.nav-active)"), "::after").content },
+            peak: { shown: peak.content !== "none", color: peak.backgroundColor, height: parseFloat(peak.height), bottom: a.getBoundingClientRect().bottom - parseFloat(peak.bottom) },
+            bar: document.querySelector("nav").getBoundingClientRect().bottom, upper: cs.textTransform };
+        });
+        expect(r.color).toBe(r.heading);
+        expect(r.back).toBe("rgba(0, 0, 0, 0)");
+        expect(r.weight).toBeGreaterThan(r.other.weight);
+        expect(r.other.color).not.toBe(r.heading);
+        expect(r.other.peak).toBe("none");
+        expect(r.peak.shown).toBe(true);
+        expect(r.peak.color).toBe(r.accent);
+        expect(r.peak.height).toBe(8);
+        expect(Math.abs(r.peak.bottom - r.bar)).toBeLessThanOrEqual(1);
+        expect(r.upper).toBe("none");
+      }
+    });
   }
 
-  test("index.html has light-mode nav-active rule", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    const hasRule = await page.evaluate(hasLightNavActiveRule);
-    expect(hasRule).toBe(true);
+  test("the peak makes the bar no thicker than before", async ({ page }) => {
+    // (the owner, 2026-12-26: "as long as it doesnt make the header thicker")
+    for (const [width, height, bar] of [[1901, 945, 61], [1440, 900, 61], [1000, 800, 53], [390, 844, 57]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE_URL);
+      expect(await page.locator("nav").evaluate((n) => n.getBoundingClientRect().height), `${width} px`).toBe(bar);
+    }
   });
 
-  test("bacheloroppgave.html has light-mode nav-active rule", async ({ page }) => {
-    await page.goto(BACHELOR_URL);
-    const hasRule = await page.evaluate(hasLightNavActiveRule);
-    expect(hasRule).toBe(true);
+  test("the other words stay where they are when the reader comes to the next section", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const lang of ["nb", "en"]) {
+      await page.goto(PAGE_URL);
+      await page.evaluate(() => document.fonts.ready);
+      if (lang === "en") await page.click(".lang-toggle");
+      const spread = await page.evaluate(() => {
+        const links = Array.from(document.querySelectorAll("nav ul a"));
+        const seen = links.map(() => []);
+        links.forEach((current) => {
+          links.forEach((a) => a.classList.toggle("nav-active", a === current));
+          links.forEach((a, i) => seen[i].push(a.getBoundingClientRect().left));
+        });
+        return Math.max(...seen.map((xs) => Math.max(...xs) - Math.min(...xs)));
+      });
+      expect(spread, lang).toBeLessThan(0.5);
+    }
   });
 });
 
 test.describe("Navigation bar vertical centering (Fix 3)", () => {
-  test("index.html nav ul has align-items center", async ({ page }) => {
-    await page.goto(PAGE_URL);
-    const alignItems = await page.locator("nav ul").evaluate(el => getComputedStyle(el).alignItems);
-    expect(alignItems).toBe("center");
-  });
-
-  test("bacheloroppgave.html nav ul has align-items center", async ({ page }) => {
-    await page.goto(BACHELOR_URL);
-    const alignItems = await page.locator("nav ul").evaluate(el => getComputedStyle(el).alignItems);
-    expect(alignItems).toBe("center");
-  });
-
-  test("starsteer.html nav ul has align-items center", async ({ page }) => {
-    await page.goto(STARSTEER_URL);
-    const alignItems = await page.locator("nav ul").evaluate(el => getComputedStyle(el).alignItems);
-    expect(alignItems).toBe("center");
-  });
+  for (const url of [PAGE_URL, BACHELOR_URL, STARSTEER_URL]) {
+    test(`the words and buttons in the bar stand on its middle line (${url})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const off = await page.evaluate(() => {
+        const bar = document.querySelector("nav").getBoundingClientRect(), mid = (bar.top + bar.bottom) / 2;
+        const words = Array.from(document.querySelectorAll("nav ul a")).map((a) => { const r = document.createRange(); r.selectNodeContents(a); return r.getBoundingClientRect(); });
+        const rest = Array.from(document.querySelectorAll(".nav-brand, .lang-toggle, .theme-toggle")).map((e) => e.getBoundingClientRect());
+        return words.concat(rest).map((b) => Math.abs((b.top + b.bottom) / 2 - mid));
+      });
+      expect(off.length).toBe(8);
+      expect(Math.max(...off), JSON.stringify(off)).toBeLessThanOrEqual(1);
+    });
+  }
 });
 
 test.describe("About me photos", () => {
@@ -1928,7 +1963,6 @@ test.describe("About me mountain background", () => {
     test(`scene stands on the border to Bakgrunn, below the text, at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(PAGE_URL);
-      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       await toAbout(page);
       await page.waitForTimeout(700);
       const r = await page.evaluate(measure);
@@ -1997,7 +2031,6 @@ test.describe("About me mountain background", () => {
       await page.goto(PAGE_URL);
       await page.evaluate((t) => {
         document.documentElement.setAttribute("data-theme", t);
-        document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
       }, theme);
       // the front picture just gone, the whole text in the window
       await page.evaluate(() => window.scrollTo({ top: document.getElementById("hjem").offsetHeight, behavior: "instant" }));
@@ -2063,7 +2096,6 @@ test.describe("About me mountain background", () => {
       await page.setViewportSize({ width: 1834, height: 1000 });
       await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, period);
       await page.goto(PAGE_URL);
-      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       await toAbout(page);
       const m = await page.evaluate(() => {
         const om = document.querySelector("#om-meg").getBoundingClientRect(), h2 = document.querySelector("#bakgrunn h2").getBoundingClientRect();
@@ -2513,7 +2545,6 @@ test.describe("Mountain names over the About picture", () => {
       await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
       await page.setViewportSize({ width: 1834, height: 1000 });
       await page.goto(PAGE_URL);
-      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       const caption = page.locator("#om-meg .scene-caption");
       await toAbout(page);
       await page.mouse.move(2, 2);
@@ -3169,6 +3200,7 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
             document.querySelectorAll("#bakgrunn *").forEach((el) => {
               el.style.setProperty("transition", "none", "important");
               el.style.setProperty("color", "transparent", "important");
+              el.style.setProperty("text-decoration-color", "transparent", "important");
             });
             return items;
           });
@@ -3278,7 +3310,6 @@ test.describe("Sea surface across Jobberfaring", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
       await page.goto(PAGE_URL);
-      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
       await page.waitForTimeout(1300);
       const geo = await page.evaluate(() => {
@@ -3336,7 +3367,6 @@ test.describe("Sea surface across Jobberfaring", () => {
     for (const width of [1440, 1834]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(PAGE_URL);
-      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
       await page.waitForFunction(() => { const l = document.querySelector("#geo-sea-line"); return !!(l && l.getAttribute("d")); });
       await page.waitForTimeout(600);
       await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -3448,7 +3478,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       try { if (t) localStorage.setItem("theme", t); if (l) localStorage.setItem("lang", l); } catch (e) {}
     }, [theme || "", lang || ""]);
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await expect(page.locator(".geo-scene")).toBeVisible();
     await page.waitForFunction(() => document.querySelector(".geo-rock .geo-labels text") !== null);
     await page.waitForTimeout(600); // the redraw after the fonts load settles
@@ -3727,7 +3756,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     // on a phone the pane fits the page
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     const p = await read();
     expect(p.box.l, JSON.stringify(p)).toBeGreaterThanOrEqual(8);
     expect(p.box.r, JSON.stringify(p)).toBeLessThanOrEqual(p.page - 8);
@@ -3818,7 +3846,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   test("the well is drilled as the reader scrolls down, in one continuous drill that stops only out of sight under the window, the cones turning, and then stays drilled", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     const scene = page.locator(".geo-scene");
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     await page.waitForTimeout(600);
@@ -3903,7 +3930,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   test("behind the bit the tools from the owner's picture, a motor, a stabilizer and a reamer, each with some length and no wider than the bit; chips of rock big enough to see fly off it while it cuts, out to its sides and back up the hole", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
     await page.waitForTimeout(600);
     // the tools, from the bit up, as in the owner's picture: a motor, a
@@ -5012,7 +5038,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   test("fish swim in the water and crabs walk on the seabed", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await page.waitForFunction(() => document.querySelectorAll(".geo-fish").length > 0);
     await page.waitForTimeout(600);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -5107,7 +5132,6 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((t) => { try { localStorage.setItem("theme", t); } catch (e) {} }, theme);
     await page.goto(PAGE_URL);
-    await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible")));
     await page.evaluate(() => document.fonts.ready);
   }
 

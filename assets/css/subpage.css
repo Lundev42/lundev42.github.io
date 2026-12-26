@@ -101,7 +101,7 @@
 .prose p {
   font-size: 1.05rem;
   line-height: 1.75;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .prose p + p {
@@ -110,20 +110,30 @@
 
 .prose p.lead {
   font-size: 1.15rem;
-  color: var(--text-primary);
+  color: var(--text-heading);
 }
 
 .prose a,
-.card-value a {
+.card-value a,
+.toc a {
   color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 0.22em;
+}
+
+.toc a:focus-visible {
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--accent);
 }
 
 @media (hover: hover) {
   .prose a:hover,
-  .card-value a:hover {
-    border-bottom-color: var(--accent);
+  .card-value a:hover,
+  .toc a:hover {
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--accent);
   }
 }
 
@@ -152,19 +162,6 @@
 
 .toc a {
   font-size: 0.95rem;
-  color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
-}
-
-.toc a:focus-visible {
-  border-bottom-color: var(--accent);
-}
-
-@media (hover: hover) {
-  .toc a:hover {
-    border-bottom-color: var(--accent);
-  }
 }
 
 /* on a touch screen the lines stand further apart, so that a finger hits
@@ -223,7 +220,7 @@
 }
 
 .notice p {
-  color: var(--text-muted);
+  color: var(--text-primary);
   line-height: 1.6;
   font-size: 0.95rem;
 }
@@ -250,13 +247,6 @@
   aspect-ratio: 3 / 4;
   object-fit: cover;
   display: block;
-  transition: transform var(--duration-state) var(--ease-out-quart);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .media-col img:hover {
-    transform: scale(1.02);
-  }
 }
 
 /* An odd last image sits centred under the others instead of leaving a gap. */
@@ -268,7 +258,7 @@
 
 .gallery-grid figcaption {
   font-size: 0.85rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: 12px 16px;
 }
 

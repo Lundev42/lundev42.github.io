@@ -189,7 +189,7 @@
 .wil-list .wil-what {
   margin: 6px 0;
   line-height: 1.7;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 /* (there is nothing to press in a list) */
@@ -200,8 +200,10 @@
 .wil-list .wil-more a {
   font-size: 0.95rem;
   color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-border);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 0.22em;
 }
 
 /* (the list is folded only on a phone, where it stands under the film) */
