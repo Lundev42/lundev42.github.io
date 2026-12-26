@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/subpage.css">
   <link rel="stylesheet" href="assets/css/geology.css">
+  <link rel="stylesheet" href="assets/css/wilson.css">
   <script src="assets/js/theme-init.js"></script>
 </head>
 <body class="no-transition">
@@ -96,6 +97,7 @@
           <ol>
             <li><a href="#bergarter" data-i18n="geo.rocks.label">Bergarter</a></li>
             <li><a href="#platetektonikk" data-i18n="geo.plates.label">Platetektonikk</a></li>
+            <li><a href="#wilson" data-i18n="wil.toc">Wilson-syklusen i 3D</a></li>
             <li><a href="#norge" data-i18n="geo.norway.label">Norges historie</a></li>
           </ol>
         </div>
@@ -163,6 +165,236 @@
           <p data-i18n="geo.plates.p1">Jordas ytterste skall er delt opp i store plater som flyter på en varm og seig mantel under. Platene beveger seg bare noen få centimeter i året – omtrent like fort som neglene dine vokser – men over millioner av år blir det tusenvis av kilometer.</p>
           <p data-i18n="geo.plates.p2">Der platene glir fra hverandre, strømmer ny skorpe opp, slik som på Island. Der de kolliderer, presses fjellkjeder opp eller den ene platen dykker ned under den andre. Det er her de fleste jordskjelv og vulkaner oppstår.</p>
           <p data-i18n="geo.plates.p3">Platetektonikk forklarer hvorfor man kan finne havbunnsbergarter på toppen av norske fjell: de har blitt skjøvet dit da kontinenter kolliderte.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="wilson" class="page-section wil" aria-labelledby="wil-title">
+      <div class="page-inner reveal">
+        <div class="prose">
+          <h2 id="wil-title" data-i18n="wil.title">Når et hav blir til fjell</h2>
+          <p data-i18n="wil.p1">Et hav varer ikke evig. Det åpner seg når et kontinent sprekker, og det vokser i mange millioner år. Til slutt synker havbunnen ned i mantelen igjen, og havet lukker seg. Der kontinentene møtes, presses det opp fjell.</p>
+          <p data-i18n="wil.p2">Norge har vært gjennom alt dette. Geologer kaller det en Wilson-syklus, etter den kanadiske geofysikeren John Tuzo Wilson. I 1966 foreslo han at Atlanterhavet hadde lukket seg en gang før og så åpnet seg igjen. Modellen under viser en slik runde. Den er sterkt forenklet, tidene er et eksempel, og høydene er overdrevet.</p>
+        </div>
+
+        <!-- The model in its box: pictures of its eight steps, one after the
+             other. A click opens the model itself (the dialog below), and
+             nothing of it is fetched before that. data-room: how much of a
+             picture is free round the block (top right bottom left).
+             On a phone the box plays a film of the model instead. data-steps:
+             the second each step begins, and then the village; data-clock:
+             the hour in the film, as second:hour. -->
+        <figure class="wil-box">
+          <div class="wil-frame">
+            <div class="wil-pictures" role="img" aria-label="Bilde av modellen, en blokk av jordskorpa som er skåret opp foran så lagene ned i mantelen vises." data-i18n-aria-label="wil.pic" data-room="36 60 132 60">
+              <img src="assets/3d/wilson-0.webp" width="1280" height="720" alt="" loading="lazy" decoding="async">
+            </div>
+            <video class="wil-film" data-src="assets/3d/wilson-film.mp4" width="1280" height="720" preload="none" playsinline controls hidden aria-label="Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene, der det blir natt og morgen." data-i18n-aria-label="wil.filmpic" data-steps="0 1.92 4.29 6.62 9.25 11.75 14.21 17.12 22.83" data-clock="18.88:17 23.33:17.97 23.67:18.18 24.04:18.62 24.67:19.73 25.67:21.94 26.21:22.01 26.29:22.55 26.38:23.47 26.62:27.18 26.71:28.24 26.79:28.97 26.83:29.18 27.17:29.39 27.5:29.85 28.58:32.22 29:32.9 29.33:33.14 30.29:33.14"></video>
+            <div class="wil-sign">
+              <p class="wil-sign-step">
+                <strong data-i18n="wil.s0.name">Et gammelt kontinent</strong>
+                <span data-i18n="wil.s0.time">Ved starten</span>
+              </p>
+              <button type="button" class="wil-open" aria-haspopup="dialog"><span class="wil-of-model" data-i18n="wil.open">Åpne modellen</span><span class="wil-of-film" data-i18n="wil.film" hidden>Se videoen</span><span data-i18n="wil.pause" hidden>Pause</span><span data-i18n="wil.play" hidden>Spill av</span></button>
+            </div>
+          </div>
+          <figcaption class="wil-how"><span class="wil-of-model" data-i18n="wil.how">I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.</span><span class="wil-of-film" data-i18n="wil.filmhow" hidden>Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.</span></figcaption>
+        </figure>
+
+        <!-- The steps and the places as text. The model shows them one at a
+             time; a browser that cannot show it, and paper, keep this list.
+             On a phone it is folded away under the film. -->
+        <div class="wil-list">
+          <p class="wil-nogl" data-i18n="wil.nogl">Modellen kan ikke vises i denne nettleseren. Her er stegene som tekst.</p>
+          <p class="wil-nogl wil-noload" data-i18n="wil.noload" hidden>Modellen kunne ikke hentes. Last siden på nytt for å prøve igjen. Her er stegene som tekst.</p>
+          <p class="wil-nogl wil-nofilm" data-i18n="wil.nofilm" hidden>Videoen kunne ikke spilles av. Her er stegene som tekst.</p>
+          <details class="wil-read" open>
+            <summary data-i18n="wil.read">Les om hvert steg</summary>
+            <ol class="wil-steps">
+              <li class="wil-step">
+                <h3 data-i18n="wil.s0.name">Et gammelt kontinent</h3>
+                <p class="wil-when" data-i18n="wil.s0.time">Ved starten</p>
+                <p class="wil-what" data-i18n="wil.s0.text">Fjellene som sto her, er slitt ned til lave åser. Skorpa og det øverste av mantelen er stive og henger sammen som en plate. Lenger nede er mantelen fast, men så varm at den flyter sakte.</p>
+                <p class="wil-now" data-i18n="wil.s0.now">Som Finnmarksvidda i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s1.name">Kontinentet sprekker</h3>
+                <p class="wil-when" data-i18n="wil.s1.time">Etter rundt 20 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s1.text">Skorpa dras fra hverandre og blir tynnere. Store blokker synker langs brudd i berget, som kalles forkastninger. I midten ligger en riftdal med vulkaner og lange innsjøer.</p>
+                <p class="wil-now" data-i18n="wil.s1.now">Som Øst-Afrika i dag, og Oslo for 300 millioner år siden</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s2.name">Et smalt hav</h3>
+                <p class="wil-when" data-i18n="wil.s2.time">Etter rundt 40 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s2.text">Kontinentet er delt, og sjøen har strømmet inn. Smeltet stein fyller sprekken mellom platene og størkner til basalt. Den nye havbunnen er tynnere enn kontinentene, men av tyngre stein.</p>
+                <p class="wil-now" data-i18n="wil.s2.now">Som Rødehavet i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s3.name">Et stort hav</h3>
+                <p class="wil-when" data-i18n="wil.s3.time">Etter rundt 200 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s3.text">Havet blir noen centimeter bredere i året. Ny havbunn dannes ved midthavsryggen og flytter seg utover til begge sider. Med alderen blir den kaldere og tyngre, og da ligger den dypere.</p>
+                <p class="wil-now" data-i18n="wil.s3.now">Som Atlanterhavet i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s4.name">Havbunnen synker</h3>
+                <p class="wil-when" data-i18n="wil.s4.time">Etter rundt 250 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s4.text">Kald havbunn er så tung at den kan synke ned under kontinentet. Det kalles subduksjon. Vann fra havbunnen får mantelen over den til å smelte, og smeltet stein stiger opp til vulkaner.</p>
+                <p class="wil-now" data-i18n="wil.s4.now">Som vestkysten av Sør-Amerika i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s5.name">Havet lukker seg</h3>
+                <p class="wil-when" data-i18n="wil.s5.time">Etter rundt 350 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s5.text">Nå forsvinner havbunnen fortere enn det dannes ny, så kontinentene nærmer seg hverandre. Sand og leire skrapes av den og hoper seg opp, noen steder så høyt at det blir øyer.</p>
+                <p class="wil-now" data-i18n="wil.s5.now">Som Middelhavet i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s6.name">Kontinentene kolliderer</h3>
+                <p class="wil-when" data-i18n="wil.s6.time">Etter rundt 400 millioner år</p>
+                <p class="wil-what" data-i18n="wil.s6.text">Kontinentene er for lette til å synke langt ned i mantelen. Skorpa foldes og stables i flak til den er nesten dobbelt så tykk. Slik reiser fjellene seg, med en dyp rot av skorpe under.</p>
+                <p class="wil-now" data-i18n="wil.s6.now">Som Himalaya i dag</p>
+              </li>
+              <li class="wil-step">
+                <h3 data-i18n="wil.s7.name">Fjellkjeden</h3>
+                <p class="wil-when" data-i18n="wil.s7.time">Etter rundt 450 millioner år</p>
+                <p class="wil-what"><span data-i18n="wil.s7.text">Dette er fjellene kollisjonen laget. Elver og isbreer har gravd ut dalene mellom dem.</span> <span class="wil-press" data-i18n="wil.s7.press">Trykk på et navn for å fly dit.</span></p>
+                <p class="wil-now" data-i18n="wil.s7.now">Et oppdiktet sted, formet etter Himalaya og Alpene</p>
+              </li>
+            </ol>
+            <ul class="wil-panels" aria-label="Fjellkjeden" data-i18n-aria-label="wil.s7.name">
+              <li class="wil-panel" data-place="river">
+                <h4 data-i18n="wil.p.river.name">Elva</h4>
+                <p class="wil-what" data-i18n="wil.p.river.text">Elva frakter fjellene bort som grus, sand og leire. Ute på sletta renner den saktere og legger fra seg mye av lasten. Når sanden og leira blir begravd dypt nok, blir de til sandstein og andre sedimentære bergarter. Elvene fra Himalaya har lagt igjen flere kilometer tykke lag i Bengalbukta.</p>
+                <p class="wil-more"><a href="#bergarter" data-i18n="wil.p.river.link">Mer om sedimentære bergarter</a></p>
+              </li>
+              <li class="wil-panel" data-place="village">
+                <h4 data-i18n="wil.p.village.name">Bygda</h4>
+                <p class="wil-what" data-i18n="wil.p.village.text">Dalen er bred i bunnen og bratt i sidene fordi en isbre har ligget her og gravd den ut. Da breen smeltet, lå det igjen morene, som er leire, sand og stein om hverandre. Den kan gi god jord, og her har folk slått seg ned. Mange norske bygder ligger i daler som denne.</p>
+              </li>
+              <li class="wil-panel" data-place="nappe">
+                <h4 data-i18n="wil.p.nappe.name">Skyvedekket</h4>
+                <p class="wil-what" data-i18n="wil.p.nappe.text">Den mørke bergarten øverst er eldre enn den lyse under. Vanligvis er det omvendt. Da kontinentene kolliderte, ble et stort flak av skorpa skjøvet inn over yngre lag. Et slikt flak kalles et skyvedekke. Galdhøpiggen ligger i Jotundekket, som trolig er skjøvet minst 300 kilometer.</p>
+                <p class="wil-more"><a href="bacheloroppgave.html#det-store-bildet" data-i18n="wil.p.nappe.link">Skyvedekkene i bacheloroppgaven min</a></p>
+              </li>
+              <li class="wil-panel" data-place="glacier">
+                <h4 data-i18n="wil.p.glacier.name">Breen</h4>
+                <p class="wil-what" data-i18n="wil.p.glacier.text">Snø som ikke smelter, blir til is, og isen siger nedover av sin egen tyngde. Stein som er frosset fast i isen, skurer mot berget og graver ut dalen. Når flere breer graver seg inn i samme fjell, blir en spiss topp stående igjen. Matterhorn i Alpene er formet slik.</p>
+                <p class="wil-more"><a href="#norge" data-i18n="wil.p.glacier.link">Mer om istidene i Norge</a></p>
+              </li>
+              <li class="wil-panel" data-place="summit">
+                <h4 data-i18n="wil.p.summit.name">Toppen</h4>
+                <p class="wil-what" data-i18n="wil.p.summit.text">Den lyse steinen øverst er kalkstein, dannet på bunnen av et grunt hav før kontinentene møttes. Toppen av Mount Everest er også kalkstein. Den er over 450 millioner år gammel og har rester av sjøliljer og andre dyr som levde i havet.</p>
+              </li>
+              <li class="wil-panel" data-place="suture">
+                <h4 data-i18n="wil.p.suture.name">Suturen</h4>
+                <p class="wil-what" data-i18n="wil.p.suture.text">Her lå havet. De mørkegrønne bergartene er biter av havbunnen som ble klemt fast mellom kontinentene. Slike biter kalles ofiolitter, og sømmen kalles en sutur. I Norge ligger ofiolittene i skyvedekker, blant annet på Karmøy og Leka. De kommer fra Iapetushavet, som lukket seg for over 400 millioner år siden.</p>
+                <p class="wil-more"><a href="bacheloroppgave.html#det-store-bildet" data-i18n="wil.p.suture.link">Mer om Iapetushavet</a></p>
+              </li>
+              <li class="wil-panel" data-place="granite">
+                <h4 data-i18n="wil.p.granite.name">Granitten</h4>
+                <p class="wil-what" data-i18n="wil.p.granite.text">Dette fjellet er granitt. Mens havet lukket seg, sto det vulkaner her. Mye av smelten under dem størknet sakte nede i skorpa. Etter mange millioner år er vulkanene slitt bort, og granitten har kommet fram. I Himalaya ligger slike bergarter i Ladakh, like nord for suturen.</p>
+                <p class="wil-more"><a href="#bergarter" data-i18n="wil.p.granite.link">Mer om magmatiske bergarter</a></p>
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <dialog class="wil-room" aria-modal="true" aria-label="Wilson-syklusen i 3D" data-i18n-aria-label="wil.toc" tabindex="-1">
+        <div class="wil-dark"></div>
+        <div class="wil-stage">
+          <div class="wil-scene">
+            <img class="wil-still" alt="" aria-hidden="true">
+            <canvas class="wil-canvas" role="img" aria-label="3D-modell av en blokk av jordskorpa, skåret opp foran så lagene ned i mantelen vises. Når du scroller, sprekker kontinentet, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede." data-i18n-aria-label="wil.scene"></canvas>
+          </div>
+
+          <div class="wil-shade is-plain" data-under="top"></div>
+          <div class="wil-shade is-plain" data-under="base"></div>
+          <div class="wil-shade is-plain" data-under="text"></div>
+          <div class="wil-shade" data-under="text"></div>
+          <div class="wil-shade is-plain" data-under="place"></div>
+          <div class="wil-shade" data-under="place"></div>
+          <div class="wil-shade" data-under="foot"></div>
+          <div class="wil-shade" data-under="sun"></div>
+          <div class="wil-shade" data-under="bar"></div>
+          <div class="wil-shade" data-under="hint"></div>
+
+          <div class="wil-bar">
+            <button type="button" class="wil-say wil-toggle"><span data-i18n="wil.namesoff">Skjul navn</span><span data-i18n="wil.names" hidden>Vis navn</span></button>
+            <button type="button" class="wil-say wil-view" data-i18n="wil.view">Nullstill vinkelen</button>
+            <button type="button" class="wil-key wil-close" data-i18n="wil.close">Lukk</button>
+          </div>
+
+          <div class="wil-sun">
+            <svg class="wil-arc" aria-hidden="true" focusable="false"><path class="wil-night"/><path class="wil-day"/><path class="wil-hours"/><path class="wil-horizon"/></svg>
+            <p class="wil-clock" aria-hidden="true"></p>
+            <div class="wil-disc" role="slider" tabindex="0" aria-label="Flytt sola" data-i18n-aria-label="wil.sun" aria-valuemin="0" aria-valuemax="24" aria-valuenow="12"></div>
+            <p class="wil-sun-foot"><span data-i18n="wil.sun">Flytt sola</span><button type="button" class="wil-say wil-sun-back" data-i18n="wil.sunback">La sola gå av seg selv</button></p>
+            <span class="wil-clock-form" data-i18n="wil.clock" hidden>kl. {t}</span>
+          </div>
+
+          <div class="wil-names" aria-hidden="true">
+          <span class="wil-name" data-name="crust"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.crust">Jordskorpe</span></span>
+          <span class="wil-name" data-name="mantle"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.mantle">Stiv mantel</span></span>
+          <span class="wil-name" data-name="asthenosphere"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.asthenosphere">Varm, seig mantel</span></span>
+          <span class="wil-name" data-name="riftvalley"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.riftvalley">Riftdal</span></span>
+          <span class="wil-name" data-name="faults"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.faults">Forkastninger</span></span>
+          <span class="wil-name" data-name="melt"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.melt">Smeltet stein</span></span>
+          <span class="wil-name" data-name="newcrust"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.newcrust">Ny havbunn</span></span>
+          <span class="wil-name" data-name="ridge"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.ridge">Midthavsrygg</span></span>
+          <span class="wil-name" data-name="shelf"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.shelf">Kontinentalsokkel</span></span>
+          <span class="wil-name" data-name="trench"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.trench">Dyphavsgrop</span></span>
+          <span class="wil-name" data-name="slab"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.slab">Havbunn som synker</span></span>
+          <span class="wil-name" data-name="arc"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.arc">Vulkaner</span></span>
+          <span class="wil-name" data-name="wedge"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.wedge">Avskrapt sand og leire</span></span>
+          <span class="wil-name" data-name="suture2"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.suture2">Sutur, her lå havet</span></span>
+          <span class="wil-name" data-name="root"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.root">Fjellrot</span></span>
+          <span class="wil-name" data-name="pluton"><i class="wil-dot"></i><i class="wil-lead"></i><span class="wil-word" data-i18n="wil.l.pluton">Granitt</span></span>
+          </div>
+          <ul class="wil-names wil-places" aria-label="Trykk på et navn for å fly dit." data-i18n-aria-label="wil.map.how">
+          <li class="wil-name wil-place" data-name="river"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.river.name">Elva</button></li>
+          <li class="wil-name wil-place" data-name="village"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.village.name">Bygda</button></li>
+          <li class="wil-name wil-place" data-name="nappe"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.nappe.name">Skyvedekket</button></li>
+          <li class="wil-name wil-place" data-name="glacier"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.glacier.name">Breen</button></li>
+          <li class="wil-name wil-place" data-name="summit"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.summit.name">Toppen</button></li>
+          <li class="wil-name wil-place" data-name="suture"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.suture.name">Suturen</button></li>
+          <li class="wil-name wil-place" data-name="granite"><i class="wil-dot"></i><i class="wil-lead"></i><button type="button" class="wil-word" data-i18n="wil.p.granite.name">Granitten</button></li>
+          </ul>
+
+          <div class="wil-text">
+            <div class="wil-said" aria-live="polite"></div>
+            <div class="wil-go">
+              <button type="button" class="wil-say wil-next" data-i18n="wil.map.next">Neste sted</button>
+              <button type="button" class="wil-say wil-back" data-i18n="wil.map.back">Tilbake til fjellene</button>
+            </div>
+          </div>
+          <p class="wil-hint"><span class="wil-hint-mouse" data-i18n="wil.turn">Scroll for å la tiden gå. Dra for å snu. Flytt sola langs buen.</span><span class="wil-hint-touch" data-i18n="wil.turnt">Sveip opp for å la tiden gå. Dra sidelengs for å snu.</span></p>
+
+          <div class="wil-foot">
+            <button type="button" class="wil-key wil-play"><svg aria-hidden="true" focusable="false" viewBox="0 0 10 12"><path class="wil-play-go" d="M1 0.5 9.5 6 1 11.5z"/><path class="wil-play-stop" d="M1 1h2.6v10H1zM6.4 1H9v10H6.4z"/></svg><span data-i18n="wil.play">Spill av</span><span data-i18n="wil.pause" hidden>Pause</span></button>
+            <p class="wil-load" role="status" data-i18n="wil.load">Henter modellen</p>
+            <div class="wil-line" role="group" aria-label="Steg i Wilson-syklusen" data-i18n-aria-label="wil.steps">
+              <span class="wil-rail" aria-hidden="true"><span class="wil-rail-fill"></span><span class="wil-knob"></span></span>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s0.name">Et gammelt kontinent</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s1.name">Kontinentet sprekker</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s2.name">Et smalt hav</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s3.name">Et stort hav</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s4.name">Havbunnen synker</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s5.name">Havet lukker seg</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s6.name">Kontinentene kolliderer</span></button>
+            <button type="button" class="wil-stop"><span class="wil-stop-name" data-i18n="wil.s7.name">Fjellkjeden</span></button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      <!-- The drawing itself. A script of an unknown type is not fetched;
+           wilson.js fetches it when the box is opened. -->
+      <script type="text/plain" id="wil-engine" src="assets/js/wilson-scene.js" data-land="assets/3d/wilson-land.bin"></script>
+      <script src="assets/js/wilson.js"></script>
+
+      <div class="page-inner reveal">
+        <div class="prose">
+          <p class="wil-out" data-i18n="wil.out">Fjellene slites ned igjen, slik det gikk med den kaledonske fjellkjeden i Norge. Den var trolig på høyde med Himalaya. Bergartene vi går på i fjellet i dag, lå dypt inne i den. Senere åpnet Atlanterhavet seg omtrent der det gamle havet hadde ligget, og en ny runde begynte.</p>
         </div>
       </div>
     </section>
@@ -250,6 +482,106 @@
         "geo.plates.p1": "Jordas ytterste skall er delt opp i store plater som flyter på en varm og seig mantel under. Platene beveger seg bare noen få centimeter i året – omtrent like fort som neglene dine vokser – men over millioner av år blir det tusenvis av kilometer.",
         "geo.plates.p2": "Der platene glir fra hverandre, strømmer ny skorpe opp, slik som på Island. Der de kolliderer, presses fjellkjeder opp eller den ene platen dykker ned under den andre. Det er her de fleste jordskjelv og vulkaner oppstår.",
         "geo.plates.p3": "Platetektonikk forklarer hvorfor man kan finne havbunnsbergarter på toppen av norske fjell: de har blitt skjøvet dit da kontinenter kolliderte.",
+        "wil.title": "Når et hav blir til fjell",
+        "wil.p1": "Et hav varer ikke evig. Det åpner seg når et kontinent sprekker, og det vokser i mange millioner år. Til slutt synker havbunnen ned i mantelen igjen, og havet lukker seg. Der kontinentene møtes, presses det opp fjell.",
+        "wil.p2": "Norge har vært gjennom alt dette. Geologer kaller det en Wilson-syklus, etter den kanadiske geofysikeren John Tuzo Wilson. I 1966 foreslo han at Atlanterhavet hadde lukket seg en gang før og så åpnet seg igjen. Modellen under viser en slik runde. Den er sterkt forenklet, tidene er et eksempel, og høydene er overdrevet.",
+        "wil.how": "I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.",
+        "wil.filmhow": "Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.",
+        "wil.toc": "Wilson-syklusen i 3D",
+        "wil.s0.name": "Et gammelt kontinent",
+        "wil.s0.text": "Fjellene som sto her, er slitt ned til lave åser. Skorpa og det øverste av mantelen er stive og henger sammen som en plate. Lenger nede er mantelen fast, men så varm at den flyter sakte.",
+        "wil.s0.now": "Som Finnmarksvidda i dag",
+        "wil.s0.time": "Ved starten",
+        "wil.s1.name": "Kontinentet sprekker",
+        "wil.s1.text": "Skorpa dras fra hverandre og blir tynnere. Store blokker synker langs brudd i berget, som kalles forkastninger. I midten ligger en riftdal med vulkaner og lange innsjøer.",
+        "wil.s1.now": "Som Øst-Afrika i dag, og Oslo for 300 millioner år siden",
+        "wil.s1.time": "Etter rundt 20 millioner år",
+        "wil.s2.name": "Et smalt hav",
+        "wil.s2.text": "Kontinentet er delt, og sjøen har strømmet inn. Smeltet stein fyller sprekken mellom platene og størkner til basalt. Den nye havbunnen er tynnere enn kontinentene, men av tyngre stein.",
+        "wil.s2.now": "Som Rødehavet i dag",
+        "wil.s2.time": "Etter rundt 40 millioner år",
+        "wil.s3.name": "Et stort hav",
+        "wil.s3.text": "Havet blir noen centimeter bredere i året. Ny havbunn dannes ved midthavsryggen og flytter seg utover til begge sider. Med alderen blir den kaldere og tyngre, og da ligger den dypere.",
+        "wil.s3.now": "Som Atlanterhavet i dag",
+        "wil.s3.time": "Etter rundt 200 millioner år",
+        "wil.s4.name": "Havbunnen synker",
+        "wil.s4.text": "Kald havbunn er så tung at den kan synke ned under kontinentet. Det kalles subduksjon. Vann fra havbunnen får mantelen over den til å smelte, og smeltet stein stiger opp til vulkaner.",
+        "wil.s4.now": "Som vestkysten av Sør-Amerika i dag",
+        "wil.s4.time": "Etter rundt 250 millioner år",
+        "wil.s5.name": "Havet lukker seg",
+        "wil.s5.text": "Nå forsvinner havbunnen fortere enn det dannes ny, så kontinentene nærmer seg hverandre. Sand og leire skrapes av den og hoper seg opp, noen steder så høyt at det blir øyer.",
+        "wil.s5.now": "Som Middelhavet i dag",
+        "wil.s5.time": "Etter rundt 350 millioner år",
+        "wil.s6.name": "Kontinentene kolliderer",
+        "wil.s6.text": "Kontinentene er for lette til å synke langt ned i mantelen. Skorpa foldes og stables i flak til den er nesten dobbelt så tykk. Slik reiser fjellene seg, med en dyp rot av skorpe under.",
+        "wil.s6.now": "Som Himalaya i dag",
+        "wil.s6.time": "Etter rundt 400 millioner år",
+        "wil.s7.name": "Fjellkjeden",
+        "wil.s7.text": "Dette er fjellene kollisjonen laget. Elver og isbreer har gravd ut dalene mellom dem.",
+        "wil.s7.press": "Trykk på et navn for å fly dit.",
+        "wil.s7.now": "Et oppdiktet sted, formet etter Himalaya og Alpene",
+        "wil.s7.time": "Etter rundt 450 millioner år",
+        "wil.l.crust": "Jordskorpe",
+        "wil.l.mantle": "Stiv mantel",
+        "wil.l.asthenosphere": "Varm, seig mantel",
+        "wil.l.riftvalley": "Riftdal",
+        "wil.l.faults": "Forkastninger",
+        "wil.l.melt": "Smeltet stein",
+        "wil.l.newcrust": "Ny havbunn",
+        "wil.l.ridge": "Midthavsrygg",
+        "wil.l.shelf": "Kontinentalsokkel",
+        "wil.l.trench": "Dyphavsgrop",
+        "wil.l.slab": "Havbunn som synker",
+        "wil.l.arc": "Vulkaner",
+        "wil.l.wedge": "Avskrapt sand og leire",
+        "wil.l.suture2": "Sutur, her lå havet",
+        "wil.l.root": "Fjellrot",
+        "wil.l.pluton": "Granitt",
+        "wil.p.river.name": "Elva",
+        "wil.p.river.text": "Elva frakter fjellene bort som grus, sand og leire. Ute på sletta renner den saktere og legger fra seg mye av lasten. Når sanden og leira blir begravd dypt nok, blir de til sandstein og andre sedimentære bergarter. Elvene fra Himalaya har lagt igjen flere kilometer tykke lag i Bengalbukta.",
+        "wil.p.river.link": "Mer om sedimentære bergarter",
+        "wil.p.village.name": "Bygda",
+        "wil.p.village.text": "Dalen er bred i bunnen og bratt i sidene fordi en isbre har ligget her og gravd den ut. Da breen smeltet, lå det igjen morene, som er leire, sand og stein om hverandre. Den kan gi god jord, og her har folk slått seg ned. Mange norske bygder ligger i daler som denne.",
+        "wil.p.nappe.name": "Skyvedekket",
+        "wil.p.nappe.text": "Den mørke bergarten øverst er eldre enn den lyse under. Vanligvis er det omvendt. Da kontinentene kolliderte, ble et stort flak av skorpa skjøvet inn over yngre lag. Et slikt flak kalles et skyvedekke. Galdhøpiggen ligger i Jotundekket, som trolig er skjøvet minst 300 kilometer.",
+        "wil.p.nappe.link": "Skyvedekkene i bacheloroppgaven min",
+        "wil.p.glacier.name": "Breen",
+        "wil.p.glacier.text": "Snø som ikke smelter, blir til is, og isen siger nedover av sin egen tyngde. Stein som er frosset fast i isen, skurer mot berget og graver ut dalen. Når flere breer graver seg inn i samme fjell, blir en spiss topp stående igjen. Matterhorn i Alpene er formet slik.",
+        "wil.p.glacier.link": "Mer om istidene i Norge",
+        "wil.p.summit.name": "Toppen",
+        "wil.p.summit.text": "Den lyse steinen øverst er kalkstein, dannet på bunnen av et grunt hav før kontinentene møttes. Toppen av Mount Everest er også kalkstein. Den er over 450 millioner år gammel og har rester av sjøliljer og andre dyr som levde i havet.",
+        "wil.p.suture.name": "Suturen",
+        "wil.p.suture.text": "Her lå havet. De mørkegrønne bergartene er biter av havbunnen som ble klemt fast mellom kontinentene. Slike biter kalles ofiolitter, og sømmen kalles en sutur. I Norge ligger ofiolittene i skyvedekker, blant annet på Karmøy og Leka. De kommer fra Iapetushavet, som lukket seg for over 400 millioner år siden.",
+        "wil.p.suture.link": "Mer om Iapetushavet",
+        "wil.p.granite.name": "Granitten",
+        "wil.p.granite.text": "Dette fjellet er granitt. Mens havet lukket seg, sto det vulkaner her. Mye av smelten under dem størknet sakte nede i skorpa. Etter mange millioner år er vulkanene slitt bort, og granitten har kommet fram. I Himalaya ligger slike bergarter i Ladakh, like nord for suturen.",
+        "wil.p.granite.link": "Mer om magmatiske bergarter",
+        "wil.map.how": "Trykk på et navn for å fly dit.",
+        "wil.map.next": "Neste sted",
+        "wil.map.back": "Tilbake til fjellene",
+        "wil.out": "Fjellene slites ned igjen, slik det gikk med den kaledonske fjellkjeden i Norge. Den var trolig på høyde med Himalaya. Bergartene vi går på i fjellet i dag, lå dypt inne i den. Senere åpnet Atlanterhavet seg omtrent der det gamle havet hadde ligget, og en ny runde begynte.",
+        "wil.nogl": "Modellen kan ikke vises i denne nettleseren. Her er stegene som tekst.",
+        "wil.noload": "Modellen kunne ikke hentes. Last siden på nytt for å prøve igjen. Her er stegene som tekst.",
+        "wil.nofilm": "Videoen kunne ikke spilles av. Her er stegene som tekst.",
+        "wil.read": "Les om hvert steg",
+        "wil.steps": "Steg i Wilson-syklusen",
+        "wil.scene": "3D-modell av en blokk av jordskorpa, skåret opp foran så lagene ned i mantelen vises. Når du scroller, sprekker kontinentet, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede.",
+        "wil.turn": "Scroll for å la tiden gå. Dra for å snu. Flytt sola langs buen.",
+        "wil.open": "Åpne modellen",
+        "wil.film": "Se videoen",
+        "wil.close": "Lukk",
+        "wil.load": "Henter modellen",
+        "wil.play": "Spill av",
+        "wil.pause": "Pause",
+        "wil.sun": "Flytt sola",
+        "wil.sunback": "La sola gå av seg selv",
+        "wil.clock": "kl. {t}",
+        "wil.names": "Vis navn",
+        "wil.namesoff": "Skjul navn",
+        "wil.view": "Nullstill vinkelen",
+        "wil.turnt": "Sveip opp for å la tiden gå. Dra sidelengs for å snu.",
+        "wil.pic": "Bilde av modellen, en blokk av jordskorpa som er skåret opp foran så lagene ned i mantelen vises.",
+        "wil.filmpic": "Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene, der det blir natt og morgen.",
         "geo.norway.title": "Hvordan Norge ble til",
         "geo.norway.p1": "Landskapet du ser på en fjelltur er resultatet av hendelser som strekker seg over mer enn en milliard år. Her er de viktigste kapitlene, veldig forenklet.",
         "geo.t1.time": "Over 1 milliard år siden",
@@ -334,6 +666,106 @@
         "geo.plates.p1": "The Earth’s outer shell is broken into large plates that float on a hot, slowly flowing mantle beneath. The plates move only a few centimetres a year – about as fast as your fingernails grow – but over millions of years that adds up to thousands of kilometres.",
         "geo.plates.p2": "Where plates pull apart, new crust wells up, as in Iceland. Where they collide, mountain ranges are pushed up or one plate dives beneath the other. This is where most earthquakes and volcanoes happen.",
         "geo.plates.p3": "Plate tectonics explains why you can find rocks from the ocean floor on top of Norwegian mountains: they were pushed there when continents collided.",
+        "wil.title": "When an ocean becomes mountains",
+        "wil.p1": "An ocean does not last forever. It opens when a continent cracks, and it grows for many millions of years. In the end its floor sinks back into the mantle, and the ocean closes. Where the continents meet, mountains are pushed up.",
+        "wil.p2": "Norway has been through all of this. Geologists call it a Wilson cycle, after the Canadian geophysicist John Tuzo Wilson. In 1966 he suggested that the Atlantic had closed once before and then opened again. The model below shows one such cycle. It is greatly simplified, the times are an example, and the heights are exaggerated.",
+        "wil.how": "In the model you can let time pass, turn the block, move the sun and, at the end, fly in among the mountains.",
+        "wil.filmhow": "This is a video of the model. On a computer you can open the model itself, turn the block and move the sun.",
+        "wil.toc": "The Wilson cycle in 3D",
+        "wil.s0.name": "An old continent",
+        "wil.s0.text": "The mountains that stood here are worn down to low hills. The crust and the top of the mantle are stiff and move as one plate. Deeper down the mantle is solid, but hot enough to flow slowly.",
+        "wil.s0.now": "Like Finnmarksvidda in northern Norway today",
+        "wil.s0.time": "At the start",
+        "wil.s1.name": "The continent cracks",
+        "wil.s1.text": "The crust is pulled apart and gets thinner. Large blocks sink along breaks in the rock, which are called faults. In the middle lies a rift valley with volcanoes and long lakes.",
+        "wil.s1.now": "Like East Africa today, and Oslo 300 million years ago",
+        "wil.s1.time": "After about 20 million years",
+        "wil.s2.name": "A narrow sea",
+        "wil.s2.text": "The continent has split, and the sea has flowed in. Molten rock fills the gap between the plates and hardens into basalt. The new ocean floor is thinner than a continent, but its rock is heavier.",
+        "wil.s2.now": "Like the Red Sea today",
+        "wil.s2.time": "After about 40 million years",
+        "wil.s3.name": "A wide ocean",
+        "wil.s3.text": "The ocean grows a few centimetres wider each year. New ocean floor forms at the mid-ocean ridge and moves out to both sides. With age it gets colder and heavier, and so it lies deeper.",
+        "wil.s3.now": "Like the Atlantic today",
+        "wil.s3.time": "After about 200 million years",
+        "wil.s4.name": "The ocean floor sinks",
+        "wil.s4.text": "Cold ocean floor is so heavy that it can sink beneath the continent. This is called subduction. Water from the sinking floor makes the mantle above it melt, and molten rock rises into volcanoes.",
+        "wil.s4.now": "Like the west coast of South America today",
+        "wil.s4.time": "After about 250 million years",
+        "wil.s5.name": "The ocean closes",
+        "wil.s5.text": "The ocean floor now sinks faster than new floor forms, so the continents move closer together. Sand and clay are scraped off it and pile up, in places high enough to become islands.",
+        "wil.s5.now": "Like the Mediterranean today",
+        "wil.s5.time": "After about 350 million years",
+        "wil.s6.name": "The continents collide",
+        "wil.s6.text": "Continents are too light to sink far into the mantle. The crust folds and stacks up in sheets until it is nearly twice as thick. That is how mountains rise, with a deep root of crust below.",
+        "wil.s6.now": "Like the Himalayas today",
+        "wil.s6.time": "After about 400 million years",
+        "wil.s7.name": "The mountain range",
+        "wil.s7.text": "These are the mountains the collision made. Rivers and glaciers have carved out the valleys between them.",
+        "wil.s7.press": "Click or tap a name to fly there.",
+        "wil.s7.now": "An invented place, modelled on the Himalayas and the Alps",
+        "wil.s7.time": "After about 450 million years",
+        "wil.l.crust": "Crust",
+        "wil.l.mantle": "Stiff mantle",
+        "wil.l.asthenosphere": "Hot, flowing mantle",
+        "wil.l.riftvalley": "Rift valley",
+        "wil.l.faults": "Faults",
+        "wil.l.melt": "Molten rock",
+        "wil.l.newcrust": "New ocean floor",
+        "wil.l.ridge": "Mid-ocean ridge",
+        "wil.l.shelf": "Continental shelf",
+        "wil.l.trench": "Deep-sea trench",
+        "wil.l.slab": "Sinking ocean floor",
+        "wil.l.arc": "Volcanoes",
+        "wil.l.wedge": "Scraped-off sand and clay",
+        "wil.l.suture2": "Suture, once an ocean",
+        "wil.l.root": "Mountain root",
+        "wil.l.pluton": "Granite",
+        "wil.p.river.name": "The river",
+        "wil.p.river.text": "The river carries the mountains away as gravel, sand and clay. Out on the plain it slows down and drops much of its load. When the sand and clay are buried deep enough, they turn into sandstone and other sedimentary rocks. Rivers from the Himalayas have left layers several kilometres thick in the Bay of Bengal.",
+        "wil.p.river.link": "More about sedimentary rocks",
+        "wil.p.village.name": "The village",
+        "wil.p.village.text": "The valley has a wide floor and steep sides because a glacier once lay here and carved it out. When the glacier melted it left moraine, which is clay, sand and stones all mixed together. It can make good soil, and people have settled here. Many Norwegian villages lie in valleys like this one.",
+        "wil.p.nappe.name": "The nappe",
+        "wil.p.nappe.text": "The dark rock on top is older than the pale rock below. Usually it is the other way round. In the collision a large sheet of crust, called a nappe, was pushed over younger layers. Galdhøpiggen, Norway’s highest mountain, lies in the Jotun Nappe, which was probably pushed at least 300 kilometres.",
+        "wil.p.nappe.link": "The nappes in my bachelor’s thesis",
+        "wil.p.glacier.name": "The glacier",
+        "wil.p.glacier.text": "Snow that does not melt turns to ice, and the ice creeps downhill under its own weight. Stones frozen into it scrape the bedrock and carve out the valley. When several glaciers cut into the same mountain, a sharp peak is left standing. The Matterhorn in the Alps was shaped this way.",
+        "wil.p.glacier.link": "More about the ice ages in Norway",
+        "wil.p.summit.name": "The summit",
+        "wil.p.summit.text": "The pale rock at the top is limestone, formed on the floor of a shallow sea before the continents met. The summit of Mount Everest is limestone too. It is more than 450 million years old and holds remains of sea lilies and other animals that lived in the sea.",
+        "wil.p.suture.name": "The suture",
+        "wil.p.suture.text": "This is where the ocean was. The dark green rocks are pieces of its floor that were caught between the continents. Such pieces are called ophiolites, and the seam is a suture. In Norway the ophiolites lie in nappes, for example on Karmøy and Leka. They come from the Iapetus Ocean, which closed over 400 million years ago.",
+        "wil.p.suture.link": "More about the Iapetus Ocean",
+        "wil.p.granite.name": "The granite",
+        "wil.p.granite.text": "This mountain is granite. While the ocean was closing, volcanoes stood here. Much of the molten rock beneath them cooled slowly inside the crust. After many millions of years the volcanoes have worn away and the granite has come into view. In the Himalayas there are rocks like this in Ladakh, just north of the suture.",
+        "wil.p.granite.link": "More about igneous rocks",
+        "wil.map.how": "Click or tap a name to fly there.",
+        "wil.map.next": "Next place",
+        "wil.map.back": "Back to the mountains",
+        "wil.out": "The mountains wear down again, as the Caledonian mountains in Norway did. They were probably as high as the Himalayas. The rocks we walk on in the mountains today lay deep inside them. Later the Atlantic opened roughly where the old ocean had been, and a new cycle began.",
+        "wil.nogl": "This browser cannot show the model. Here are the steps as text.",
+        "wil.noload": "The model could not be loaded. Reload the page to try again. Here are the steps as text.",
+        "wil.nofilm": "The video could not be played. Here are the steps as text.",
+        "wil.read": "Read about each step",
+        "wil.steps": "Steps of the Wilson cycle",
+        "wil.scene": "3D model of a block of the Earth’s crust, cut open at the front so the layers down into the mantle show. As you scroll, the continent cracks, an ocean opens and closes, and two continents collide and form a mountain range.",
+        "wil.turn": "Scroll to let time pass. Drag to turn. Move the sun along the arc.",
+        "wil.open": "Open the model",
+        "wil.film": "Watch the video",
+        "wil.close": "Close",
+        "wil.load": "Loading the model",
+        "wil.play": "Play",
+        "wil.pause": "Pause",
+        "wil.sun": "Move the sun",
+        "wil.sunback": "Let the sun move by itself",
+        "wil.clock": "{t}",
+        "wil.names": "Show names",
+        "wil.namesoff": "Hide names",
+        "wil.view": "Reset the view",
+        "wil.turnt": "Swipe up to let time pass. Drag sideways to turn.",
+        "wil.pic": "Picture of the model, a block of the Earth’s crust cut open at the front so the layers down into the mantle show.",
+        "wil.filmpic": "Video of the model. A continent cracks, an ocean opens and closes, and two continents collide and form a mountain range. At the end it goes down to a village in the mountains, where night falls and morning comes.",
         "geo.norway.title": "How Norway came to be",
         "geo.norway.p1": "The landscape you see on a mountain hike is the result of events stretching back more than a billion years. Here are the main chapters, greatly simplified.",
         "geo.t1.time": "Over 1 billion years ago",

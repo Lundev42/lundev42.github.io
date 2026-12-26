@@ -1,0 +1,1391 @@
+/*
+ * The 3D Wilson cycle on geologi.html (#wilson). Loaded after geology.css.
+ *
+ *   - the box: a framed picture of the model, in the page. Its frame has the
+ *     page's own colours. On a phone it plays a film of the model (is-film).
+ *   - the room (a <dialog>): the opened model, over the whole window. It is
+ *     dark in every colour theme, so it has a few colours of its own.
+ *   - the list: the steps and the places as text, for a browser without
+ *     WebGL 2 or JavaScript, and for paper.
+ */
+
+.wil {
+  --wil-ground: 8 10 13;
+  --wil-ink: #f6f8fa;
+  --wil-soft: #e1e7ee;
+  --wil-dim: #d2d9e2;
+  --wil-thin: rgb(222 229 238 / 0.38);
+  --wil-ceiling: rgb(94 94 98);
+  /* the opened model's own corners, whatever the page's are */
+  --wil-corner: 2px;
+}
+
+/* ── The box in the page ── */
+.wil-box {
+  margin-top: 44px;
+}
+
+.wil-frame {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: rgb(var(--wil-ground));
+}
+
+.wil-pictures {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - var(--nav-height) - 72px);
+  min-height: 300px;
+}
+
+.wil-pictures img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the step's name, and the button, at the picture's dark foot */
+.wil-sign {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 88px 28px 26px;
+  background: linear-gradient(to top, rgb(var(--wil-ground) / 0.88) 0, rgb(var(--wil-ground) / 0.8) 38%, rgb(var(--wil-ground) / 0.42) 68%, transparent);
+}
+
+.wil-sign-step strong {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--wil-ink);
+}
+
+.wil-sign-step span {
+  display: block;
+  margin-top: 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--wil-soft);
+}
+
+.wil-open {
+  flex: none;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1px solid rgb(255 255 255 / 0.62);
+  border-radius: var(--radius);
+  background: rgb(var(--wil-ground) / 0.5);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms linear, color 180ms linear, border-color 180ms linear;
+}
+
+/* the whole box is the button */
+.wil-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.wil-open:focus-visible {
+  outline: none;
+}
+
+.wil-open:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -5px;
+  border-radius: calc(var(--radius) - 1px);
+}
+
+@supports selector(:has(a)) {
+  .wil-open:focus-visible::after {
+    outline: none;
+  }
+
+  .wil-frame:has(.wil-open:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+}
+
+@media (hover: hover) {
+  .wil-frame:hover .wil-open {
+    border-color: #fff;
+    background: #fff;
+    color: rgb(var(--wil-ground));
+  }
+}
+
+.wil-how {
+  margin-top: 14px;
+  max-width: 720px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* ── The steps and the places as a list ── */
+.wil-list {
+  max-width: 720px;
+  margin-top: 36px;
+}
+
+.wil-list ol,
+.wil-list ul {
+  list-style: none;
+}
+
+.wil-nogl {
+  margin-bottom: 28px;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.wil-list .wil-step + .wil-step {
+  margin-top: 28px;
+}
+
+.wil-list .wil-panels {
+  margin-top: 24px;
+  padding-left: 24px;
+  border-left: 1px solid var(--card-border);
+}
+
+.wil-list .wil-panel + .wil-panel {
+  margin-top: 22px;
+}
+
+.wil-list h3,
+.wil-list h4 {
+  font-size: 1.15rem;
+  color: var(--text-heading);
+}
+
+.wil-list h4 {
+  font-size: 1.02rem;
+}
+
+.wil-list .wil-when,
+.wil-list .wil-now {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.wil-list .wil-what {
+  margin: 6px 0;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+/* (there is nothing to press in a list) */
+.wil-list .wil-press {
+  display: none;
+}
+
+.wil-list .wil-more a {
+  font-size: 0.95rem;
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid var(--accent-border);
+}
+
+/* (the list is folded only on a phone, where it stands under the film) */
+.wil-read > summary {
+  display: none;
+}
+
+.wil.is-live .wil-list,
+.wil:not(.is-live):not(.is-film) .wil-how,
+.wil:not(.is-live):not(.is-film) .wil-open {
+  display: none;
+}
+
+.wil .wil-out {
+  margin-top: 0;
+}
+
+.wil-room + script + script + .page-inner {
+  margin-top: 44px;
+}
+
+/* ══ The room: the opened model ══ */
+/* While it is open the page behind stands still, and stays where it is when
+   its scroll bar goes (--wil-bar is as wide as that) */
+html.wil-held {
+  overflow: hidden;
+}
+
+html.wil-held body,
+html.wil-held nav {
+  border-right: var(--wil-bar, 0) solid transparent;
+}
+
+.wil-room {
+  --m: 20px;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: none;
+  color: var(--wil-soft);
+  color-scheme: dark;
+  outline: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wil-room::backdrop {
+  background: none;
+}
+
+.wil-dark,
+.wil-stage,
+.wil-scene,
+.wil-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wil-dark,
+.wil-stage {
+  background: rgb(var(--wil-ground));
+}
+
+.wil-stage {
+  overflow: hidden;
+}
+
+/* (wilson.js gives it its size and place) */
+.wil-still {
+  position: absolute;
+  max-width: none;
+}
+
+.wil-still.is-soft {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
+}
+
+.wil-canvas {
+  display: block;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.wil-room.is-ready .wil-canvas {
+  opacity: 1;
+}
+
+.wil-room.is-turning,
+.wil-room.is-turning * {
+  cursor: grabbing !important;
+}
+
+/* the picture that fades away between two steps when the reader has asked
+   for less motion */
+.wil-was {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* what stands on the scene comes when the box has grown (is-in), and what
+   works on the model when the model is there (is-ready) */
+.wil-bar,
+.wil-text,
+.wil-foot,
+.wil-sun,
+.wil-hint,
+.wil-names {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms linear, visibility 0s linear 160ms;
+}
+
+.is-in .wil-bar,
+.is-in .wil-text,
+.is-in .wil-foot,
+.is-in.is-ready .wil-sun,
+.is-in.is-ready .wil-names {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 480ms ease-out, visibility 0s;
+}
+
+/* ── The ground under the words ──
+   Nothing behind a word is brighter than --wil-ceiling (darken: the darker of
+   the two), so it can be read over snow at noon, and over the dark air the
+   shades are not seen at all. wilson.js gives each its place: a box, and a
+   soft edge round it. */
+.wil-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  background: var(--wil-ceiling);
+  mix-blend-mode: darken;
+  pointer-events: none;
+  transition: opacity 300ms linear;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, rgb(0 0 0 / 0.15) calc(0.25 * var(--l)), rgb(0 0 0 / 0.5) calc(0.5 * var(--l)), rgb(0 0 0 / 0.86) calc(0.77 * var(--l)), #000 var(--l), #000 calc(100% - var(--r)), rgb(0 0 0 / 0.86) calc(100% - 0.77 * var(--r)), rgb(0 0 0 / 0.5) calc(100% - 0.5 * var(--r)), rgb(0 0 0 / 0.15) calc(100% - 0.25 * var(--r)), transparent),
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.15) calc(0.25 * var(--t)), rgb(0 0 0 / 0.5) calc(0.5 * var(--t)), rgb(0 0 0 / 0.86) calc(0.77 * var(--t)), #000 var(--t), #000 calc(100% - var(--b)), rgb(0 0 0 / 0.86) calc(100% - 0.77 * var(--b)), rgb(0 0 0 / 0.5) calc(100% - 0.5 * var(--b)), rgb(0 0 0 / 0.15) calc(100% - 0.25 * var(--b)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, rgb(0 0 0 / 0.15) calc(0.25 * var(--l)), rgb(0 0 0 / 0.5) calc(0.5 * var(--l)), rgb(0 0 0 / 0.86) calc(0.77 * var(--l)), #000 var(--l), #000 calc(100% - var(--r)), rgb(0 0 0 / 0.86) calc(100% - 0.77 * var(--r)), rgb(0 0 0 / 0.5) calc(100% - 0.5 * var(--r)), rgb(0 0 0 / 0.15) calc(100% - 0.25 * var(--r)), transparent),
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.15) calc(0.25 * var(--t)), rgb(0 0 0 / 0.5) calc(0.5 * var(--t)), rgb(0 0 0 / 0.86) calc(0.77 * var(--t)), #000 var(--t), #000 calc(100% - var(--b)), rgb(0 0 0 / 0.86) calc(100% - 0.77 * var(--b)), rgb(0 0 0 / 0.5) calc(100% - 0.5 * var(--b)), rgb(0 0 0 / 0.15) calc(100% - 0.25 * var(--b)), transparent);
+  mask-composite: intersect;
+}
+
+.is-in .wil-shade.is-on {
+  opacity: 1;
+}
+
+/* (everything a little darker first, so that only the very brightest meets the
+   ceiling: rock and forest keep their colours) */
+.wil-shade.is-plain {
+  background: rgb(var(--wil-ground) / 0.42);
+  mix-blend-mode: normal;
+}
+
+/* (only white words there) */
+.wil-shade[data-under="bar"],
+.wil-shade[data-under="sun"] {
+  --wil-ceiling: rgb(112 112 118);
+}
+
+/* ── Buttons: a key with a thin line round it, and an underlined word ── */
+.wil-key,
+.wil-say {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wil-ink);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wil-key {
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: var(--wil-corner);
+  transition: background-color 160ms linear, border-color 160ms linear;
+}
+
+.wil-say {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.42);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.wil-room :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: var(--wil-corner);
+}
+
+@media (hover: hover) {
+  .wil-key:hover {
+    border-color: #fff;
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .wil-say:hover,
+  .wil-room .wil-more a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ── The top line: names on and off, the start view, close ── */
+.wil-bar {
+  z-index: 3;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0 30px;
+  padding: 16px var(--m) 0;
+  pointer-events: none;
+}
+
+.is-in .wil-bar > * {
+  pointer-events: auto;
+}
+
+.wil-close {
+  order: 3;
+  margin-left: auto;
+}
+
+.wil-toggle,
+.wil-view {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms linear, visibility 0s linear 240ms;
+}
+
+.is-ready .wil-toggle,
+.is-ready.is-moved .wil-view {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 240ms linear, visibility 0s;
+}
+
+/* ── The sun: its path over the horizon, as seen with the model in front ──
+   Sunrise is on the right, sunset on the left, like the light on the land.
+   wilson.js draws the path (.wil-arc) and moves the disc along it. */
+.wil-sun {
+  z-index: 3;
+  --dial: min(176px, 100vw - 206px);
+  top: 14px;
+  left: 50%;
+  width: var(--dial);
+  height: 92px;
+  margin-left: calc(-0.5 * var(--dial));
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wil-arc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.wil-day { stroke: rgb(255 255 255 / 0.74); }
+.wil-night { stroke: rgb(255 255 255 / 0.3); }
+.wil-hours { stroke: rgb(255 255 255 / 0.42); }
+.wil-horizon { stroke: rgb(255 255 255 / 0.42); }
+
+/* (above the words under the path, which it touches at midnight) */
+.wil-disc {
+  z-index: 1;
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.wil-disc::before {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 1.5px solid var(--disc, #ffe2b0);
+  border-radius: 50%;
+  background: var(--disc-in, #ffe2b0);
+  transition: transform 200ms var(--ease-out-quart);
+}
+
+.wil-room .wil-disc:focus-visible {
+  outline: none;
+}
+
+.wil-disc:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .wil-sun:hover .wil-disc::before {
+    transform: scale(1.16);
+  }
+}
+
+.wil-sun.is-held .wil-disc::before {
+  transform: scale(1.32);
+}
+
+.wil-sun.is-held,
+.wil-sun.is-held * {
+  cursor: grabbing;
+}
+
+.wil-clock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 38px;
+  font-size: 1.05rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--wil-ink);
+  pointer-events: none;
+}
+
+.wil-sun-foot {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: -14px;
+  transform: translateX(-50%);
+  font-size: 0.95rem;
+  line-height: 32px;
+  white-space: nowrap;
+  color: var(--wil-ink);
+}
+
+.wil-sun-foot .wil-say {
+  display: none;
+  min-height: 32px;
+  font: inherit;
+  vertical-align: top;
+}
+
+.wil-sun.is-mine .wil-sun-foot .wil-say {
+  display: inline-block;
+}
+
+.wil-sun.is-mine .wil-sun-foot > span {
+  display: none;
+}
+
+/* ── The text ──
+   All steps lie on top of each other, so the first line of every step
+   stands in the same place. */
+.wil-text {
+  z-index: 2;
+  left: var(--m);
+  right: var(--m);
+  bottom: 78px;
+}
+
+.wil-room .wil-steps,
+.wil-room .wil-panels,
+.wil-places {
+  list-style: none;
+}
+
+.wil-room .wil-steps {
+  position: relative;
+  display: grid;
+}
+
+.wil-room .wil-step {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms linear, visibility 0s linear 150ms;
+}
+
+.wil-room .wil-step.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 380ms ease-out 120ms, visibility 0s;
+}
+
+.wil-room.has-place .wil-steps {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.wil-room.has-place .wil-step {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.wil-room .wil-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 44px;
+  /* never taller than the window (large text, a phone held sideways) */
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  visibility: hidden;
+  touch-action: pan-y;
+  transition: opacity 140ms linear, visibility 0s linear 140ms;
+}
+
+.wil-room .wil-panel.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 380ms ease-out 180ms, visibility 0s;
+}
+
+.wil-room h3,
+.wil-room h4 {
+  font-size: 1.4rem;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--wil-ink);
+  text-wrap: balance;
+  outline: none;
+}
+
+.wil-room .wil-when {
+  margin-top: 2px;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--wil-dim);
+}
+
+.wil-room .wil-what {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--wil-soft);
+  text-wrap: pretty;
+}
+
+.wil-room .wil-now {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--wil-dim);
+  text-wrap: balance;
+}
+
+.wil-room .wil-more a {
+  display: inline-block;
+  padding: 10px 0 6px;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--wil-ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.42);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.wil-go {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  gap: 28px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms linear, visibility 0s linear 140ms;
+}
+
+.has-place .wil-go {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 380ms ease-out 180ms, visibility 0s;
+}
+
+/* the gestures, until the reader has found out: under the sun, or opposite the
+   text where that stands beside the scene */
+.wil-hint {
+  z-index: 2;
+  top: 132px;
+  left: var(--m);
+  right: var(--m);
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--wil-ink);
+  pointer-events: none;
+}
+
+.is-in.is-ready.is-new .wil-hint {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 600ms ease-out 700ms, visibility 0s;
+}
+
+.wil-hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .wil-hint-mouse { display: none; }
+  .wil-hint-touch { display: inline; }
+}
+
+/* ── Time: play, and eight marks on one thin line ── */
+.wil-foot {
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 0 var(--m) max(16px, env(safe-area-inset-bottom));
+}
+
+.wil-play {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 108px;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.is-ready .wil-play {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease-out, visibility 0s, background-color 160ms linear, border-color 160ms linear;
+}
+
+.wil-play svg {
+  width: 10px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.wil-play .wil-play-stop,
+.is-playing .wil-play-go {
+  display: none;
+}
+
+.is-playing .wil-play-stop {
+  display: inline;
+}
+
+/* while the model is fetched, its line is the time line's own */
+.wil-load {
+  position: absolute;
+  left: var(--m);
+  top: 0;
+  line-height: 40px;
+  color: var(--wil-soft);
+  transition: opacity 200ms linear;
+}
+
+.is-ready .wil-load {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.wil-line {
+  position: relative;
+  flex: 1;
+  display: flex;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wil-rail {
+  position: absolute;
+  top: 20px;
+  left: 6.25%;
+  right: 6.25%;
+  height: 1px;
+  background: var(--wil-thin);
+  pointer-events: none;
+}
+
+.wil-rail-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--wil-ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* (as wide as the rail, moved by a share of its own width) */
+.wil-knob {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.wil-knob::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 200ms var(--ease-out-quart);
+}
+
+.is-ready .wil-knob {
+  opacity: 1;
+  transition: opacity 400ms ease-out 200ms;
+}
+
+.wil-line.is-held .wil-knob::before {
+  transform: scale(1.25);
+}
+
+.wil-line.is-held,
+.wil-line.is-held * {
+  cursor: grabbing;
+}
+
+.wil-stop {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wil-dim);
+  font-size: 0.875rem;
+  cursor: inherit;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.is-ready .wil-stop {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease-out 200ms, visibility 0s;
+}
+
+.wil-stop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  width: 1px;
+  height: 9px;
+  margin-left: -0.5px;
+  background: var(--wil-dim);
+}
+
+.wil-stop[aria-current]::before {
+  background: var(--wil-ink);
+}
+
+.wil-room .wil-stop:focus-visible {
+  outline-offset: -2px;
+}
+
+/* the names of the marks: read aloud everywhere, shown where there is room */
+.wil-stop-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Names on the scene ──
+   wilson.js moves each .wil-name to its spot in the picture; the dot sits on
+   the spot, a thin line leads up to the word. Lettered like the mountain
+   names over the About picture on the front page. */
+.wil-names {
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+
+.wil-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+  color: #fff;
+}
+
+.wil-dot {
+  position: absolute;
+  left: -2.5px;
+  top: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(var(--wil-ground) / 0.55);
+}
+
+.wil-lead {
+  position: absolute;
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  background: rgb(255 255 255 / 0.74);
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+}
+
+.wil-word {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  white-space: nowrap;
+  font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.18rem;
+  line-height: 1.15;
+  text-shadow:
+    0 0 1px rgb(var(--wil-ground) / 0.9),
+    0 0 2px rgb(var(--wil-ground) / 0.9),
+    0 0 4px rgb(var(--wil-ground) / 0.85),
+    0 0 8px rgb(var(--wil-ground) / 0.75),
+    0 0 16px rgb(var(--wil-ground) / 0.6),
+    0 0 28px rgb(var(--wil-ground) / 0.4);
+}
+
+/* (the name of an open place is the heading of its text) */
+.wil-name.is-alone .wil-word {
+  visibility: hidden;
+}
+
+/* the places are buttons: a larger word with a thin line under it, and 44 px
+   to hit */
+.wil-place .wil-dot {
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+}
+
+.wil-place .wil-word {
+  min-width: 44px;
+  padding: 11px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.3rem;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.wil-room .wil-place .wil-word:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .wil-place .wil-word:hover {
+    text-decoration-color: #fff;
+  }
+
+  .wil-stop:hover {
+    color: var(--wil-ink);
+  }
+}
+
+/* ── A narrow page: the sign stands under the picture ── */
+@media (max-width: 640px) {
+  .wil-box {
+    margin-top: 32px;
+  }
+
+  .wil-frame {
+    background: var(--card-bg);
+  }
+
+  .wil-pictures {
+    min-height: 0;
+  }
+
+  .wil-sign {
+    grid-area: 2 / 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    padding: 16px 16px 18px;
+    background: none;
+  }
+
+  .wil-sign-step {
+    flex: 1 1 200px;
+  }
+
+  .wil-sign-step strong {
+    font-size: 1.2rem;
+    color: var(--text-heading);
+  }
+
+  .wil-sign-step span {
+    color: var(--text-secondary);
+  }
+
+  .wil-open {
+    flex: 1 0 auto;
+    border-color: currentColor;
+    background: none;
+    color: var(--text-heading);
+  }
+}
+
+/* ── On a phone: a film in the box, and the steps folded away under it ──
+   The film is as large as the pictures. The sign stands under it also when
+   the phone is held sideways, so it never lies on the film. */
+.wil-film {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+}
+
+.wil-film[hidden] {
+  display: none;
+}
+
+.is-film .wil-pictures,
+.wil-film {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - var(--nav-height) - 72px);
+  min-height: 0;
+  background: rgb(var(--wil-ground));
+}
+
+.is-film .wil-pictures img,
+.wil-film {
+  object-fit: contain;
+}
+
+.is-film .wil-frame {
+  background: var(--card-bg);
+}
+
+.is-film .wil-sign {
+  grid-area: 2 / 1;
+  align-items: center;
+  padding: 16px 16px 18px;
+  background: none;
+}
+
+.is-film .wil-sign-step strong {
+  font-size: 1.2rem;
+  color: var(--text-heading);
+}
+
+.is-film .wil-sign-step span {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.is-film .wil-open {
+  min-width: 8.5em;
+  border-color: currentColor;
+  background: none;
+  color: var(--text-heading);
+}
+
+/* while the film runs, a tap on it is for the film */
+.is-rolling .wil-open::after {
+  content: none;
+}
+
+.is-film .wil-list {
+  margin-top: 12px;
+}
+
+.is-film .wil-nogl:not(.wil-nofilm) {
+  display: none;
+}
+
+.is-film .wil-nofilm {
+  margin: 12px 0 8px;
+}
+
+.is-film .wil-read > summary {
+  display: inline-block;
+  padding: 10px 0;
+  list-style: none;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-heading);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.wil-read > summary::-webkit-details-marker {
+  display: none;
+}
+
+.is-film .wil-read .wil-steps {
+  margin-top: 14px;
+}
+
+/* the way back to the start view: under the sun, beside it, or in the top line,
+   as there is room */
+@media (max-width: 1040px) and (min-height: 541px), (max-width: 559px) {
+  .wil-view {
+    position: absolute;
+    top: 124px;
+    left: var(--m);
+  }
+}
+
+@media (min-width: 620px) {
+  .wil-view {
+    top: 60px;
+  }
+}
+
+@media (min-width: 900px) {
+  .wil-view {
+    top: 70px;
+  }
+}
+
+/* ── Room for the names of the marks, and for the text beside the scene ── */
+@media (min-width: 900px) and (min-height: 541px) {
+  .wil-room {
+    --m: 44px;
+  }
+
+  .wil-bar {
+    padding-top: 24px;
+  }
+
+  .wil-sun {
+    --dial: 300px;
+    top: 18px;
+    height: 104px;
+  }
+
+  .wil-clock {
+    bottom: 40px;
+    font-size: 1.25rem;
+  }
+
+  .wil-sun-foot {
+    margin-top: -6px;
+  }
+
+  .wil-text {
+    right: auto;
+    width: min(27.5rem, 38vw);
+    bottom: 124px;
+  }
+
+  .wil-room .wil-panel {
+    /* (up to the sun's words) */
+    max-height: calc(100vh - 318px);
+  }
+
+  .wil-room h3,
+  .wil-room h4 {
+    font-size: 1.75rem;
+  }
+
+  .wil-room .wil-what {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  .wil-hint {
+    top: auto;
+    left: auto;
+    max-width: 30rem;
+    bottom: 124px;
+    text-align: right;
+  }
+
+  .wil-foot {
+    gap: 28px;
+    padding-bottom: 22px;
+  }
+
+  .wil-word {
+    font-size: 1.3rem;
+  }
+
+  .wil-place .wil-word {
+    font-size: 1.45rem;
+  }
+}
+
+@media (min-width: 1080px) and (min-height: 541px) {
+  .wil-stop {
+    height: 72px;
+  }
+
+  /* two short lines each, so eight names stand clear of one another */
+  .wil-stop-name {
+    left: calc(50% - 3.9em);
+    top: 34px;
+    width: 7.8em;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    line-height: 1.32;
+    text-align: center;
+    text-wrap: balance;
+    transition: color 200ms linear;
+  }
+
+  .wil-stop[aria-current] .wil-stop-name {
+    color: #fff;
+  }
+}
+
+/* ── A phone held sideways: the text beside the scene, the sun over the scene ── */
+@media (max-height: 540px) and (min-width: 560px) {
+  .wil-room {
+    --m: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+
+  .wil-bar {
+    padding-top: 10px;
+  }
+
+  .wil-sun {
+    top: 6px;
+    left: 70%;
+  }
+
+  .wil-text {
+    right: auto;
+    width: 40vw;
+    bottom: 66px;
+  }
+
+  .wil-room h3,
+  .wil-room h4 {
+    font-size: 1.2rem;
+  }
+
+  .wil-room .wil-when,
+  .wil-room .wil-what,
+  .wil-room .wil-now,
+  .wil-room .wil-more a {
+    font-size: 0.9375rem;
+    line-height: 1.42;
+  }
+
+  .wil-room .wil-panel {
+    max-height: calc(100vh - 166px);
+  }
+
+  .wil-hint {
+    top: auto;
+    left: auto;
+    max-width: 50vw;
+    bottom: 66px;
+    text-align: right;
+  }
+
+  .wil-foot {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Both narrow and low (a small window enlarged to 200 %): the text needs
+   the sun's room, and scrolls when it is longer than that ── */
+@media (max-height: 480px) and (max-width: 559px) {
+  .wil-sun,
+  .wil-hint {
+    display: none;
+  }
+
+  .wil-view {
+    position: static;
+  }
+
+  .wil-text {
+    bottom: 66px;
+  }
+
+  .wil-room h3,
+  .wil-room h4 {
+    font-size: 1.2rem;
+  }
+
+  .wil-room .wil-step,
+  .wil-room .wil-panel {
+    max-height: calc(100vh - 134px);
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .wil-room .wil-panel {
+    max-height: calc(100vh - 178px);
+  }
+
+  .wil-foot {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Less motion: the site makes every transition as good as nothing, but then
+   words inside words appear one picture after the other. None at all is better ── */
+@media (prefers-reduced-motion: reduce) {
+  .wil-room,
+  .wil-room * {
+    transition: none !important;
+  }
+}
+
+/* ── On paper: the list ── */
+@media print {
+  html.wil-held {
+    overflow: visible;
+  }
+
+  .wil.is-live .wil-list {
+    display: block;
+  }
+
+  .wil .wil-how,
+  .wil .wil-open,
+  .wil .wil-nogl,
+  .wil .wil-room {
+    display: none;
+  }
+}

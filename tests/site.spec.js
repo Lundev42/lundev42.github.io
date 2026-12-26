@@ -934,7 +934,7 @@ test.describe("Multi-page navigation", () => {
     await page.goto("/geologi.html");
     await expect(page.locator("#geo-intro .section-label")).toHaveCount(0);
     await expect(page.locator("#geofare, #geolog, .hazard-list, .geo-home-link")).toHaveCount(0);
-    await expect(page.locator(".toc a")).toHaveCount(3);
+    await expect(page.locator(".toc a")).toHaveCount(4);
     await expect(page.locator("main > section").last()).toHaveAttribute("id", "norge");
   });
 
@@ -942,9 +942,9 @@ test.describe("Multi-page navigation", () => {
     await page.goto("/geologi.html");
     await expect(page.locator("#jordas-historie, .eh, [data-apply-theme]")).toHaveCount(0);
     const ids = await page.locator("main > section").evaluateAll((s) => s.map((x) => x.id));
-    expect(ids).toEqual(["geo-intro", "bergarter", "platetektonikk", "norge"]);
+    expect(ids).toEqual(["geo-intro", "bergarter", "platetektonikk", "wilson", "norge"]);
     const toc = await page.locator(".toc a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
-    expect(toc).toEqual(["#bergarter", "#platetektonikk", "#norge"]);
+    expect(toc).toEqual(["#bergarter", "#platetektonikk", "#wilson", "#norge"]);
     await expect(page.locator("#norge")).toHaveClass(/alt/);
     await page.click("#theme-toggle");
     await page.locator('#theme-menu [data-theme-value="hadean"]').click();
