@@ -332,6 +332,7 @@
   var place = null;                        // the open place of the map
   var time = { x: 0, v: 0 };
   var goal = 0;                            // the time the model is on its way to
+  var film = null;                         // ... as in a film (see Time)
   var pace = 0.3;                          // how closely it follows, in seconds
   var loose = 0;                           // the reader is moving time by hand: when it may come to rest
   var way = 1;                             // ... and which way
@@ -447,12 +448,11 @@
     still.src = pictureOf(shown);
     // the model wakes at the step in the picture, seen as the picture is
     playing = null;
-    loose = 0;
-    time.x = goal = shown;
-    time.v = 0;
+    standAt(shown);
     [yaw, pitch, zoom].forEach(function (s) { s.x = s.v = s.to = 0; });
     step = -1;
     showStep(shown);
+    mark(shown);
     moved();
 
     holdPage(true);
@@ -709,7 +709,8 @@
     got.scene = 0;
     stopPlaying();
     handsOff();
-    still.src = pictureOf(clamp(step, 0, MAP));
+    standAt(step);
+    still.src = pictureOf(step);
     room.classList.remove("is-ready");
     showProgress();
     var mine = canvas;
@@ -866,8 +867,8 @@
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", newWords);
 
   /* ── Time ── */
-  // The text is read aloud (.wil-said) when time has come to rest at a step,
-  // not at every step it passes.
+  // The text is read aloud (.wil-said) when it is that of the step time is on
+  // its way to, not at every step it passes.
   var told = -1;
   function tell(i) {
     told = i;
@@ -880,17 +881,81 @@
     tell(awake() ? -1 : i);
     wil.setAttribute("data-step", i);
     steps.forEach(function (el, k) { el.classList.toggle("is-on", k === i); });
+    if (place && i !== MAP) openPlace(null, true);
+    measureRoom();
+  }
+
+  // The mark of the step time is on its way to changes at once, long before
+  // the text: whoever presses sees that it was heard.
+  var headed = -1;
+  function mark(i) {
+    if (i === headed) return;
+    headed = i;
     stops.forEach(function (el, k) {
       if (k === i) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
       el.tabIndex = k === i ? 0 : -1;      // one stop for Tab; the arrow keys go on from there
     });
-    if (place && i !== MAP) openPlace(null, true);
-    measureRoom();
+  }
+
+  /* From step to step time runs like a film, so that one sees what moves: a
+     point goes evenly along the time line (film.x), and the spring draws time
+     after it. So it starts and stops softly, and a press on the way changes
+     its speed, or its way, without a jerk. */
+  // How long the point needs for each step, in seconds; time comes to rest about
+  // 1.4 seconds after it. In the sixth the continents meet, and most happens. The
+  // last one is the flight in to the mountains: nothing is run faster than that.
+  var SECONDS = [4.6, 4.6, 4.6, 4.6, 4.6, 6.6, 0.8];
+  var LONGEST = 5.5;                         // ... and for a way over several steps, however long it is
+  var FOLLOW = 0.7;                        // the pace of the spring behind it
+  var HASTE = 1.5;                         // so much faster it runs after a press on the way, or a hand on time
+
+  // least: how many times faster than the film it runs, at the least
+  function roll(to, least) {
+    if (calm.matches) { goal = to; return; }
+    var x = film ? film.x : goal, side = to - time.x;   // (what time has followed until now)
+    if ((x - time.x) * side < 0) x = time.x + time.v * FOLLOW / 2;   // the other way: it turns soon, but softly
+    else if ((to - x) * side < 0) x = to;                            // it was further on already
+    var sum = 0, a = Math.min(x, to), b = Math.max(x, to);
+    SECONDS.forEach(function (s, i) { sum += s * Math.max(0, Math.min(b, i + 1) - Math.max(a, i)); });
+    film = { x: x, rate: Math.max(least, sum / LONGEST) };
+    goal = to;
+    pace = FOLLOW;
+  }
+
+  // the point goes on; the way back takes half its time
+  function rollOn(dt) {
+    while (film.x !== goal && dt > 0) {
+      var back = goal < film.x, i = back ? Math.ceil(film.x) - 1 : Math.floor(film.x);
+      var end = back ? Math.max(goal, i) : Math.min(goal, i + 1);
+      var speed = Math.min(film.rate / SECONDS[i], 1 / SECONDS[MAP - 1]) * (back ? 2 : 1), needs = Math.abs(end - film.x) / speed;
+      film.x = needs > dt ? film.x + (back ? -speed : speed) * dt : end;
+      dt -= needs;
+    }
+    if (film.x === goal) film = null;
+  }
+
+  // The step whose text is shown on the way: the next one after a third of the
+  // way to it, since it says what one is about to see (at once on the flight to
+  // the map, and from it). It never goes back, and never past the goal.
+  function passing() {
+    var on = goal > time.x, n = on ? Math.floor(time.x) : Math.ceil(time.x);
+    var late = (on ? n : n - 1) === MAP - 1 ? 0 : 1 / 3;
+    if (Math.abs(time.x - n) > late) n += on ? 1 : -1;
+    return on ? Math.min(goal, Math.max(step, n)) : Math.max(goal, Math.min(step, n));
+  }
+
+  // at a step at once, without a way to it
+  function standAt(i) {
+    film = null;
+    loose = 0;
+    time.x = goal = i;
+    time.v = 0;
   }
 
   // by the wheel or a finger, in steps: free while it lasts
   function push(by, runsOut) {
     stopPlaying();
+    film = null;
     var t = performance.now();
     if (!loose) goal = time.x;             // it goes on from what is seen
     goal = clamp(goal + by, 0, MAP);
@@ -905,18 +970,21 @@
   function settle() {
     loose = 0;
     var low = Math.floor(goal + 0.0001), part = goal - low;
-    goal = clamp(way > 0 ? (part > 0.15 ? low + 1 : low) : (part < 0.85 ? low : low + 1), 0, MAP);
-    pace = 0.62;
+    roll(clamp(way > 0 ? (part > 0.15 ? low + 1 : low) : (part < 0.85 ? low : low + 1), 0, MAP), HASTE);
   }
 
   function goTo(i) {
     i = clamp(i, 0, MAP);
+    var left = goal - time.x;              // the way it still has
     stopPlaying();
     if (place) openPlace(null, true);
     loose = 0;
-    goal = i;
-    pace = clamp(0.42 + 0.12 * Math.abs(i - time.x), 0.42, 1.15);
-    showStep(i);
+    if (i === goal && Math.abs(left) > 0.02) {   // asked for once more on the way there: in a moment, then
+      film = null;
+      pace = clamp(0.42 + 0.12 * Math.abs(left), 0.42, 1.15);
+    } else roll(i, film && left * (i - time.x) > 0 ? film.rate * HASTE : 1);
+    mark(i);
+    if (!film) showStep(i);
     used();
     wake();
   }
@@ -998,6 +1066,7 @@
       used();
     }
     var t = clamp((e.clientX - scrub.rail.left) / scrub.rail.width, 0, 1) * MAP, near = Math.round(t);
+    film = null;
     goal = calm.matches || Math.abs(t - near) < 0.07 ? near : t;
     loose = 0;
     pace = 0.13;
@@ -1009,7 +1078,7 @@
       line.classList.remove("is-held");
       scrubbed = performance.now();
       // close to a mark it goes there; between two it stays where it was put
-      if (Math.abs(goal - Math.round(goal)) < 0.22) { goal = Math.round(goal); pace = 0.4; }
+      if (Math.abs(goal - Math.round(goal)) < 0.22) roll(Math.round(goal), HASTE);
       wake();
     }
     scrub = null;
@@ -1022,17 +1091,22 @@
     stop.addEventListener("click", function () { if (performance.now() - scrubbed > 60) goTo(i); });
   });
 
-  /* ── Play: the whole story in about 45 seconds, with a rest at each step ── */
-  var REST = 2.9, MOVE = 3.5;
+  /* ── Play: the whole story in about a minute, with a rest at each step ── */
+  var REST = 2.9;
+
+  // (less motion: from step to step, without the way between, so it rests longer)
+  function waiting(seconds) { return seconds + (calm.matches ? 2.4 : 0); }
 
   function startPlaying() {
     if (!scene) return;
     if (place) openPlace(null, true);
     loose = 0;
-    var x = time.x, atEnd = x > MAP - 0.02;
-    playing = atEnd ? { from: x, to: 0, wait: 0, long: 2.6, gone: 0, back: true }   // from the start again
-      : { from: x, to: Math.floor(x + 0.02) + 1, wait: 0.35, long: MOVE, gone: 0 };
-    if (!atEnd) playing.long *= clamp(playing.to - x, 0.4, 1);
+    if (time.x > MAP - 0.02) {             // from the start again
+      film = null;
+      goal = 0;
+      pace = 0.9;
+      playing = { wait: waiting(1.4) };
+    } else playing = { wait: film ? 0 : waiting(0.35) };
     room.classList.add("is-playing");
     sayPlaying(true);
     used();
@@ -1042,11 +1116,14 @@
   function stopPlaying() {
     if (!playing) return;
     playing = null;
-    goal = time.x;
-    // stopped on its way: on to the step it was closest to
-    if (Math.abs(goal - Math.round(goal)) > 0.0001) { goal = Math.round(goal); pace = 0.6; }
     room.classList.remove("is-playing");
     sayPlaying(false);
+  }
+
+  // stopped by the reader on its way: on to the step it is closest to
+  function pause() {
+    stopPlaying();
+    if (goal !== time.x) roll(Math.round(time.x), HASTE);
   }
 
   function sayPlaying(on) {
@@ -1056,24 +1133,17 @@
   }
 
   function playOn(dt) {
-    var p = playing, was = time.x;
-    p.gone += dt;
-    var k = clamp((p.gone - p.wait) / p.long, 0, 1);
-    if (calm.matches) {                    // from step to step, without the way between
-      if (p.gone < (p.back ? 0 : p.wait + 2.4)) return;
-      k = 1;
-      goal = p.to;
-    } else {
-      time.x = goal = p.from + (p.to - p.from) * k * k * k * (k * (6 * k - 15) + 10);
-      time.v = dt > 0 ? (time.x - was) / dt : 0;
+    if (playing.wait > 0) {
+      if (film || Math.abs(time.x - goal) > 0.01) return;   // (nobody sees the last bit of the way)
+      if (goal === MAP) { stopPlaying(); return; }
+      playing.wait -= dt;
+      if (playing.wait > 0) return;
     }
-    if (k < 1) return;
-    time.v = 0;
-    if (p.to === MAP) { stopPlaying(); goal = MAP; }
-    else playing = { from: p.to, to: p.to + 1, wait: p.back ? 1.4 : REST, long: MOVE, gone: 0 };
+    roll(Math.floor(time.x + 0.02) + 1, 1);
+    playing.wait = waiting(REST);
   }
 
-  playButton.addEventListener("click", function () { if (playing) stopPlaying(); else startPlaying(); wake(); });
+  playButton.addEventListener("click", function () { if (playing) pause(); else startPlaying(); wake(); });
 
   /* ── Turning and zooming ── */
   var drag = null, fingers = [];
@@ -1152,7 +1222,7 @@
       dx = e.clientX - drag.x;
       dy = e.clientY - drag.y;
       if (drag.how === "turn") room.classList.add("is-turning");
-      else { stopPlaying(); drag.at = goal = time.x; }
+      else { stopPlaying(); film = null; drag.at = goal = time.x; }
       used();
     }
     var t = performance.now();
@@ -1341,7 +1411,7 @@
     var key = e.key, on = document.activeElement, isButton = on && /^(BUTTON|A)$/.test(on.tagName);
     var words = place ? panelOf(place) : steps[step];
     if (e.shiftKey && /^Arrow/.test(key)) turnBy(key === "ArrowLeft" ? 0.16 : key === "ArrowRight" ? -0.16 : 0, key === "ArrowUp" ? -0.09 : key === "ArrowDown" ? 0.09 : 0);
-    else if (key === " ") { if (isButton) return; if (playing) stopPlaying(); else startPlaying(); wake(); }
+    else if (key === " ") { if (isButton) return; if (playing) pause(); else startPlaying(); wake(); }
     else if (key === "+" || key === "=") zoomTo(zoom.to + 0.2);
     else if (key === "-") zoomTo(zoom.to - 0.2);
     else if (isLong(words) && /(Up|Down)$/.test(key)) {   // a long text scrolls
@@ -1354,7 +1424,7 @@
     else if (key === "End") goTo(MAP);
     else return;
     e.preventDefault();
-    if (stops.indexOf(on) >= 0) stops[step].focus({ preventScroll: true });
+    if (stops.indexOf(on) >= 0) stops[headed].focus({ preventScroll: true });
   });
 
   /* ── The hint, until the reader has found out ── */
@@ -1658,6 +1728,7 @@
 
     if (playing) { playOn(dt); busy = true; }
     if (calm.matches) {
+      film = null;
       if (time.x !== goal) {
         goal = Math.round(goal);
         change(function () { time.x = goal; scene.time(goal); });
@@ -1665,18 +1736,17 @@
       }
       yaw.x = yaw.to; pitch.x = pitch.to; zoom.x = zoom.to;
     } else {
-      if (!playing) {
-        if (loose && performance.now() > loose) settle();
-        if (loose) busy = true;
-        if (ease(time, goal, pace, dt)) busy = true;
-      }
+      if (loose && performance.now() > loose) settle();
+      if (film) rollOn(dt);
+      if (ease(time, film ? film.x : goal, pace, dt) || film || loose) busy = true;
       if (ease(yaw, yaw.to, turnPace, dt)) busy = true;
       if (ease(pitch, pitch.to, Math.min(turnPace, 0.4), dt)) busy = true;
       if (ease(zoom, zoom.to, 0.2, dt)) busy = true;
     }
     if (railAt) { if (ease(railAt, time.x / MAP, 0.5, dt)) busy = true; else railAt = null; }
-    showStep(Math.round(playing ? time.x : goal));
-    if (told !== step && !loose && !scrub && Math.abs(time.x - goal) < 0.1) tell(step);
+    showStep(film ? passing() : Math.round(goal));
+    mark(Math.round(goal));
+    if (told !== step && !loose && !scrub && (step === goal || Math.abs(time.x - goal) < 0.1)) tell(step);
 
     var k = calm.matches ? 1 : 1 - Math.exp(-dt / freePace), glides = false;
     for (i = 0; i < 4; i++) {

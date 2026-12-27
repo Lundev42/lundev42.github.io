@@ -74,13 +74,16 @@ async function open(page, size = [1440, 900], hint) {
 
 const wil = (page, what) => page.evaluate((what) => window.__wil && window.__wil[what], what);
 const step = (page) => page.locator("#wilson").getAttribute("data-step");
-const settled = (page, t) => expect.poll(() => wil(page, "time"), { timeout: 8000 }).toBe(t);
+const settled = (page, t) => expect.poll(() => wil(page, "time"), { timeout: 14000 }).toBe(t);   // (a step runs for about six seconds)
 const shut = (page) => expect(page.locator(".wil-room")).toBeHidden();
 const word = (page, id) => page.locator(`.wil-place[data-name="${id}"] .wil-word`);
 const stop = (page, i) => page.locator(".wil-stop").nth(i);
 
+// at once: a second press does not wait for the film of the way
+const hurry = (page, i) => stop(page, i).evaluate((b) => { b.click(); b.click(); });
+
 async function toMap(page) {
-  await stop(page, 7).evaluate((b) => b.click());
+  await hurry(page, 7);
   await settled(page, 7);
   await expect(word(page, "village")).toBeVisible();
 }
@@ -473,6 +476,26 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await settled(page, 3);
   });
 
+  test("a step runs like a film: about six seconds, evenly, and a second press does not wait for it", async ({ page }) => {
+    await open(page);
+    const start = Date.now();
+    await stop(page, 1).click();
+    await expect(stop(page, 1)).toHaveAttribute("aria-current", "step");      // the mark changes at once
+    await expect.poll(() => wil(page, "time"), { timeout: 5000 }).toBeGreaterThan(0.3);
+    expect(await wil(page, "time")).toBeLessThan(0.9);
+    await settled(page, 1);
+    const long = Date.now() - start;
+    expect(long).toBeGreaterThan(4500);
+    expect(long).toBeLessThan(11000);
+    // no jump on the way
+    const way = await wil(page, "times");
+    for (let i = 1; i < way.length; i++) { expect(way[i]).toBeGreaterThanOrEqual(way[i - 1]); expect(way[i] - way[i - 1]).toBeLessThan(0.15); }
+    const again = Date.now();
+    await hurry(page, 2);
+    await settled(page, 2);
+    expect(Date.now() - again).toBeLessThan(4500);
+  });
+
   test("the keys go step by step, and the text and the marks follow", async ({ page }) => {
     await open(page);
     await page.keyboard.press("ArrowRight");
@@ -602,8 +625,9 @@ test.describe("3D Wilson cycle: the opened model", () => {
     // from the end it starts at the beginning again; the wheel stops it too
     await page.keyboard.press("End");
     await settled(page, 7);
+    const from = (await wil(page, "times")).length;
     await page.keyboard.press("Space");
-    await settled(page, 0);
+    await expect.poll(async () => (await wil(page, "times")).slice(from).some((t) => t < 0.01), { timeout: 14000 }).toBe(true);   // (it does not rest there for long)
     await page.mouse.wheel(0, 100);
     expect(await play.innerText()).toBe(says);
     await settled(page, 1);
@@ -1137,6 +1161,13 @@ test.describe("3D Wilson cycle: on a phone", () => {
   const film = (page) => page.locator(".wil-film"), button = (page) => page.locator(".wil-open");
   const sign = (page) => page.locator(".wil-sign-step").evaluate((e) => [...e.children].map((x) => x.textContent));
   const at = (page, t) => film(page).evaluate((f, t) => { f.currentTime = t; }, t);
+  // almost at the end of the stand-in, which is a little longer than the film
+  const toEnd = (page) => film(page).evaluate((f) => { f.currentTime = f.duration - 0.3; });
+  // when the page's clock says this hour (first), in seconds of the film
+  const when = (page, hour) => film(page).evaluate((f, hour) => {
+    const c = f.dataset.clock.split(" ").map((p) => p.split(":").map(Number)), i = c.findIndex((p) => p[1] >= hour);
+    return i < 1 ? c[0][0] : c[i - 1][0] + (c[i][0] - c[i - 1][0]) * (hour - c[i - 1][1]) / (c[i][1] - c[i - 1][1]);
+  }, hour);
 
   async function onPhone(page, size) {
     const asked = [];
@@ -1203,17 +1234,17 @@ test.describe("3D Wilson cycle: on a phone", () => {
       await expect.poll(() => sign(page)).toEqual([nb[`wil.s${i}.name`], nb[`wil.s${i}.time`]]);
     }
     // at the end the sun goes down over the mountains, and the sign tells the time
-    await at(page, 21.4);
+    await at(page, await when(page, 17.5));
     await expect.poll(() => sign(page)).toEqual([nb["wil.s7.name"], "kl. 17:30"]);
-    await at(page, 26);
+    await at(page, 0.2 + await when(page, 21.94));       // (the night stands still for a moment)
     await expect.poll(() => sign(page)).toEqual([nb["wil.p.village.name"], "kl. 22:00"]);
     await page.locator(".lang-toggle").first().tap();
     await expect.poll(() => sign(page)).toEqual([en["wil.p.village.name"], "22:00"]);
-    await at(page, 29.8);
+    await at(page, 0.2 + await when(page, 33.14));
     await expect.poll(() => sign(page)).toEqual([en["wil.p.village.name"], "09:10"]);
     await expect(button(page)).toHaveText("Play", { useInnerText: true });
     // and back again
-    await at(page, 5);
+    await at(page, starts[2] + 0.5);
     await expect.poll(() => sign(page)).toEqual([en["wil.s2.name"], en["wil.s2.time"]]);
     // nothing on the page moves when the film starts or stops
     expect(await page.locator(".wil-frame").evaluate((e) => e.offsetHeight)).toBe(high);
@@ -1230,7 +1261,7 @@ test.describe("3D Wilson cycle: on a phone", () => {
     await large(true);
     expect((await tracks())[0][2]).toBe("showing");
     // it ends there: the box waits until the reader is back in the page
-    await at(page, 30.2);
+    await toEnd(page);
     await expect.poll(() => film(page).evaluate((f) => f.ended)).toBe(true);
     await page.waitForTimeout(1500);
     await expect(film(page)).toBeVisible();
@@ -1243,7 +1274,7 @@ test.describe("3D Wilson cycle: on a phone", () => {
     const asked = await onPhone(page);
     await button(page).tap();
     await expect.poll(() => film(page).evaluate((f) => f.currentTime)).toBeGreaterThan(0);
-    await at(page, 30);
+    await toEnd(page);
     await expect(film(page)).toBeHidden({ timeout: 8000 });
     await expect(button(page)).toHaveText("Se videoen", { useInnerText: true });
     await expect(page.locator(".wil-pictures img").last()).toHaveAttribute("src", /wilson-7\.webp/);
