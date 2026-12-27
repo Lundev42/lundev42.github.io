@@ -1400,12 +1400,23 @@ test.describe("The menu shows where the reader is", () => {
     });
   }
 
-  test("the peak makes the bar no thicker than before", async ({ page }) => {
-    // (the owner, 2026-12-26: "as long as it doesnt make the header thicker")
-    for (const [width, height, bar] of [[1901, 945, 61], [1440, 900, 61], [1000, 800, 53], [390, 844, 57]]) {
+  test("the bar is low, with the peak close under the word", async ({ page }) => {
+    // (the owner, 2026-12-26: "as long as it doesnt make the header thicker", and 2026-12-27: "make the gap between the
+    // mountain and the text slightly closer together so the header doesnt make up as much space"; it was 61, 61, 53 and 57)
+    for (const [width, height, bar] of [[1901, 945, 49], [1440, 900, 49], [1000, 800, 49], [390, 844, 57]]) {
       await page.setViewportSize({ width, height });
       await page.goto(PAGE_URL);
-      expect(await page.locator("nav").evaluate((n) => n.getBoundingClientRect().height), `${width} px`).toBe(bar);
+      const r = await page.locator("nav").evaluate((n) => {
+        const a = n.querySelector("ul a.nav-active"), word = document.createRange(), peak = getComputedStyle(a, "::after");
+        word.selectNodeContents(a);
+        return { bar: n.getBoundingClientRect().height, root: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-height")),
+          gap: a.getBoundingClientRect().bottom - parseFloat(peak.bottom) - parseFloat(peak.height) - word.getBoundingClientRect().bottom };
+      });
+      expect(r.bar, `${width} px`).toBe(bar);
+      expect(r.root, "what the page is told about the bar, without its line").toBe(bar - 1);
+      if (width < 769) continue;            // (there the words are in a menu of their own)
+      expect(r.gap).toBeGreaterThan(5);
+      expect(r.gap).toBeLessThan(10);
     }
   });
 

@@ -112,7 +112,9 @@
   --duration-layout: 400ms;
   --duration-entrance: 600ms;
 
-  --nav-height: 56px;
+  /* the bar without its line, and the air over and under what is in it */
+  --nav-height: 48px;
+  --nav-pad: 4px;
 }
 
 /* Kvartær (quaternary): light, a soft light grey, dimmed well below white
@@ -316,7 +318,7 @@ nav {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 10px 32px;
+  padding: var(--nav-pad) 32px;
   transition: background-color var(--duration-state) var(--ease-out-quart), border-color var(--duration-state) var(--ease-out-quart);
 }
 
@@ -350,7 +352,7 @@ nav ul {
   justify-content: center;
   align-self: stretch;
   gap: 4px;
-  margin: -10px 0;
+  margin: calc(-1 * var(--nav-pad)) 0;
 }
 
 nav ul li {
@@ -768,6 +770,11 @@ footer {
 
 /* ── Responsive – tablet: give the links the full bar ── */
 @media (max-width: 1080px) and (min-width: 769px) {
+  /* (without the home link the buttons are the tallest) */
+  :root {
+    --nav-pad: 8px;
+  }
+
   nav {
     justify-content: center;
   }
@@ -779,9 +786,14 @@ footer {
 
 /* ── Responsive – mobile navigation ── */
 @media (max-width: 768px) {
+  :root {
+    --nav-height: 56px;
+    --nav-pad: 8px;
+  }
+
   nav {
     justify-content: space-between;
-    padding: 8px 16px;
+    padding: var(--nav-pad) 16px;
   }
 
   .hamburger {
