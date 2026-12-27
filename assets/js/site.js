@@ -254,7 +254,10 @@
     var linkedIds = {};
     forEach(navLinks, function (link) { linkedIds[link.getAttribute("href").substring(1)] = true; });
 
+    var activeId = null;
     function setActive(id) {
+      if (id === activeId) return; // (asked on every step of the scrolling)
+      activeId = id;
       forEach(navLinks, function (link) {
         var isActive = link.getAttribute("href") === "#" + id;
         link.classList.toggle("nav-active", isActive);
@@ -331,6 +334,120 @@
     } else {
       update();
     }
+  })();
+
+  /* ── The drifting light behind Bakgrunn ──
+     The four pools of light are wider than the window and lie over each
+     other under a mask as tall as the section: moved by the browser itself,
+     all of that was put together again for every frame, 60 times a second,
+     and held the scrolling back. Here the same light is painted small, an
+     eighth of its size (it is so soft that nothing of it is lost), and the
+     browser only has to stretch one little picture. It drifts a few pixels
+     a second, so a dozen paintings a second are plenty. Where the pools lie,
+     how big they are and their colours still come from the page's CSS.
+     Without this script, and for readers who want less motion, the CSS's own
+     pools are shown. */
+  (function () {
+    var box = document.querySelector("#bakgrunn > .aurora");
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!box || !calm || !window.IntersectionObserver || !window.ResizeObserver) return;
+    var canvas = document.createElement("canvas");
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    var SMALL = 8, EVERY = 80;
+    // seconds one way, seconds into it at the start, the tilt, the colour
+    // (as aurora-drift has them in index.html)
+    var DRIFT = [[34, 0, 0, 1], [41, 14, -14, 3], [47, 6, 0, 2], [38, 22, 0, 1]];
+    // where the drift has come to: across and down (in the pool's own widths
+    // and heights) and its size, at the start, half way and at the end
+    var PATH = [[0, 0, 1], [-0.06, 0.05, 1.1], [0.05, -0.04, 0.94]];
+    var pools = null, seen = false, timer = 0;
+
+    // ease-in-out, cubic-bezier(0.42, 0, 0.58, 1)
+    function ease(x) {
+      var lo = 0, hi = 1, t = x;
+      for (var i = 0; i < 18; i++) {
+        t = (lo + hi) / 2;
+        if (3 * (1 - t) * (1 - t) * t * 0.42 + 3 * (1 - t) * t * t * 0.58 + t * t * t < x) lo = t; else hi = t;
+      }
+      return t * t * (3 - 2 * t);
+    }
+
+    function measure() {
+      var w = box.offsetWidth, h = box.offsetHeight;
+      if (!w || !h) { pools = null; return; }
+      canvas.width = Math.ceil(w / SMALL);
+      canvas.height = Math.ceil(h / SMALL);
+      var css = getComputedStyle(box);
+      pools = Array.prototype.map.call(box.querySelectorAll("span"), function (el, i) {
+        var d = DRIFT[i];
+        var colour = css.getPropertyValue("--aurora-" + d[3]).trim();
+        return {
+          w: el.offsetWidth, h: el.offsetHeight,
+          x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2,
+          time: d[0], into: d[1], turn: d[2] * Math.PI / 180,
+          colour: colour, gone: colour.replace(/[\d.]+\s*\)$/, "0)")
+        };
+      });
+    }
+
+    function paint() {
+      if (!pools) return;
+      var kx = canvas.width / box.offsetWidth, ky = canvas.height / box.offsetHeight;
+      var now = performance.now() / 1000;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pools.forEach(function (p) {
+        var at = ((now + p.into) / p.time) % 2;
+        if (at > 1) at = 2 - at;                      // there and back again
+        var leg = at < 0.5 ? 0 : 1, k = ease(at * 2 - leg);
+        var a = PATH[leg], b = PATH[leg + 1];
+        var mix = function (i) { return a[i] + (b[i] - a[i]) * k; };
+        ctx.setTransform(kx, 0, 0, ky, 0, 0);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.turn);
+        ctx.translate(mix(0) * p.w, mix(1) * p.h);
+        ctx.scale(mix(2) * p.w / 2, mix(2) * p.h / 2);
+        var light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        light.addColorStop(0, p.colour);
+        light.addColorStop(1, p.gone);
+        ctx.fillStyle = light;
+        ctx.fillRect(-1, -1, 2, 2);
+      });
+      // fading out at the top and the foot, as the mask in the CSS does
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "destination-in";
+      var fade = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      fade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      fade.addColorStop(0.14, "#000");
+      fade.addColorStop(0.86, "#000");
+      fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function run() {
+      clearInterval(timer);
+      timer = 0;
+      var on = !calm.matches;
+      box.classList.toggle("is-painted", on);
+      if (!on) return;
+      measure();
+      paint();
+      if (seen) timer = setInterval(function () { if (!document.hidden) paint(); }, EVERY);
+    }
+
+    box.appendChild(canvas);
+    run();
+    new ResizeObserver(function () { if (!calm.matches) { measure(); paint(); } }).observe(box);
+    new MutationObserver(function () { if (!calm.matches) { measure(); paint(); } })
+      .observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    new IntersectionObserver(function (entries) {
+      seen = entries[entries.length - 1].isIntersecting;
+      run();
+    }, { rootMargin: "100px 0px" }).observe(box);
+    if (calm.addEventListener) calm.addEventListener("change", run);
   })();
 
   /* ── Mountain names over the About picture ── */

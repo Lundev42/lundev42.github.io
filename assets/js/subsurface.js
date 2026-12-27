@@ -1164,8 +1164,8 @@
     // (the lines, marks and the oil stop at the text's edge and fade in out
     // of it no faster than the rocks round them do, so that its words stay
     // easy to read and no line shows stronger than the rock it is in)
-    defs.push(tag("mask", { id: "geo-mask-line", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H },
-      tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD + stopL));
+    var lineMaskIn = tag("rect", full) + softHole("geo-ml", Q, { l: QF.l, r: FB, t: QF.t, b: FD }, 1, defs, true) + clearD + stopL;
+    defs.push(tag("mask", { id: "geo-mask-line", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H }, lineMaskIn));
     // the soft sediment under the seabed fades into the rock below
     defs.push(tag("linearGradient", { id: "geo-soft", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: r1(S - 2), y2: r1(S + 16) },
       tag("stop", { offset: 0, class: "geo-soft-0" }) + tag("stop", { offset: 1, class: "geo-soft-1" })));
@@ -2289,12 +2289,16 @@
     fdefs.push(tag("radialGradient", { id: "geo-tdglow" }, stopsOf("geo-tdglow-", [0, 0.4, 1])));
     var tdP = pts[pts.length - 1];
     var tdGlow = tag("g", { class: "geo-td" }, tag("ellipse", { class: "geo-tdglow", cx: r1(tdP[0]), cy: r1(tdP[1] - 6 * u), rx: r1(34 * u), ry: r1(20 * u), fill: "url(#geo-tdglow)" }));
+    // (their own band of the mask, for the oil and the faults: from a little
+    // over the highest of them down)
+    var breaksTop = FAULTS.reduce(function (y0, f) { return Math.min(y0, f.yT); }, mid(4, xCrest, 0)) - 12;
+    bandMask(fdefs, "geo-mask-breaks", lineMaskIn, breaksTop, H);
     var oil = tag("g", { class: "geo-oil", "clip-path": "url(#geo-res)" },
-      tag("g", { mask: "url(#geo-mask-line)" },
+      tag("g", { mask: "url(#geo-mask-breaks)" },
         zp(ek1, "geo-oil-fill is-1") + zp(ek2, "geo-oil-fill is-2") + zp(ek3, "geo-oil-fill is-3") + zp(tz, "geo-oil-fill is-tz") +
         zp(torOil, "geo-oil-fill is-tor") + (torOil ? tag("path", { d: torOil.d, fill: "url(#geo-oil-dots)" }) : "") +
         zp(gas, "geo-gas")) +
-      tag("path", { class: "geo-owc", mask: "url(#geo-mask-line)", d: "M" + r1(owcX0) + "," + r1(yOWC) + " L" + r1(owcX1) + "," + r1(yOWC) }));
+      tag("path", { class: "geo-owc", mask: "url(#geo-mask-breaks)", d: "M" + r1(owcX0) + "," + r1(yOWC) + " L" + r1(owcX1) + "," + r1(yOWC) }));
     var oilLabels = tag("text", { class: "geo-label is-gas", x: r1(oxL), y: r1(yGasLab), "text-anchor": "end", "dominant-baseline": "central" }, esc(gasTxt)) +
       tag("text", { class: "geo-label is-oil", x: r1(oxL), y: r1(yEkLab), "text-anchor": "end", "dominant-baseline": "central" }, esc(oilTxt)) +
       tag("text", { class: "geo-label is-oil", x: r1(oxL), y: r1(yTorLab), "text-anchor": "end", "dominant-baseline": "central" }, esc(oilTxt)) +
@@ -2528,7 +2532,7 @@
     // water is covered by the sea's far surface, drawn over it; and it is
     // masked away from the text only if it could come near it)
     var pool = tag("ellipse", { class: "geo-pool", cx: r1(lc), cy: r1(SURFY - 2 * s), rx: r1(78 * s), ry: r1(62 * s) });
-    var underLight = tag("g", { class: "geo-underlight", mask: lc - 84 * s < Q.r + FB + 6 ? "url(#geo-mask-fill)" : null },
+    var underLight = tag("g", { class: "geo-underlight", mask: lc - 84 * s < Q.r + FB + 6 ? "url(#geo-mask-bed)" : null },
       pool + tag("g", { class: "geo-rays" }, rays));
     // (the lamps themselves: small warm lamps along the decks, white ones
     // at the corners and up the derrick, red ones on its crown and the
@@ -2581,6 +2585,8 @@
     // band, from over the highest crest)
     var floorMax = S + 8;
     for (x = sxs.length ? sxs[0] : W; x <= sxs[sxs.length - 1] + 4; x += 4) floorMax = Math.max(floorMax, seabedAt(Math.min(x, sxs[sxs.length - 1])));
+    // (the seabed's own band: the sand, its humps and the light on it)
+    bandMask(fdefs, "geo-mask-bed", fillMaskIn, yHor - 80 * s, Math.ceil(floorMax) + 14);
     bandMask(fdefs, "geo-mask-water", fillMaskIn, calmBot, floorMax + 6);
     bandMask(fdefs, "geo-mask-water-band", fillMaskIn, calmTop, calmBot);
     // (the band that moves is a layer of its own, .geo-band, so that only
@@ -2719,14 +2725,16 @@
     // (the sediment's colours laid over each other in full, then masked to
     // the humps' shape all at once, so that their edges blend into the cut
     // without a seam)
-    // (over their own height only, from a little over the highest of them:
-    // the waves' band, drawn again each frame, then never meets them)
+    // (over their own height only, from a little over the highest of them to
+    // a little under the lowest: the waves' band, drawn again each frame,
+    // then never meets them, and the browser has no masks as large as the
+    // whole drawing to lay over the page in every frame of the scrolling)
     var hTop = Math.max(SURFY, Math.floor(humpTop) - 6);
-    var hBox = { x: -10, y: r1(hTop), width: W + 20, height: r1(H - hTop) };
+    var hBox = { x: -10, y: r1(hTop), width: W + 20, height: r1(Math.min(H, Math.ceil(floorMax) + 14) - hTop) };
     fdefs.push(tag("mask", { id: "geo-hump-m", maskUnits: "userSpaceOnUse", x: hBox.x, y: hBox.y, width: hBox.width, height: hBox.height },
       tag("path", { class: "geo-hump-shape", d: humps.b || "M0,0", fill: "#fff" })));
     function hRect(cls) { return tag("rect", { class: cls, x: hBox.x, y: hBox.y, width: hBox.width, height: hBox.height }); }
-    var humpsSvg = !humps.b ? "" : tag("g", { class: "geo-humps", mask: "url(#geo-mask-fill)" },
+    var humpsSvg = !humps.b ? "" : tag("g", { class: "geo-humps", mask: "url(#geo-mask-bed)" },
       tag("g", { mask: "url(#geo-hump-m)" }, hRect("geo-hump-bg") + hRect("geo-hump-u") + hRect("geo-hump-l2") + hRect("geo-hump-soft")) +
       tag("path", { class: "geo-hump-ln", d: humps.ln }) + tag("path", { class: "geo-hump-hl", d: humps.hl }));
     var pipes = "";
@@ -2775,7 +2783,7 @@
         for (var wq = 0; wq < 3; wq++) { var wh2 = (4 + LF() * 4) * u, wx = lx + (wq - 1) * 1.6 * u; weed += "M" + r1(wx) + "," + r1(ly) + " q" + r1((LF() - 0.5) * 4 * u) + "," + r1(-wh2 * 0.55) + " " + r1((LF() - 0.3) * 2.4 * u) + "," + r1(-wh2); }
       }
     }
-    var seabedSvg = tag("g", { class: "geo-sand", mask: "url(#geo-mask-fill)" },
+    var seabedSvg = tag("g", { class: "geo-sand", mask: "url(#geo-mask-bed)" },
       tag("path", { class: "geo-sand-back", d: sbBack }) + tag("path", { class: "geo-sand-front", d: sbFront }) +
       tag("path", { class: "geo-sand-rip", d: sbRip || null, "stroke-width": r1(Math.max(0.7, 0.8 * u)) }) +
       tag("path", { class: "geo-sand-edge", d: sbEdge }) +
@@ -2801,7 +2809,7 @@
     front.push(tag("defs", {}, fdefs.join("")));
     front.push(oil);
     front.push(tdGlow);
-    front.push(tag("g", { class: "geo-breaks", mask: "url(#geo-mask-line)" },
+    front.push(tag("g", { class: "geo-breaks", mask: "url(#geo-mask-breaks)" },
       tag("path", { class: "geo-fault", d: faultD }) + tag("path", { class: "geo-frac", d: frac }) +
       tag("path", { class: "geo-shear", d: shearD || null, "stroke-width": r1(Math.max(0.8, 0.9 * u)) })));
     // the drill string behind the bit: the drill pipe from the seabed down
@@ -2839,15 +2847,21 @@
     front.push(humpsSvg);
     front.push(underLight);
     front.push(surfSvg);
-    front.push(tag("g", { class: "geo-glow-back" }, halo));
-    front.push(seaSvg);
-    front.push(crestSvg);
-    front.push(tag("g", { class: "geo-legs", "clip-path": "url(#geo-above)" }, rig.legs));
-    front.push(rig.top);
-    front.push(shipDry);
-    front.push(shipFoam);
-    front.push(tag("g", { class: "geo-lights" },
+    // what the platform's lights are added onto (mix-blend-mode: screen in
+    // index.html), in a group of its own: blending needs a picture of all
+    // that lies under it, and without the group that was the whole drawing,
+    // put together again for every frame
+    var lit = [];
+    lit.push(tag("g", { class: "geo-glow-back" }, halo));
+    lit.push(seaSvg);
+    lit.push(crestSvg);
+    lit.push(tag("g", { class: "geo-legs", "clip-path": "url(#geo-above)" }, rig.legs));
+    lit.push(rig.top);
+    lit.push(shipDry);
+    lit.push(shipFoam);
+    lit.push(tag("g", { class: "geo-lights" },
       tag("path", { class: "geo-beam", d: beams }) + tag("path", { class: "geo-beam is-core", d: beamCore }) + spotsSvg + glows + flareLight));
+    front.push(tag("g", { class: "geo-lit" }, lit.join("")));
     front.push(tag("g", { class: "geo-fish-front" }));
     front.push(tag("g", { class: "geo-crabs" }));
     front.push(tag("g", { class: "geo-oil-labels" }, oilLabels));

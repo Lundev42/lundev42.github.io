@@ -1808,6 +1808,25 @@ test.describe("About me mountain background", () => {
     };
   }
 
+  // the light in the sky is a picture of its own per period, an SVG inside the
+  // scene: its bands and how soft they are, read out of that picture
+  const readLight = (page, theme) => page.evaluate((t) => {
+    const all = Array.from(document.querySelectorAll("#om-meg .about-scene .atmo-back image.light"));
+    const shown = all.filter((e) => getComputedStyle(e).display !== "none");
+    const pic = document.querySelector(`#om-meg .about-scene .light-${t}`);
+    const doc = new DOMParser().parseFromString(decodeURIComponent(pic.getAttribute("href").replace(/^data:image\/svg\+xml,/, "")), "image/svg+xml");
+    const stops = (id) => Array.from(doc.querySelectorAll(`#${id} stop`)).map((s) => parseFloat(s.getAttribute("stop-opacity")));
+    return {
+      pictures: all.length, shown: shown.map((e) => e.getAttribute("class")),
+      blur: parseFloat(doc.querySelector("feGaussianBlur").getAttribute("stdDeviation")),
+      beam: stops("b"), shadow: stops("s"),
+      bands: Array.from(doc.querySelectorAll("path.beam, path.shadow")).map((p) => {
+        const n = p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+        return { cls: p.getAttribute("class"), rot: parseFloat((p.getAttribute("transform").match(/rotate\((-?[\d.]+)\)/) || [])[1]), len: Math.max(...n.filter((v, i) => i % 2 === 0)) };
+      }),
+    };
+  }, theme);
+
   // the owner's reference pictures (2026-12-13): "a vibrant atmosphere with
   // more dynamic lighting"; and 2026-12-16: "Only the atmosphere behind the
   // mountains ... no colors on the mountains"
@@ -1816,8 +1835,9 @@ test.describe("About me mountain background", () => {
     await page.addInitScript(() => { try { localStorage.setItem("theme", "cretaceous"); } catch (e) {} });
     await page.goto(PAGE_URL);
     const scene = page.locator("#om-meg .about-scene");
-    expect(await scene.locator(".atmo-back path.beam").count()).toBeGreaterThanOrEqual(8);
-    expect(await scene.locator(".atmo-back path.shadow").count()).toBeGreaterThanOrEqual(2);
+    const light = await readLight(page, "cretaceous");
+    expect(light.bands.filter((b) => b.cls === "beam").length).toBeGreaterThanOrEqual(8);
+    expect(light.bands.filter((b) => b.cls === "shadow").length).toBeGreaterThanOrEqual(2);
     // the light lies behind the land, and nothing of it over the land
     await expect(scene.locator(".atmo-front")).toHaveCount(0);
     const order = await page.evaluate(() => {
@@ -1887,11 +1907,9 @@ test.describe("About me mountain background", () => {
     const scene = page.locator("#om-meg .about-scene");
     // every beam and shadow runs the same way, rising gently to the right,
     // long across the picture
-    const beams = await scene.locator(".atmo-back path.beam, .atmo-back path.shadow").evaluateAll((ps) => ps.map((p) => {
-      const rot = parseFloat((p.getAttribute("transform").match(/rotate\((-?[\d.]+)\)/) || [])[1]);
-      const n = p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
-      return { rot, len: Math.max(...n.filter((v, i) => i % 2 === 0)) };
-    }));
+    const soft = await readLight(page, "devonian"), beams = soft.bands;
+    expect(soft.shown).toEqual(["light light-devonian"]);
+    expect(soft.pictures).toBe(5);
     expect(beams.length).toBeGreaterThanOrEqual(10);
     for (const b of beams) {
       expect(b.rot).toBe(beams[0].rot);
@@ -1900,11 +1918,6 @@ test.describe("About me mountain background", () => {
     expect(-beams[0].rot).toBeGreaterThanOrEqual(10);
     expect(-beams[0].rot).toBeLessThanOrEqual(25);
     // soft: blurred, and fading in and out along their length
-    const soft = await page.evaluate(() => {
-      const g = document.querySelector("#om-meg .about-scene .atmo-back .beams"), f = document.querySelector(g.getAttribute("filter").match(/#[\w-]+/)[0]);
-      const stops = (id) => Array.from(document.querySelectorAll(`#${id} stop`)).map((st) => parseFloat(getComputedStyle(st).stopOpacity));
-      return { blur: parseFloat(f.querySelector("feGaussianBlur").getAttribute("stdDeviation")), beam: stops("about-beam"), shadow: stops("about-shadow") };
-    });
     expect(soft.blur).toBeGreaterThanOrEqual(20);
     for (const st of [soft.beam, soft.shadow]) {
       expect(st[0]).toBe(0);
@@ -3162,6 +3175,34 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
     await expect.poll(() => aurora.locator("span").evaluateAll((els) => els.map((el) => getComputedStyle(el).transform))).toEqual(["none", "none", "none", "none"]);
   });
 
+  test("the drifting glow is painted small, as one picture without a mask, and drifts on; with less motion the page's own glow stands still", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const aurora = page.locator("#bakgrunn > .aurora"), canvas = aurora.locator("canvas");
+    await expect(aurora).toHaveClass(/is-painted/);
+    await expect(aurora).toHaveCSS("mask-image", "none");
+    for (const span of await aurora.locator("span").all()) {
+      await expect(span).toHaveCSS("visibility", "hidden");
+      await expect(span).toHaveCSS("animation-name", "none");
+    }
+    await page.locator("#bakgrunn").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "instant" }));
+    const read = () => canvas.evaluate((c) => {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, row = (y) => { let m = 0; for (let x = 0; x < c.width; x++) m = Math.max(m, d[(y * c.width + x) * 4 + 3]); return m; };
+      let sum = 0; for (let i = 3; i < d.length; i += 4) sum += d[i] * (i % 997);
+      return { small: c.width * 7 < c.parentNode.offsetWidth, top: row(0), foot: row(c.height - 1), most: Math.max(...Array.from({ length: c.height }, (_, y) => row(y))), sum };
+    });
+    const first = await read();
+    expect(first.small).toBe(true);
+    expect(first.most).toBeGreaterThan(30);
+    // no light is cut off at the section's edges
+    expect(first.top).toBeLessThan(6);
+    expect(first.foot).toBeLessThan(6);
+    await expect.poll(async () => (await read()).sum).not.toBe(first.sum);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(aurora).not.toHaveClass(/is-painted/);
+    await expect(canvas).toBeHidden();
+    await expect(aurora.locator("span").first()).toBeVisible();
+  });
+
   test("each colour theme has its own glow colours", async ({ page }) => {
     await page.goto(PAGE_URL);
     const seen = new Set();
@@ -3388,7 +3429,7 @@ test.describe("Sea surface across Jobberfaring", () => {
           el.style.setProperty("color", "transparent", "important");
         });
         document.querySelector(".geo-rock").style.visibility = "hidden";
-        document.querySelectorAll(".geo-front > :not(defs, .geo-sea), #bakgrunn .ocean").forEach((el) => { el.style.visibility = "hidden"; });
+        document.querySelectorAll(".geo-front > :not(defs, .geo-lit), .geo-lit > :not(.geo-sea), #bakgrunn .ocean").forEach((el) => { el.style.visibility = "hidden"; });
         const svg = document.querySelector(".geo-front").getBoundingClientRect();
         return { top: document.querySelector("#bakgrunn .ocean").getBoundingClientRect().top, from: svg.left + parseFloat(document.querySelector("#geo-sea-fade-g").getAttribute("x2")) };
       });
@@ -4202,6 +4243,30 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     const moved = a.rows.map((x, k) => b.rows[k] - x);
     expect(moved.filter((d) => d > 0).length, JSON.stringify(moved)).toBeGreaterThanOrEqual(a.rows.length - 1);
     expect(moved[moved.length - 1], JSON.stringify(moved)).toBeGreaterThan(moved[0]);
+  });
+
+  // the owner, 2026-12-27: "the website is kinda laggy when i scroll, optimize
+  // for fps and make it smooth". What held it back were effects the browser
+  // had to work out again for every frame: a blur in the mountains' drawing,
+  // masks as large as the whole North Sea drawing and light blended with it.
+  test("nothing on the way down the page has the browser put a whole drawing together again for every frame", async ({ page }) => {
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    const r = await page.evaluate(() => {
+      const cs = (e) => getComputedStyle(e), scene = document.querySelector(".geo-scene"), H = scene.getBoundingClientRect().height;
+      const name = (e) => e.getAttribute("class") || e.tagName;
+      const front = Array.from(scene.querySelectorAll(".geo-front *"));
+      return {
+        blurs: Array.from(document.querySelectorAll("#om-meg .about-scene *")).filter((e) => cs(e).filter !== "none").map(name),
+        // (blended light only inside the small group of the platform)
+        blends: front.filter((e) => cs(e).mixBlendMode !== "normal" && !e.closest(".geo-lit")).map(name),
+        group: cs(scene.querySelector(".geo-lit")).isolation,
+        tall: front.filter((e) => e.hasAttribute("mask") && !e.closest("defs")).filter((e) => {
+          const m = document.querySelector(e.getAttribute("mask").slice(4, -1));
+          return parseFloat(m.getAttribute("height")) > 0.6 * H;
+        }).map(name),
+      };
+    });
+    expect(r).toEqual({ blurs: [], blends: [], group: "isolate", tall: [] });
   });
 
   test("nothing under a mask is drawn on a layer of its own, so its mask can never be missing for a frame (the owner saw the rocks' lines flash right across the page while scrolling)", async ({ page }) => {

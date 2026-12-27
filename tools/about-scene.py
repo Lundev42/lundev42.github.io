@@ -45,6 +45,7 @@ import base64
 import os
 import re
 import sys
+from urllib.parse import quote
 
 import cv2
 import numpy as np
@@ -756,21 +757,30 @@ def build():
     return parts, colours, skies, box
 
 
+# what may stand as it is in the address of a picture inside an attribute
+SAFE = " =:/,()'"
+# the light's colours and strengths per period: a beam's colour and strength,
+# a shadow's colour and strength
+LIGHT = {
+    "cretaceous": ("#d4e0ff", 0.16, "#0a0e1a", 0.2),    # cold moonlight
+    "devonian": ("#fff1d2", 0.3, "#6a2e1c", 0.16),      # the low golden sun of the owner's picture
+    "hadean": ("#ffc58a", 0.24, "#2a0b07", 0.2),        # the light of molten rock
+    "cambrian": ("#d6ffe8", 0.2, "#05201a", 0.2),       # a green-gold glow
+    "quaternary": ("#ffffff", 0.42, "#8e9bb0", 0.12),   # a pale winter sun
+}
+# the box the light is drawn in: past the scene's sides, which cut it
+LIGHT_BOX = (-2900, -700, 5900, 1900)
+
+
 def atmosphere():
-    """The dusk's light (BEAMS, SHADOWS): its gradients and filter, and the
-    layers drawn behind the land. Nothing is drawn over the land."""
-    stops = lambda name, n: "".join(f'<stop class="{name}-{i}" offset="{o}"/>' for i, o in enumerate(n))
-    defs = [
-        # along a beam (drawn lying along x): from nothing where it comes out
-        # from behind the mountains, strongest a little way out, dying away
-        # towards its far end
-        '<linearGradient id="about-beam" x1="0" y1="0" x2="1" y2="0">'
-        + stops("beam", (0, 0.14, 0.42, 0.75, 1)) + "</linearGradient>",
-        '<linearGradient id="about-shadow" x1="0" y1="0" x2="1" y2="0">'
-        + stops("shadow", (0, 0.2, 0.55, 1)) + "</linearGradient>",
-        # soft edges, as light in haze
-        '<filter id="about-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="30"/></filter>',
-    ]
+    """The dusk's light (BEAMS, SHADOWS), drawn behind the land. Nothing is
+    drawn over the land. One small picture per period: a blur in the page's
+    own drawing is worked out again for every frame of the scrolling, and
+    splits the whole scene into ten layers; inside a picture it is part of
+    the picture, drawn once."""
+    def stops(colour, strength, ramp):
+        return "".join(f'<stop offset="{o}" stop-color="{colour}" stop-opacity="{round(k * strength, 4):g}"/>'
+                       for o, k in ramp)
 
     def beam(x, y, length, width, a, cls, fill):
         # a long, slightly widening band, laid along x and turned up to the
@@ -779,11 +789,28 @@ def atmosphere():
         return (f'<path class="{cls}" transform="translate({x} {y}) rotate({-BEAM_ANGLE})" '
                 f'd="M0,{-w0:g} L{length},{-w1:g} L{length},{w1:g} L0,{w0:g} Z" fill="url(#{fill})" opacity="{a}"/>')
 
-    back = ['<g class="atmo atmo-back">', '<g class="beams" filter="url(#about-soft)">']
-    back += [beam(*b, "shadow", "about-shadow") for b in SHADOWS]
-    back += [beam(*b, "beam", "about-beam") for b in BEAMS]
-    back += ["</g>", "</g>"]
-    return defs, back
+    bands = "".join([beam(*b, "shadow", "s") for b in SHADOWS] + [beam(*b, "beam", "b") for b in BEAMS])
+    x, y, w, h = LIGHT_BOX
+    back = ['<g class="atmo atmo-back">']
+    for th in THEMES:
+        colour, strength, shade, shades = LIGHT[th]
+        pic = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" width="{w}" height="{h}"><defs>'
+               # along a beam (drawn lying along x): from nothing where it
+               # comes out from behind the mountains, strongest a little way
+               # out, dying away towards its far end
+               '<linearGradient id="b">'
+               + stops(colour, strength, ((0, 0), (0.14, 1), (0.42, 0.6), (0.75, 0.22), (1, 0)))
+               + '</linearGradient><linearGradient id="s">'
+               + stops(shade, shades, ((0, 0), (0.2, 1), (0.55, 0.5), (1, 0)))
+               # soft edges, as light in haze (in the page's own colour
+               # numbers, as a filter in the page has them)
+               + '</linearGradient><filter id="f" x="-10%" y="-10%" width="120%" height="120%">'
+               '<feGaussianBlur stdDeviation="30"/></filter></defs>'
+               f'<g filter="url(#f)">{bands}</g></svg>')
+        back.append(f'<image class="light light-{th}" x="{x}" y="{y}" width="{w}" height="{h}" '
+                    f'preserveAspectRatio="none" href="data:image/svg+xml,{quote(pic, safe=SAFE)}"/>')
+    back.append("</g>")
+    return back
 
 
 def svg_markup(parts, skies, box):
@@ -936,9 +963,9 @@ def edited_markup(skies, box):
     body = body[:1] + before + body[1:-1] + after + body[-1:]
     vb = f"{X0} {TOP} {W - SHIFT - X0} {H - TOP}"
     bx, by, bw, bh = box
-    a_defs, a_back = atmosphere()
+    a_back = atmosphere()
     lines = [f'<svg class="about-scene" viewBox="{vb}" preserveAspectRatio="xMidYMax slice" '
-             'aria-hidden="true" focusable="false">', "<defs>"] + defs + a_defs + ["</defs>"]
+             'aria-hidden="true" focusable="false">', "<defs>"] + defs + ["</defs>"]
     for th in THEMES:
         lines.append(f'<image class="sky sky-{th}" x="{bx}" y="{by}" width="{bw}" height="{bh}" '
                      f'preserveAspectRatio="none" href="data:image/png;base64,{skies[th]}"/>')
