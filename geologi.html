@@ -181,7 +181,8 @@
              other. A click opens the model itself (the dialog below), and
              nothing of it is fetched before that. data-room: how much of a
              picture is free round the block (top right bottom left).
-             On a phone the box plays a film of the model instead. data-steps:
+             On a phone the box plays a film of the model instead, and so it does
+             on a computer that cannot show the model. data-steps:
              the second each step begins, and then the village; data-clock:
              the hour in the film, as second:hour. -->
         <figure class="wil-box">
@@ -198,15 +199,14 @@
               <button type="button" class="wil-open" aria-haspopup="dialog"><span class="wil-of-model" data-i18n="wil.open">Åpne modellen</span><span class="wil-of-film" data-i18n="wil.film" hidden>Se videoen</span><span data-i18n="wil.pause" hidden>Pause</span><span data-i18n="wil.play" hidden>Spill av</span></button>
             </div>
           </div>
-          <figcaption class="wil-how"><span class="wil-of-model" data-i18n="wil.how">I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.</span><span class="wil-of-film" data-i18n="wil.filmhow" hidden>Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.</span></figcaption>
+          <figcaption class="wil-how"><span class="wil-of-model" data-i18n="wil.how">I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.</span><span class="wil-of-film" data-i18n="wil.filmhow" hidden>Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.</span><span class="wil-instead" data-i18n="wil.instead" hidden>Modellen ville ikke starte på denne maskinen, så her er den som video. Last siden på nytt for å prøve igjen. Hjelper ikke det, lukk nettleseren helt og åpne den igjen.</span></figcaption>
         </figure>
 
         <!-- The steps and the places as text. The model shows them one at a
-             time; a browser that cannot show it, and paper, keep this list.
-             On a phone it is folded away under the film. -->
+             time; paper, and a browser without scripts, keep this list. Under
+             the film it is folded away. -->
         <div class="wil-list">
           <p class="wil-nogl" data-i18n="wil.nogl">Modellen kan ikke vises i denne nettleseren. Her er stegene som tekst.</p>
-          <p class="wil-nogl wil-noload" data-i18n="wil.noload" hidden>Modellen kunne ikke hentes. Last siden på nytt for å prøve igjen. Her er stegene som tekst.</p>
           <p class="wil-nogl wil-nofilm" data-i18n="wil.nofilm" hidden>Videoen kunne ikke spilles av. Her er stegene som tekst.</p>
           <details class="wil-read" open>
             <summary data-i18n="wil.read">Les om hvert steg</summary>
@@ -493,6 +493,7 @@
         "wil.p2": "Norge har vært gjennom alt dette. Geologer kaller det en Wilson-syklus, etter den kanadiske geofysikeren John Tuzo Wilson. I 1966 foreslo han at Atlanterhavet hadde lukket seg en gang før og så åpnet seg igjen. Modellen under viser en slik runde. Den er sterkt forenklet, tidene er et eksempel, og høydene er overdrevet.",
         "wil.how": "I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.",
         "wil.filmhow": "Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.",
+        "wil.instead": "Modellen ville ikke starte på denne maskinen, så her er den som video. Last siden på nytt for å prøve igjen. Hjelper ikke det, lukk nettleseren helt og åpne den igjen.",
         "wil.toc": "Wilson-syklusen i 3D",
         "wil.s0.name": "Et gammelt kontinent",
         "wil.s0.text": "Fjellene som sto her, er slitt ned til lave åser. Skorpa og det øverste av mantelen er stive og henger sammen som en plate. Lenger nede er mantelen fast, men så varm at den flyter sakte.",
@@ -573,7 +574,6 @@
         "wil.map.back": "Tilbake til fjellene",
         "wil.out": "Fjellene slites ned igjen, slik det gikk med den kaledonske fjellkjeden i Norge. Den var trolig på høyde med Himalaya. Bergartene vi går på i fjellet i dag, lå dypt inne i den. Senere åpnet Atlanterhavet seg omtrent der det gamle havet hadde ligget, og en ny runde begynte.",
         "wil.nogl": "Modellen kan ikke vises i denne nettleseren. Her er stegene som tekst.",
-        "wil.noload": "Modellen kunne ikke hentes. Last siden på nytt for å prøve igjen. Her er stegene som tekst.",
         "wil.nofilm": "Videoen kunne ikke spilles av. Her er stegene som tekst.",
         "wil.read": "Les om hvert steg",
         "wil.steps": "Steg i Wilson-syklusen",
@@ -683,6 +683,7 @@
         "wil.p2": "Norway has been through all of this. Geologists call it a Wilson cycle, after the Canadian geophysicist John Tuzo Wilson. In 1966 he suggested that the Atlantic had closed once before and then opened again. The model below shows one such cycle. It is greatly simplified, the times are an example, and the heights are exaggerated.",
         "wil.how": "In the model you can let time pass, turn the block, move the sun and, at the end, fly in among the mountains.",
         "wil.filmhow": "This is a video of the model. On a computer you can open the model itself, turn the block and move the sun.",
+        "wil.instead": "The model would not start on this computer, so here it is as a video. Reload the page to try again. If that does not help, close the browser completely and open it again.",
         "wil.toc": "The Wilson cycle in 3D",
         "wil.s0.name": "An old continent",
         "wil.s0.text": "The mountains that stood here are worn down to low hills. The crust and the top of the mantle are stiff and move as one plate. Deeper down the mantle is solid, but hot enough to flow slowly.",
@@ -763,7 +764,6 @@
         "wil.map.back": "Back to the mountains",
         "wil.out": "The mountains wear down again, as the Caledonian mountains in Norway did. They were probably as high as the Himalayas. The rocks we walk on in the mountains today lay deep inside them. Later the Atlantic opened roughly where the old ocean had been, and a new cycle began.",
         "wil.nogl": "This browser cannot show the model. Here are the steps as text.",
-        "wil.noload": "The model could not be loaded. Reload the page to try again. Here are the steps as text.",
         "wil.nofilm": "The video could not be played. Here are the steps as text.",
         "wil.read": "Read about each step",
         "wil.steps": "Steps of the Wilson cycle",

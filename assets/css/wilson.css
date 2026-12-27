@@ -2,11 +2,12 @@
  * The 3D Wilson cycle on geologi.html (#wilson). Loaded after geology.css.
  *
  *   - the box: a framed picture of the model, in the page. Its frame has the
- *     page's own colours. On a phone it plays a film of the model (is-film).
+ *     page's own colours. On a phone, or where the model will not start, it
+ *     plays a film of the model (is-film).
  *   - the room (a <dialog>): the opened model, over the whole window. It is
  *     dark in every colour theme, so it has a few colours of its own.
  *   - the list: the steps and the places as text, for a browser without
- *     WebGL 2 or JavaScript, and for paper.
+ *     JavaScript, and for paper. Under the film it is folded away.
  */
 
 .wil {
@@ -206,7 +207,7 @@
   text-underline-offset: 0.22em;
 }
 
-/* (the list is folded only on a phone, where it stands under the film) */
+/* (the list is folded only where it stands under the film) */
 .wil-read > summary {
   display: none;
 }
@@ -1067,7 +1068,8 @@ html.wil-held nav {
   }
 }
 
-/* ── On a phone: a film in the box, and the steps folded away under it ──
+/* ── On a phone, or where the model will not start: a film in the box, and the
+   steps folded away under it ──
    The film is as large as the pictures. The sign stands under it also when
    the phone is held sideways, so it never lies on the film. */
 .wil-film {

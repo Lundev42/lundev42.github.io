@@ -8,7 +8,8 @@
  *   - the text, the names on the scene and the places of the map
  *   - fetching the model when the box is opened, and drawing it only while it
  *     is open and seen
- *   - on a phone: a film of the model, in the box, instead of all that
+ *   - on a phone, or where the model will not start: a film of it, in the
+ *     box, instead of all that
  *
  * The model itself is assets/js/wilson-scene.js (window.WilsonScene).
  *
@@ -144,11 +145,11 @@
   }, { rootMargin: "50% 0px 50% 0px" }).observe(pictures);
 
   // the reader is taken to a note that tells what went wrong
-  function leadTo(note) {
+  function leadTo(note, where) {
     note.setAttribute("tabindex", "-1");
     note.style.outline = "none";
     note.focus({ preventScroll: true });
-    note.scrollIntoView({ behavior: calm.matches ? "instant" : "smooth", block: "center" });
+    note.scrollIntoView({ behavior: calm.matches ? "instant" : "smooth", block: where });
   }
 
   /* ══ On a phone: a film of the model ══
@@ -156,14 +157,14 @@
      plays a film of the same story, and nothing of the model is fetched. The
      sign says how far the film has come; when the film fills the screen, the
      browser writes the same words on it. The steps can be read under the box.
-     (A tablet opens the model, like a computer.) */
-  var film = one(".wil-film");
-
+     (A tablet opens the model, like a computer. Where the model will not
+     start, the box plays the film too, and the line under it says why.) */
   function showsFilm() {
     return window.matchMedia("(any-pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
   }
 
-  function makeCinema() {
+  function makeCinema(instead) {
+    var film = one(".wil-film");
     var name = sign.querySelector("strong"), when = sign.querySelector("span");
     var read = one(".wil-read"), note = one(".wil-nofilm"), does = Array.prototype.slice.call(opener.children, 1);
     var starts = film.getAttribute("data-steps").split(" ").map(Number);   // each step, and then the village
@@ -174,6 +175,10 @@
     wil.classList.add("is-film");
     all(".wil-of-model").forEach(function (el) { el.hidden = true; });
     all(".wil-of-film").forEach(function (el) { el.hidden = false; });
+    if (instead) {
+      one(".wil-how .wil-of-film").hidden = true;
+      one(".wil-instead").hidden = false;
+    }
     opener.removeAttribute("aria-haspopup");
     read.open = false;
 
@@ -284,14 +289,14 @@
       stop();
       note.hidden = false;
       read.open = true;
-      leadTo(note);
+      leadTo(note, "center");
     });
   }
 
   if (showsFilm()) { makeCinema(); return; }
 
   var live = !!(window.WebGL2RenderingContext && window.ResizeObserver && window.fetch && room.showModal);
-  if (!live) return;
+  if (!live) { makeCinema(true); return; }
   wil.classList.add("is-live");
 
   function canDraw() {
@@ -303,10 +308,11 @@
     return true;
   }
 
-  // No model after all: the box keeps its pictures, and the steps are a list under it.
+  // No model after all: the box plays the film of it, as on a phone.
   function flatten() {
     live = false;
     wil.classList.remove("is-live");
+    makeCinema(true);
     runPictures();
   }
 
@@ -510,11 +516,7 @@
       opener.focus({ preventScroll: true });
     }
     runPictures();
-    if (tooSlow > 1 && TIERS.indexOf(strength()) < 2) {
-      weak = TIERS.indexOf(strength()) + 1;
-      try { localStorage.setItem("wilson-tier", weak); } catch (e) { /* storage unavailable */ }
-      drop();
-    }
+    if (tooSlow > 1 && coarser()) drop();
     tooSlow = 0;
     // a model nobody has looked at for a while gives its memory back
     leaving = setTimeout(drop, 90000);
@@ -551,6 +553,7 @@
   // the browser's Back closes the room, and Forward opens it again
   window.addEventListener("popstate", function () {
     var there = !!(history.state && history.state.wil);
+    if (!live && !room.open) return;       // (the film runs in the box)
     if (isOpen && !there) closeModel("back");
     else if (!isOpen && there) openModel(true);
     reopen = closing && there;             // (Forward while it closes: it opens again when it has closed)
@@ -644,6 +647,14 @@
     var small = window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 8) < 4;
     return TIERS[Math.max(small ? 1 : 0, weak)];
   }
+  // a coarser one from now on, also the next time the page is opened
+  function coarser() {
+    var i = TIERS.indexOf(strength());
+    if (i > 1) return false;
+    weak = i + 1;
+    try { localStorage.setItem("wilson-tier", weak); } catch (e) { /* storage unavailable */ }
+    return true;
+  }
 
   function make() {
     if (making) return making;
@@ -685,23 +696,22 @@
     wake();
   }
 
-  // It cannot be shown: back to the box, and the steps as a list under it.
+  // It cannot be shown: back to the box, which has the film instead.
   function giveUp(err) {
-    if (window.console) console.warn("The 3D model could not be shown, so its steps are shown as text.", err);
+    if (window.console) console.warn("The 3D model could not be shown, so there is a film of it instead.", err);
     scene = null;
-    // two reasons, two notes: it never arrived, or this browser cannot draw it
-    var here = !!(data && window.WilsonScene), notes = all(".wil-nogl"), note = notes[here ? 0 : 1];
-    notes[0].hidden = !here;
-    notes[1].hidden = here;
-    function list() { flatten(); leadTo(note); }
-    if (!isOpen) { list(); return; }
+    if (data && window.WilsonScene) coarser();
+    function cinema() { flatten(); leadTo(one(".wil-how"), "nearest"); }
+    if (!isOpen) { cinema(); return; }
     live = false;
     closeModel();
-    (function wait() { if (isOpen) setTimeout(wait, 50); else list(); })();
+    (function wait() { if (isOpen) setTimeout(wait, 50); else cinema(); })();
   }
 
-  /* The browser can take the drawing context away (Safari does, from a page in
-     the background). The picture of the step stands in until it is back. */
+  /* The browser can take the drawing context away: Safari does, from a page in
+     the background, and so does a graphics card that is given too much to do.
+     The picture of the step stands in until it is back. */
+  var losses = 0;                          // how often, while the reader was looking
   function lost(e) {
     e.preventDefault();
     if (e.target !== canvas || !scene) return;
@@ -713,8 +723,12 @@
     still.src = pictureOf(step);
     room.classList.remove("is-ready");
     showProgress();
+    if (isOpen && !document.hidden) {
+      coarser();
+      if (++losses > 1) { giveUp(new Error("the drawing was lost again")); return; }
+    }
     var mine = canvas;
-    // it does not come back by itself: a new canvas, and if that fails too, the list
+    // it does not come back by itself: a new canvas, and if that fails too, the film
     setTimeout(function again() {
       if (scene || making || canvas !== mine || !live) return;
       if (document.hidden) { setTimeout(again, 1500); return; }

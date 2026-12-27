@@ -955,10 +955,20 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await expect(page.locator(".wil-room")).not.toHaveClass(/is-ready/);
     await expect(page.locator(".wil-still")).toHaveAttribute("src", /wilson-3\.webp/);
     await expect(page.locator(".wil-room .wil-step.is-on h3")).toBeVisible();
-    // it does not come back by itself here: a new canvas takes over
+    // it does not come back by itself here: a new canvas takes over, with a model that is easier to draw
+    const tiers = ["high", "mid", "low"], first = tiers.indexOf(await wil(page, "tier"));
     await expect(page.locator(".wil-room")).toHaveClass(/is-ready/, { timeout: 12000 });
     expect(await wil(page, "made")).toBe(2);
+    expect(await wil(page, "tier")).toBe(tiers[first + 1]);
     await settled(page, 3);
+    // the second time it is too much for this graphics card: the box, and the film in it
+    await page.evaluate(() => document.querySelector(".wil-canvas").dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
+    await shut(page);
+    await expect(page.locator("#wilson")).toHaveClass(/is-film/);
+    await expect(page.locator(".wil-how")).toBeFocused();
+    await expect(page.locator(".wil-open")).toHaveText("Se videoen", { useInnerText: true });
+    await page.waitForTimeout(5000);
+    expect(await wil(page, "made")).toBe(2);
     expect(errors).toEqual([]);
   });
 
@@ -1152,12 +1162,19 @@ test.describe("3D Wilson cycle: with a finger, on a tablet", () => {
   });
 });
 
+// Not every browser that runs the tests can play H.264, so a tiny grey film of
+// the same length stands in: tests/wilson-film.webm.
+const GREY = fs.readFileSync(path.join(__dirname, "wilson-film.webm"));
+const greyFilm = (page) => page.route(FILM, (r) => {
+  const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || "");
+  if (!m) return r.fulfill({ contentType: "video/webm", body: GREY });
+  const from = Number(m[1]), to = m[2] ? Number(m[2]) : GREY.length - 1;
+  return r.fulfill({ status: 206, contentType: "video/webm", body: GREY.subarray(from, to + 1), headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${to}/${GREY.length}` } });
+});
+
 // On a phone the box plays a film of the model, and the model itself stays away.
-// (Not every browser that runs the tests can play H.264, so a tiny grey film of
-// the same length stands in: tests/wilson-film.webm.)
 test.describe("3D Wilson cycle: on a phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 } });
-  const GREY = fs.readFileSync(path.join(__dirname, "wilson-film.webm"));
   const film = (page) => page.locator(".wil-film"), button = (page) => page.locator(".wil-open");
   const sign = (page) => page.locator(".wil-sign-step").evaluate((e) => [...e.children].map((x) => x.textContent));
   const at = (page, t) => film(page).evaluate((f, t) => { f.currentTime = t; }, t);
@@ -1177,12 +1194,7 @@ test.describe("3D Wilson cycle: on a phone", () => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (kind, o) { if (/webgl/.test(kind)) window.__gl++; return get.call(this, kind, o); };
     });
-    await page.route(FILM, (r) => {
-      const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || "");
-      if (!m) return r.fulfill({ contentType: "video/webm", body: GREY });
-      const from = Number(m[1]), to = m[2] ? Number(m[2]) : GREY.length - 1;
-      return r.fulfill({ status: 206, contentType: "video/webm", body: GREY.subarray(from, to + 1), headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${to}/${GREY.length}` } });
-    });
+    await greyFilm(page);
     if (size) await page.setViewportSize({ width: size[0], height: size[1] });
     await page.goto(PAGE);
     await toBox(page);
@@ -1373,33 +1385,52 @@ test.describe("3D Wilson cycle: on a phone", () => {
 });
 
 test.describe("3D Wilson cycle: without the model", () => {
-  // two notes: this browser cannot draw it, or it never arrived
-  const CANNOT = ".wil-nogl:not(.wil-noload, .wil-nofilm)", LOST = ".wil-noload";
-  const isList = async (page, note = CANNOT) => {
+  const film = (page) => page.locator(".wil-film");
+  // the box plays the film instead, as on a phone, and the line under it says why
+  const isFilm = async (page) => {
     await expect(page.locator("#wilson")).not.toHaveClass(/is-live/);
+    await expect(page.locator("#wilson")).toHaveClass(/is-film/);
     await expect(page.locator(".wil-room")).toBeHidden();
-    await expect(page.locator(".wil-open")).toBeHidden();
+    await expect(page.locator(".wil-open")).toBeVisible();
+    await expect(page.locator(".wil-open")).toHaveText("Se videoen", { useInnerText: true });
+    await expect(page.locator(".wil-how")).toHaveText(/^Modellen ville ikke starte på denne maskinen, så her er den som video\./, { useInnerText: true });
     await expect(page.locator(".wil-pictures img").first()).toBeVisible();
-    await expect(page.locator(note)).toBeVisible();
-    await expect(page.locator(".wil-nogl:visible")).toHaveCount(1);
-    for (const i of [0, 3, 7]) await expect(page.locator(".wil-list .wil-step").nth(i)).toBeVisible();
+    await expect(page.locator(".wil-nogl:visible")).toHaveCount(0);
+    // the steps can be read under it
+    await expect(page.locator(".wil-list .wil-step:visible")).toHaveCount(0);
+    await page.locator(".wil-read summary").click();
+    await expect(page.locator(".wil-list .wil-step:visible")).toHaveCount(STEPS);
     await expect(page.locator(".wil-list .wil-panel:visible")).toHaveCount(PLACES.length);
-    // an ordinary list: one under the other
-    const boxes = await page.locator(".wil-list .wil-step, .wil-list .wil-panel").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }));
-    for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);
+    await page.locator(".wil-read summary").click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   };
+  const plays = async (page) => {
+    await page.locator(".wil-open").click();
+    await expect(film(page)).toBeVisible();
+    await expect.poll(() => film(page).evaluate((f) => f.currentTime)).toBeGreaterThan(0.2);
+    await expect(page.locator(".wil-room")).toBeHidden();
+    await expect(page.locator(".wil-open")).toHaveText("Pause", { useInnerText: true });
+  };
 
-  test("a browser without WebGL 2 shows the pictures, and the steps as a list", async ({ page }) => {
+  test("a browser without WebGL 2 plays the film", async ({ page }) => {
     await page.addInitScript(() => { delete window.WebGL2RenderingContext; });
-    await visit(page, [390, 780]);
-    await isList(page);
+    await greyFilm(page);
+    await visit(page, [1280, 720]);
+    await isFilm(page);
+    await plays(page);
   });
 
-  test("a graphics card that cannot give a drawing: the list too, before the button is seen", async ({ page }) => {
+  test("a graphics card that cannot give a drawing: the film too, before the button is seen", async ({ page }) => {
     await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === "webgl2" ? null : get.call(this, kind, o); }; });
+    await greyFilm(page);
     await visit(page, [1440, 900]);
-    await isList(page);
+    await isFilm(page);
+    await plays(page);
+    // back and forward in the history while it plays: nothing opens or closes
+    await page.evaluate(() => { history.pushState(null, "", "#tidsskala"); history.back(); });
+    await page.waitForTimeout(300);
+    await expect(film(page)).toBeVisible();
+    await expect(page.locator(".wil-room")).toBeHidden();
   });
 
   const failures = {
@@ -1409,22 +1440,23 @@ test.describe("3D Wilson cycle: without the model", () => {
     "the line breaks": (page) => page.route(LAND, (r) => r.abort()),
   };
   for (const [what, breakIt] of Object.entries(failures)) {
-    test(`when ${what}, the box closes again and the steps are there as a list`, async ({ page }) => {
+    test(`when ${what}, the box closes again and plays the film instead`, async ({ page }) => {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await standIn(page);
       await breakIt(page);
+      await greyFilm(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(PAGE);
       await toBox(page);
       await page.locator(".wil-open").click();
       await expect(page.locator("#wilson")).not.toHaveClass(/is-live/);
       await shut(page);
-      const note = what === "the drawing cannot start" ? CANNOT : LOST;
-      await isList(page, note);
-      await expect(page.locator(note)).toBeFocused();
-      await expect(page.locator(note)).toBeInViewport();
+      await expect(page.locator(".wil-how")).toBeFocused();
+      await expect(page.locator(".wil-how")).toBeInViewport({ ratio: 1 });
+      await isFilm(page);
       expect(await page.evaluate(() => [history.state, document.documentElement.className.includes("wil-held")])).toEqual([null, false]);
+      await plays(page);
       expect(errors).toEqual([]);
     });
   }
@@ -1441,7 +1473,17 @@ test.describe("3D Wilson cycle: without the model", () => {
     test.use({ javaScriptEnabled: false });
     test("the steps are a list", async ({ page }) => {
       await page.goto(PAGE);
-      await isList(page);
+      await expect(page.locator(".wil-room")).toBeHidden();
+      await expect(page.locator(".wil-open")).toBeHidden();
+      await expect(page.locator(".wil-how")).toBeHidden();
+      await expect(page.locator(".wil-pictures img").first()).toBeVisible();
+      await expect(page.locator(".wil-nogl:visible")).toHaveCount(1);
+      await expect(page.locator(".wil-nogl:visible")).toHaveText(/Her er stegene som tekst/);
+      await expect(page.locator(".wil-list .wil-step:visible")).toHaveCount(STEPS);
+      await expect(page.locator(".wil-list .wil-panel:visible")).toHaveCount(PLACES.length);
+      // an ordinary list: one under the other
+      const boxes = await page.locator(".wil-list .wil-step, .wil-list .wil-panel").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }));
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);
     });
   });
 });
