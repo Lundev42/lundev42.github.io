@@ -640,29 +640,79 @@
   var making = null;                       // the model that is on its way: one at a time, they would share the canvas
 
   // How finely the model is built. A computer that could not keep up the last
-  // time gets a coarser one (see judge).
-  var TIERS = ["high", "mid", "low"], weak = 0, tooSlow = 0;
-  try { weak = clamp(Number(localStorage.getItem("wilson-tier")) || 0, 0, 2); } catch (e) { /* storage unavailable */ }
+  // time gets a coarser one for a week (see weigh and judge).
+  var TIERS = ["high", "mid", "low"], WEEK = 6048e5, weak = 0, tooSlow = 0;
+  try {
+    var noted = (localStorage.getItem("wilson-fineness") || "").split(" ");   // how much coarser, and since when
+    if (Date.now() - noted[1] < WEEK) weak = clamp(Number(noted[0]) || 0, 0, 2);
+  } catch (e) { /* storage unavailable */ }
   function strength() {
     var small = window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 8) < 4;
     return TIERS[Math.max(small ? 1 : 0, weak)];
   }
-  // a coarser one from now on, also the next time the page is opened
+  // a coarser one from now on, also when the page is opened again
   function coarser() {
     var i = TIERS.indexOf(strength());
     if (i > 1) return false;
     weak = i + 1;
-    try { localStorage.setItem("wilson-tier", weak); } catch (e) { /* storage unavailable */ }
+    try { localStorage.setItem("wilson-fineness", weak + " " + Date.now()); } catch (e) { /* storage unavailable */ }
     return true;
+  }
+
+  /* How sharp the picture can be here. Before anyone sees it the model draws
+     some pictures while time runs, first with a quarter of the points, then
+     with half of them, and what that takes tells how many points there can be.
+     Gives back the first of the two. (judge goes on from there.) */
+  var SOON = 13, SLOW = 22;                // ms for a picture: what is hoped for, and when the model is too fine
+  function weigh(s) {
+    resizeScene(s);
+    s.quality(quality = 0.5);
+    return s.cost().then(function (few) {
+      if (!(few < SLOW)) return few;
+      s.quality(0.75);
+      return s.cost().then(function (more) {
+        // some of it goes with the number of points, the rest is always the same
+        var points = Math.max(more - few, 0.1) / (0.5625 - 0.25), rest = Math.max(few - points * 0.25, 0);
+        var can = Math.sqrt(Math.max(SOON - rest, rest * 0.6) / points);
+        s.quality(quality = can > 0.9 ? 1 : Math.max(0.5, can));
+        return few;
+      });
+    });
+  }
+
+  // a model that has been weighed
+  function build() {
+    // The graphics card would not have it: a coarser one the next time. (Where
+    // nothing can be drawn at all, that is not the model's fault.)
+    function refused() {
+      if (canvas.getContext("webgl2")) coarser();
+      throw new Error("the drawing did not start");
+    }
+    got.scene = 0.1;
+    showProgress();
+    return Promise.resolve(window.WilsonScene.create(canvas, {
+      data: data, reduced: calm.matches, tier: strength(),
+      told: function (k) { got.scene = 0.1 + 0.7 * k; showProgress(); }
+    })).then(function (s) {
+      if (!s) refused();
+      if (calm.matches) return s;          // (one picture for each press: that may take its time)
+      return weigh(s).then(function (ms) {
+        if (isNaN(ms)) refused();
+        var fine = strength();
+        while (ms > SLOW && coarser()) ms *= 0.6;
+        if (strength() === fine) return s;
+        // far too much for this computer: a coarser one instead, at once
+        s.destroy();
+        newCanvas();
+        return build();
+      });
+    });
   }
 
   function make() {
     if (making) return making;
-    got.scene = 0.5;                       // (it does not say how far it has come)
-    showProgress();
-    making = Promise.resolve(window.WilsonScene.create(canvas, { data: data, reduced: calm.matches, tier: strength() })).then(function (s) {
+    making = build().then(function (s) {
       making = null;
-      if (!s) throw new Error("no WebGL 2");
       scene = s;
       got.scene = 1;
       showProgress();
@@ -670,7 +720,6 @@
       slowest = 0;
       settled = false;
       warm = 12;
-      if (quality < 1) scene.quality(quality);
       scene.sun(sunAt);
       if (isOpen && !closing && grown) wakeUp();
     });
@@ -700,7 +749,6 @@
   function giveUp(err) {
     if (window.console) console.warn("The 3D model could not be shown, so there is a film of it instead.", err);
     scene = null;
-    if (data && window.WilsonScene) coarser();
     function cinema() { flatten(); leadTo(one(".wil-how"), "nearest"); }
     if (!isOpen) { cinema(); return; }
     live = false;
@@ -784,10 +832,10 @@
   }
   new ResizeObserver(fit).observe(stage);
 
-  function resizeScene() {
+  function resizeScene(s) {
     // sharp, but never more pixels than a small graphics chip can fill
     var most = Math.max(1, Math.sqrt(3.2e6 / (size.w * size.h)));
-    scene.resize(size.w, size.h, Math.min(window.devicePixelRatio || 1, most, 2));
+    (s || scene).resize(size.w, size.h, Math.min(window.devicePixelRatio || 1, most, 2));
   }
 
   /* The picture of the box, in the room: it covers the window (the stage cuts

@@ -210,7 +210,7 @@ const SLOTS = ["uCam", "uSun", "uSunC", "uSkyA", "uGndA", "uDusk", "uTop", "uHor
 const BODIES = DEPTHS.length + CHAMBERS.length;
 const ARRAYS = [["uShade", 6], ["uSlab", POINTS], ["uCone", CONES], ["uTip", CONES], ["uBody", BODIES], ["uBodyIs", BODIES], ["uDike", DIKES.length], ["uDikeIs", DIKES.length], ["uDrop", DROPS.length], ["uDart", 5]];
 const FRAME = `layout(std140) uniform Frame { mat4 uVP; ${SLOTS.map((s) => "vec4 " + s + ";").join(" ")} ${ARRAYS.map(([s, n]) => `vec4 ${s}[${n}];`).join(" ")} };`;
-const MAPS = ["uNoise", "uBump", "uWave", "uHigh", "uShape", "uSkin", "uSpread", "uKindA", "uKindB", "uGrid", "uShadow", "uScene", "uDepth", "uHaze", "uBloom", "uCones", "uPast", "uFarm"];
+const MAPS = ["uNoise", "uBump", "uWave", "uHigh", "uShape", "uSkin", "uSpread", "uKindA", "uKindB", "uGrid", "uShadow", "uScene", "uDepth", "uHaze", "uBloom", "uCones", "uPast", "uFarm", "uTable", "uRows", "uFloors"];
 
 const NUMBERS = { FRONT, BACK, LEFT: BELT[0], RIGHT: BELT[1], BEND, STEP, LOW, SPAN, STRETCH, HILL, TAIL, STEEP };
 const HEAD = `
@@ -240,9 +240,8 @@ vec3 packed(float y) {
   float v = floor(clamp((y - LOW) / SPAN, 0.0, 1.0) * 16777215.0), a = floor(v / 65536.0), b = floor((v - a * 65536.0) / 256.0);
   return vec3(a, b, v - a * 65536.0 - b * 256.0) / 255.0;
 }
-float height(ivec2 i) {
-  return dot(floor(texelFetch(uShape, i, 0).rgb * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0)) / 16777215.0 * SPAN + LOW;
-}
+float unpacked(vec3 v) { return dot(floor(v * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0)) / 16777215.0 * SPAN + LOW; }
+float height(ivec2 i) { return unpacked(texelFetch(uShape, i, 0).rgb); }
 // t: column and row of the shape texture
 float tall(vec2 t) {
   ivec2 i = ivec2(t); vec2 f = t - vec2(i);
@@ -272,23 +271,19 @@ float wave(float z) { return uForm.z * (0.40 * sin(z * 0.62 + 0.9) + 0.18 * sin(
 float spread(float side, float d0, float belt) { return d0 + belt * (side < 0.0 ? LEFT : RIGHT) * soft(0.0, 5.0, d0); }
 float away(float side, float d0) { return spread(side, d0, uForm.x); }      // at this moment
 
-// The rift, see the same in 10
-vec4 pieces(float side, float z) { z -= FRONT; return sin(z * ${sided(0)} + ${sided(1)} + 0.5 * sin(0.6 * z + side)); }
-vec4 heaves(float side, float z) {
-  vec4 s = pieces(side, z), w = max(s + 0.95, 0.0); float first = 0.45 + 0.07 * s.x;
-  w *= (STRETCH - first) / (w.y + w.z + w.w); w.x = first; return w;
-}
-vec4 crests(float side, float z, vec4 h) {
-  vec4 at = (side < 0.0 ? vec4(${FAULTS[0]}) : vec4(${FAULTS[1]})) + vec4(${BOWS}) * pieces(side, z) + 0.018 * sin(3.1 * z + vec4(0.0, 2.0, 4.0, 6.0) + side);
-  at.z = max(at.z, at.y + 0.16); at.w = max(at.w, at.z + 0.24);
-  return at + vec4(h.x, h.x + h.y, h.x + h.y + h.z, STRETCH);
+// The numbers of the rift for every row of the file (row: may lie between two of them), out of a table that is made when the time has moved: see F_ROWS in 14.
+// k: 0 where the faults' crests lie in the end, 1 how much new width each has made by then, 2 .. 4 see rift() in 14
+uniform highp usampler2D uRows;
+vec4 rowOf(float side, int k, float row) {
+  int i = min(int(row), int(uSize.y) - 2); if (side > 0.0) k += 5;
+  return mix(uintBitsToFloat(texelFetch(uRows, ivec2(k, i), 0)), uintBitsToFloat(texelFetch(uRows, ivec2(k, i + 1), 0)), row - float(i));
 }
 vec4 slips(float side) { return side < 0.0 ? uSlipA : uSlipB; }              // how much of it has come, 0..1
 // The distance now of a point that lies at d when the continent has been pulled apart. The slope of a fault has no width before it slips.
-float sofar(float side, float d, float z) {
+float sofar(float side, float d, float row) {
   if (uForm.y <= 0.0) return d;
-  vec4 h = heaves(side, z);
-  return d - dot(1.0 - slips(side), clamp(d - crests(side, z, h) + h, vec4(0.0), h));
+  vec4 h = rowOf(side, 1, row);
+  return d - dot(1.0 - slips(side), clamp(d - rowOf(side, 0, row) + h, vec4(0.0), h));
 }
 
 // the plate on its way down: along, down, angle
@@ -301,12 +296,14 @@ float along(float s) { return s < -BEND ? s : slab(s).x; }
 // how much the rock leans, this far down (0 at the Moho, 1 at the plate's lower side, which bends more gently)
 float lean(float s, float down) { return mix(slab(s).z, 0.5 * (slab(s - 1.4).z + slab(s + 1.4).z), soft(0.0, 1.0, down)); }
 
-float plateX(float side, float d, float z) {
-  float x; d = sofar(side, d, z);
+// X of a point of the land, d: its distance now
+float acrossX(float side, float d, float z) {
+  float x;
   if (side > 0.0) x = uEdge.y + d + slab(0.0).x * uSea.w;
   else { float s = -uEdge.z - d; x = uEdge.y + mix(s, along(s), uSea.w); }
   return x + wave(z) * (1.0 - soft(0.0, 7.0, d));
 }
+float plateX(float side, float d, float z, float row) { return acrossX(side, sofar(side, d, row), z); }
 
 // the ridge steps aside along three long cracks (transform faults)
 float offs(float z) { return 0.55 * soft(1.28, 1.12, z) - 0.95 * soft(-2.22, -2.38, z) + 0.7 * soft(-5.92, -6.08, z); }
@@ -388,29 +385,16 @@ struct Rift {
   float low, mid;    // how far the piece in the middle has sunk, at its edge and at its own middle: it lies askew between the two sides
   float broad;       // the deep crust is drawn out smoothly: over how wide a zone. It grows with the rift and fits the other side's in the middle
 };
-Rift half_(float side, float z) {
-  Rift r; r.h = heaves(side, z); r.c = crests(side, z, r.h); r.e = slips(side);
-  // (with no fault between them two blocks are one)
-  vec3 own = (side < 0.0 ? vec3(${LEANS[0]}) : vec3(${LEANS[1]})) * (1.0 + 0.25 * sin(z * vec3(0.93, 0.71, 0.55) + side * vec3(0.8, -0.9, 0.7) + vec3(3.2, 4.3, 5.1))) * r.e.yzw;
-  r.lean = vec4(0.0); for (int i = 2; i >= 0; i--) r.lean[i] = mix(r.lean[i + 1], own[i], soft(0.0, 0.2, r.h[i + 1]));
-  // the high shoulder first, then down, fault by fault: a block hangs on the one behind it
-  r.sunk.w = (0.18 + 0.10 * sin(z * 0.55 + side * 0.7 + 5.1)) * (0.35 + 0.65 * soft(0.0, 0.26, r.h.w)) * r.e.w;
-  for (int i = 3; i > 0; i--) {
-    float u = r.h[i] * r.e[i];
-    r.sunk[i - 1] = r.sunk[i] - slide(u, r.sunk[i]) + r.lean[i] * u + r.lean[i - 1] * (r.c[i] - r.h[i] - r.c[i - 1]);
-  }
-  vec4 u = r.h * r.e;
-  r.low = r.sunk.x - slide(u.x, r.sunk.x) + r.lean.x * u.x;
-  r.was = r.c - vec4(r.h.x, r.h.x + r.h.y, r.h.x + r.h.y + r.h.z, STRETCH); r.now = r.was + vec4(u.x, u.x + u.y, u.x + u.y + u.z, u.x + u.y + u.z + u.w);
-  return r;
+void placeFaults(inout Rift r) {
+  r.was = r.c - vec4(r.h.x, r.h.x + r.h.y, r.h.x + r.h.y + r.h.z, STRETCH);
+  vec4 u = r.h * r.e; r.now = r.was + vec4(u.x, u.x + u.y, u.x + u.y + u.z, u.x + u.y + u.z + u.w);
 }
-Rift rift(float side, float z) {
-  Rift r = half_(side, z), o = half_(-side, z);
-  float mine = dot(r.h, r.e), both_ = 0.5 * (mine + dot(o.h, o.e));
-  r.mid = mix(r.low, o.low, r.was.x / (r.was.x + o.was.x));
-  r.broad = both_ > 0.0 ? max(mine / both_, 0.1) * (1.0 + 0.533 * both_) : 1.0;
-  return r;
+Rift rift(float side, float row) {
+  Rift r; vec4 a = rowOf(side, 3, row), b = rowOf(side, 4, row);
+  r.c = rowOf(side, 0, row); r.h = rowOf(side, 1, row); r.e = slips(side); r.sunk = rowOf(side, 2, row); r.lean = vec4(a.xyz, 0.0); r.low = a.w; r.mid = b.x; r.broad = b.y;
+  placeFaults(r); return r;
 }
+float nowAt(Rift r, float d) { return uForm.y <= 0.0 ? d : d - dot(1.0 - r.e, clamp(d - r.c + r.h, vec4(0.0), r.h)); }          // the same as sofar() in 12
 
 float shoulder(Rift r, float d) { return r.sunk.w * exp(-max(d - r.c.w, 0.0) / 1.1); }
 // How far the rock at d has moved up or down with its block (x), and how far the ground there lies under the old land of that block:
@@ -446,7 +430,7 @@ float filled(Rift r, float d, float z, float b) {
 float settled(float d, float e) { return uAge.y * 0.17 * soft(0.0, 0.9, d) * soft(4.4, 2.0, d) + max(-0.64 - e, 0.0) * soft(3.8, 0.0, d); }
 `;
 
-// The land before the collision. H: final height, b: old height, r: how far the final land rises over its surroundings.
+// The land before the collision, RIFTED: the rift is long over (see F_SHAPE). H: final height, b: old height, r: how far the final land rises over its surroundings.
 const EARLY = `
 // rain cuts gullies into the slopes of the rift. d: the distance in the end, so that they stay where they are while the slope grows
 float worn(float side, float d, float z) {
@@ -455,37 +439,37 @@ float worn(float side, float d, float z) {
   float a = textureLod(uNoise, vec2(z * 0.11 + side * 0.31, d * 0.05), 1.0).b, b = textureLod(uNoise, vec2(z * 0.31, d * 0.15 + side * 0.2), 2.5).b;
   return d + w * (0.4 + 0.6 * uAge.x) * (0.22 * (a - 0.45) + 0.15 * (b - 0.45));
 }
-flat in vec4 vLakes;         // how high they stand
+uniform vec4 uLakeRows;      // the lakes' rows in the file
 float pooled = 0.0;          // 1: a lake
 // young: how much sand and mud lies on the old land here
-float riftY(float side, float d, float z, float b, float r, out float young) {
-  Rift k = rift(side, z); float n = worn(side, d, z), y = b + ground(k, n), f = filled(k, n, z, b);
+float riftY(Rift k, float side, float d, float z, float b, float r, out float young) {
+  float n = worn(side, d, z), y = b + ground(k, n), f = filled(k, n, z, b);
   // Level lakes at the foot of the great faults, with a low bank at the block's crest. When the sea comes they are full of sand
   if (n > k.c.z && n < k.c.w) {
     int i = (side < 0.0 ? 0 : 2) + (z < (side < 0.0 ? 0.0 : -3.9) ? 1 : 0);
-    float w = max(vLakes[i], uAge.y > 0.1 ? uSea.x + 0.012 : -9.0), bank = 0.15 * (k.was.w - k.was.z); f = mix(f, min(f, w - 0.08), soft(2.4, 1.7, abs(z - vec4(${LAKES.map((l) => l[1])})[i])));
+    float w = max(HILL + rowOf(side, 2, uLakeRows[i]).z - 0.08 - 0.3 * soft(0.75, 0.25, k.e.w), uAge.y > 0.1 ? uSea.x + 0.012 : -9.0), bank = 0.15 * (k.was.w - k.was.z); f = mix(f, min(f, w - 0.08), soft(2.4, 1.7, abs(z - vec4(${LAKES.map((l) => l[1])})[i])));
     if (w > max(f, y)) { pooled = n < k.c.z + bank || w - max(f, y) < 0.09 * textureLod(uNoise, vec2(d * 0.5, z * 0.3), 2.0).r - 0.02 ? 0.0 : 1.0; f = w + 0.01 - 0.01 * pooled; }
   }
   young = max(f - y, 0.0);
   return y + young + r * 0.22 * uAge.x * soft(k.c.w - 0.3, k.c.w + 0.25, d) * soft(5.2, 3.2, d);
 }
 
-float before(float side, float d, float z, float b, float r, out float young) {
+float before(Rift k_, float side, float d, float z, float b, float r, out float young) {
   float e = brink(side, z), bend = 0.0, near = d;
   if (side < 0.0 && uEdge.z + d < BEND) bend = slab(-uEdge.z - d).y - slab(-uEdge.z).y * (1.0 - ramp(0.0, BEND - uEdge.z, d));
   if (side < 0.0) d += uPlate.y;          // from the collision on the left coast comes to the seam and goes in under the other continent, with its shallow sea
   float rough = textureLod(uNoise, vec2(z, d) * 0.21 + side * 0.17, 0.0).r - 0.5;
-  float y = uAge.y < 1.0 ? riftY(side, d, z, b, r, young) : 0.0;
+  float y = RIFTED ? 0.0 : riftY(k_, side, d, z, b, r, young);
   // a quiet coast: steep foot, wide shallow shelf, low shore; the edges of the old rift stand behind it as hills
   float k = d + (0.13 * sin(z * 1.7 + side) + 0.12 * sin(z * 0.63 + side * 2.0) + 0.42 * rough) * soft(0.5, 1.6, d);
   float p = mix(e, -0.30, soft(0.05, 1.05, k));
   p = mix(p, -0.045, soft(0.7, 2.0, k));
   p = mix(p, b * mix(0.45, 1.0, soft(2.4, 4.4, d)) + uRift.x * (1.0 - ramp(2.5, 4.4, d)) * (1.0 + 1.9 * r), soft(1.85, 2.7, k));
   if (side < 0.0) p = mix(e, p, max(soft(0.0, 0.5, near), soft(0.1, 0.0, uPlate.y)));      // (the front of what lies over it)
-  y = mix(y, p, uAge.y);
+  y = RIFTED ? p : mix(y, p, uAge.y);
   if (near < 0.001 && uAge.w > 0.0) y = e;
-  if (uAge.y > 0.0) young = d < 3.2 ? max(y - b - ground(rift(side, z), d) + settled(d, edgeY(side, z)), 0.0) : 0.0;
-  if (side > 0.0 && uAge.z > 0.0) {
+  if (uAge.y > 0.0) young = d < 3.2 ? max(y - b - ground(k_, d) + settled(d, edgeY(side, z)), 0.0) : 0.0;
+  if (RIFTED && side > 0.0 && uAge.z > 0.0) {
     // the coast above the sinking plate: trench wall, narrow shelf, a high rim with volcanoes
     float a = mix(e, -0.62, ramp(0.0, 0.3, d)), w = uGrow.w;
     a = mix(a, -0.10, ramp(0.3, 0.8, k));
@@ -506,6 +490,42 @@ float before(float side, float d, float z, float b, float r, out float young) {
 }
 `;
 
+
+// The table itself: a row of the file per line, five places of four numbers for the left plate and five for the right one. The same sums stand in 10.
+const F_ROWS = HEAD + PLACE + RIFT + `
+out uvec4 o;
+vec4 pieces(float side, float z) { z -= FRONT; return sin(z * ${sided(0)} + ${sided(1)} + 0.5 * sin(0.6 * z + side)); }
+vec4 heaves(float side, float z) {
+  vec4 s = pieces(side, z), w = max(s + 0.95, 0.0); float first = 0.45 + 0.07 * s.x;
+  w *= (STRETCH - first) / (w.y + w.z + w.w); w.x = first; return w;
+}
+vec4 crests(float side, float z, vec4 h) {
+  vec4 at = (side < 0.0 ? vec4(${FAULTS[0]}) : vec4(${FAULTS[1]})) + vec4(${BOWS}) * pieces(side, z) + 0.018 * sin(3.1 * z + vec4(0.0, 2.0, 4.0, 6.0) + side);
+  at.z = max(at.z, at.y + 0.16); at.w = max(at.w, at.z + 0.24);
+  return at + vec4(h.x, h.x + h.y, h.x + h.y + h.z, STRETCH);
+}
+Rift half_(float side, float z) {
+  Rift r; r.h = heaves(side, z); r.c = crests(side, z, r.h); r.e = slips(side);
+  // (with no fault between them two blocks are one)
+  vec3 own = (side < 0.0 ? vec3(${LEANS[0]}) : vec3(${LEANS[1]})) * (1.0 + 0.25 * sin(z * vec3(0.93, 0.71, 0.55) + side * vec3(0.8, -0.9, 0.7) + vec3(3.2, 4.3, 5.1))) * r.e.yzw;
+  r.lean = vec4(0.0); for (int i = 2; i >= 0; i--) r.lean[i] = mix(r.lean[i + 1], own[i], soft(0.0, 0.2, r.h[i + 1]));
+  // the high shoulder first, then down, fault by fault: a block hangs on the one behind it
+  r.sunk.w = (0.18 + 0.10 * sin(z * 0.55 + side * 0.7 + 5.1)) * (0.35 + 0.65 * soft(0.0, 0.26, r.h.w)) * r.e.w;
+  for (int i = 3; i > 0; i--) {
+    float u = r.h[i] * r.e[i];
+    r.sunk[i - 1] = r.sunk[i] - slide(u, r.sunk[i]) + r.lean[i] * u + r.lean[i - 1] * (r.c[i] - r.h[i] - r.c[i - 1]);
+  }
+  float u = r.h.x * r.e.x; r.low = r.sunk.x - slide(u, r.sunk.x) + r.lean.x * u;
+  placeFaults(r); return r;
+}
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy); int k = at.x % 5; float side = at.x > 4 ? 1.0 : -1.0, z = texelFetch(uGrid, ivec2(at.y, 4), 0).x;
+  Rift r = half_(side, z), other = half_(-side, z);
+  float mine = dot(r.h, r.e), both_ = 0.5 * (mine + dot(other.h, other.e));
+  r.mid = mix(r.low, other.low, r.was.x / (r.was.x + other.was.x));
+  r.broad = both_ > 0.0 ? max(mine / both_, 0.1) * (1.0 + 0.533 * both_) : 1.0;
+  o = floatBitsToUint(k == 0 ? r.c : k == 1 ? r.h : k == 2 ? r.sunk : k == 3 ? vec4(r.lean.xyz, r.low) : vec4(r.mid, r.broad, 0.0, 0.0));
+}`;
 // Light: the sun and its shadow, the sky, the air behind the block.
 const LIGHT = `
 uniform sampler2DArrayShadow uShadow;
@@ -630,35 +650,24 @@ void main() {
 
 // The height of every point of the land now, and how thick young sand and mud lie on it (0..0.8 for 0..0.08, 1: a lake). Left plate in the columns up to
 // uSeam, right plate after it; X = 0 is there twice.
-const V_SHAPE = HEAD + PLACE + RIFT + `
-flat out vec4 vLakes;
-void main() {
-  const vec2 at[4] = vec2[4](${LAKES.map((l) => `vec2(${l})`)});
-  for (int i = 0; i < 4; i++) { Rift k = half_(at[i].x, at[i].y); vLakes[i] = HILL + k.sunk.z - 0.08 - 0.3 * soft(0.75, 0.25, k.e.w); }
-  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 1.0, 1.0);
-}`;
-const F_SHAPE = HEAD + PLACE + RIFT + EARLY + `
+// There are two of it. later: 0 while the continent is torn apart and its edges sink, 1 from then on, with the coast over the sinking plate and the mountains
+const F_SHAPE = (later) => HEAD + PLACE + RIFT + `const bool RIFTED = bool(${later});` + EARLY + `
 uniform usampler2D uHigh;    // final height, old height, how far the final land rises over its surroundings
+uniform bool uFirst;         // only the floors of the two calderas are asked for ...
+uniform sampler2D uFloors;   // ... which are here after that, left and right
 out vec4 o;
-// the ground without its volcanoes
-float point(float side, float d0, ivec2 at, float z, out float young) {
-  vec3 h = vec3(texelFetch(uHigh, at, 0).rgb) / 65535.0;
-  float d = away(side, d0), g = grown(d0), H = h.x * 4.0;
-  young = 0.0;
-  return g > 0.999 ? H : mix(before(side, d, z, h.y, h.z * 8.0 - 4.0, young), H, g);
-}
 void main() {
-  ivec2 at = ivec2(gl_FragCoord.xy);
-  int right = at.x > uSeam ? 1 : 0;
-  at.x -= right;
-  float side = right == 1 ? 1.0 : -1.0, d0 = abs(texelFetch(uGrid, ivec2(at.x, 3), 0).x), z = texelFetch(uGrid, ivec2(at.y, 4), 0).x;
-  float young, same, y = point(side, d0, at, z, young), hill = cones(vec2(plateX(side, away(side, d0), z), z));
-  if (sunk > 0.0) {
-    // the floor of a caldera and its lake are level: as high as the ground is on its side towards the sea, some columns on, where it is lowest
-    ivec2 c = ivec2(uTip[right == 1 ? OLDRIGHT : OLDLEFT].xy + 0.5) - (right == 1 ? ivec2(20, 0) : ivec2(-19, 0));
-    y = mix(y, point(side, abs(texelFetch(uGrid, ivec2(c.x, 3), 0).x), c, texelFetch(uGrid, ivec2(c.y, 4), 0).x, same), sunk);
-  }
-  o = vec4(packed(y + hill), max(min(young * 10.0, 0.8), pooled));
+  ivec2 at = ivec2(gl_FragCoord.xy); int right = at.x > uSeam ? 1 : 0; at.x -= right;
+  // The floor of a caldera and its lake are level: as high as the ground is on its side towards the sea, some columns on, where it is lowest.
+  if (uFirst) { right = at.x; at = ivec2(uTip[right == 1 ? OLDRIGHT : OLDLEFT].xy + 0.5) - (right == 1 ? ivec2(20, 0) : ivec2(-19, 0)); }
+  float side = right == 1 ? 1.0 : -1.0, d0 = abs(texelFetch(uGrid, ivec2(at.x, 3), 0).x), z = texelFetch(uGrid, ivec2(at.y, 4), 0).x, d = away(side, d0), g = grown(d0), young = 0.0;
+  Rift k = rift(side, float(at.y));
+  vec3 h = vec3(texelFetch(uHigh, at, 0).rgb) / 65535.0;
+  float y = h.x * 4.0;                             // the ground without its volcanoes
+  if (!RIFTED) y = before(k, side, d, z, h.y, h.z * 8.0 - 4.0, young);
+  else if (g < 0.999) y = mix(before(k, side, d, z, h.y, h.z * 8.0 - 4.0, young), y, g);
+  if (!uFirst) { float hill = cones(vec2(acrossX(side, nowAt(k, d), z), z)); y = mix(y, unpacked(texelFetch(uFloors, ivec2(right, 0), 0).rgb), sunk) + hill; }
+  o = vec4(packed(y), max(min(young * 10.0, 0.8), pooled));
 }`;
 
 // How the land slopes, as the world sees it, and its height again for a wider look around.
@@ -672,9 +681,9 @@ void main() {
   ivec3 i = clamp(at.x + ivec3(-1, 0, 1), first, last), j = clamp(at.y + ivec3(-1, 0, 1), 0, size.y);
   float side = right == 1 ? 1.0 : -1.0; vec3 d;
   for (int k = 0; k < 3; k++) d[k] = away(side, abs(texelFetch(uGrid, ivec2(i[k] - right, 3), 0).x));
-  float z = row(at.y), za = row(j.x), zb = row(j.z), run = plateX(side, d.z, z) - plateX(side, d.x, z);
+  float z = row(at.y), za = row(j.x), zb = row(j.z), now = float(at.y), run = plateX(side, d.z, z, now) - plateX(side, d.x, z, now);
   float sx = (height(ivec2(i.z, at.y)) - height(ivec2(i.x, at.y))) / (abs(run) < 0.0008 ? 9.0 : run);
-  float sz = (height(ivec2(at.x, j.z)) - height(ivec2(at.x, j.x)) - sx * (plateX(side, d.y, zb) - plateX(side, d.y, za))) / (zb - za);
+  float sz = (height(ivec2(at.x, j.z)) - height(ivec2(at.x, j.x)) - sx * (plateX(side, d.y, zb, float(j.z)) - plateX(side, d.y, za, float(j.x)))) / (zb - za);
   o = vec4(close2(vec2(sx, sz)), (height(at) - LOW) / SPAN, 1.0);
 }`;
 
@@ -689,17 +698,17 @@ vec4 toView(vec3 p) {
 }`;
 const V_LAND = HEAD + PLACE + RIFT + CAST + `
 uniform ivec4 uPart;         // right plate?, columns
-flat out float vS; centroid out vec3 vW; centroid out vec2 vT; centroid out vec4 vM;   // right plate?, place, column and row, then: X and Z in the finished mountains, how finished, X before the collision
+centroid out vec3 vW; centroid out vec2 vT; centroid out vec4 vM;   // place, column and row, then: X and Z in the finished mountains, how finished, X before the collision
 centroid out vec4 vF;        // distance from the plate's edge when the rift is done, and now, how thick young sand lies here (0..1), how far the rock has sunk
 void main() {
   vec4 c = texelFetch(uGrid, ivec2(gl_VertexID % uPart.y, uPart.x), 0), r = texelFetch(uGrid, ivec2(gl_VertexID / uPart.y, 2), 0);
-  vS = float(uPart.x);
-  float side = uPart.x == 1 ? 1.0 : -1.0, d0 = abs(c.x);
+  float right = float(uPart.x), side = right * 2.0 - 1.0, d0 = abs(c.x);
   vT = vec2(c.y, r.y);
-  vW = vec3(plateX(side, away(side, d0), r.x), tall(vec2(c.y + vS, r.y)), r.x);
+  Rift k = rift(side, r.y);
+  vW = vec3(acrossX(side, nowAt(k, away(side, d0)), r.x), tall(vec2(c.y + right, r.y)), r.x);
   float d = spread(side, d0, 1.0);
   vM = vec4(c.x, r.x, grown(d0), side * d);
-  vF = vec4(d, sofar(side, d, r.x), youth(vec2(c.y + vS, r.y)), uAge.x > 0.0 && uAge.y < 1.0 && d < 5.0 ? moved(rift(side, r.x), d).x * (1.0 - uAge.y) : 0.0);
+  vF = vec4(d, nowAt(k, d), youth(vec2(c.y + right, r.y)), uAge.x > 0.0 && uAge.y < 1.0 && d < 5.0 ? moved(k, d).x * (1.0 - uAge.y) : 0.0);
   gl_Position = toView(vW);
 }`;
 const F_NONE = `precision mediump float; void main() {}`;
@@ -725,6 +734,28 @@ float crustFoot(float u) { return -2.0 + 0.70 * soft(-0.4, 3.4, u) + 0.12 * soft
 // The suture: how high the seam between the plates lies, x from where it comes out at the ground. Steep above, then flatter, down to the Moho.
 float seamY(float x) { return x > -0.2 ? 1.55 - log(1.0 + x / 0.30) / 0.63 - 0.46 * soft(1.7, 3.3, x) : 3.294 - (x + 0.2) * 15.9; }
 `;
+// each: what else to do at every thrust (the cut face draws a line along it). i: which one, h: how high over it the place is, d: how far in from where it cut the old land
+const carrying = (each) => `Carried carried(vec2 q, float z${each && ", inout float line"}) {
+  Carried c; c.slice = 0; float thick = 1.0;          // thick: how much thicker it has been squeezed
+  // near the core all of it has been folded once more: no thrust and no bed there runs straight
+  q.x += soft(-3.2, 0.4, q.x) * soft(0.2, 0.9, uPush[3]) * (0.10 * sin(q.y * 4.6 + 1.3 * sin(q.x * 1.1 + z)) + 0.035 * sin(q.y * 11.0 + 2.0 * q.x));
+  for (int i = 0; i < 4; i++) {
+    float f = fault(i, q.x), h = q.y - f, d = q.x - CUTS[i];
+    ${each}
+    // close to a thrust the beds are dragged along or held back
+    if (h <= 0.0) { q.x += 0.25 * uPush[i] * exp(h / 0.07); q.y = fault(i, q.x) + h; break; }
+    if (i == 0) { thick = swell(q.x); h /= thick; }
+    q.x += uPush[i] * (1.0 - 0.25 * exp(-h / 0.07)); q.y = fault(i, q.x) + h; c.slice = i + 1;
+  }
+  if (c.slice > 0) {
+    // the slices are folded, each in its own way, and their folds lean forward; those of the crystalline core lie down
+    int i = c.slice - 1; float w = 5.0 - z, tilt = vec4(1.05, 0.70, 0.95, 0.46)[i], tight = vec4(4.6, 5.6, 6.6, 8.4)[i], h = q.y - fault(i, q.x);
+    vec2 e = vec2(-cos(tilt), sin(tilt)); float b = (q.x * e.y - q.y * e.x) * tight + 0.22 * w + 0.35 * sin(0.7 * w);
+    q -= e * vec4(0.07, 0.25, 0.12, 0.22)[i] * soft(0.02, 0.45, h) * soft(0.0, 0.4, uPush[i]) * (sin(b + vec4(0.4, 1.5, 0.9, 0.0)[i]) + 0.35 * sin(b * 2.3 + 1.7 * float(i)));
+  }
+  c.from = q;
+  return c;
+}`;
 // Rock: beds, folds and the great thrusts. The land and the cut face share them, so that a bed runs on from one to the other.
 const ROCK = `
 float shade(float i) { return fract(sin(i * 91.7) * 437.5); }
@@ -739,30 +770,8 @@ vec2 beds(float x) {
 struct Carried {
   vec2 from;           // where the rock was before
   int slice;           // how many thrusts have carried it (0: it lies where it always lay)
-  float swell;         // how much thicker it has been squeezed
-  vec4 off, lean, in_; // for each thrust: how high over it, how steep it is there, how far in from where it cut the old land
 };
-Carried carried(vec2 q, float z) {
-  Carried c; c.slice = 0; c.swell = 1.0; c.off = vec4(9.0); c.lean = c.in_ = vec4(0.0);
-  // near the core all of it has been folded once more: no thrust and no bed there runs straight
-  q.x += soft(-3.2, 0.4, q.x) * soft(0.2, 0.9, uPush[3]) * (0.10 * sin(q.y * 4.6 + 1.3 * sin(q.x * 1.1 + z)) + 0.035 * sin(q.y * 11.0 + 2.0 * q.x));
-  for (int i = 0; i < 4; i++) {
-    float f = fault(i, q.x), h = q.y - f, d = q.x - CUTS[i];
-    c.off[i] = h * c.swell; c.in_[i] = d; c.lean[i] = d < 0.0 ? 1.05 : 0.06 + 0.99 * (1.0 - (0.1 - 0.06 * d - f) / RAMPS[i]);
-    // close to a thrust the beds are dragged along or held back
-    if (h <= 0.0) { q.x += 0.25 * uPush[i] * exp(h / 0.07); q.y = fault(i, q.x) + h; break; }
-    if (i == 0) { c.swell = swell(q.x); h /= c.swell; }
-    q.x += uPush[i] * (1.0 - 0.25 * exp(-h / 0.07)); q.y = fault(i, q.x) + h; c.slice = i + 1;
-  }
-  if (c.slice > 0) {
-    // the slices are folded, each in its own way, and their folds lean forward; those of the crystalline core lie down
-    int i = c.slice - 1; float w = 5.0 - z, tilt = vec4(1.05, 0.70, 0.95, 0.46)[i], tight = vec4(4.6, 5.6, 6.6, 8.4)[i], h = q.y - fault(i, q.x);
-    vec2 e = vec2(-cos(tilt), sin(tilt)); float b = (q.x * e.y - q.y * e.x) * tight + 0.22 * w + 0.35 * sin(0.7 * w);
-    q -= e * vec4(0.07, 0.25, 0.12, 0.22)[i] * soft(0.02, 0.45, h) * soft(0.0, 0.4, uPush[i]) * (sin(b + vec4(0.4, 1.5, 0.9, 0.0)[i]) + 0.35 * sin(b * 2.3 + 1.7 * float(i)));
-  }
-  c.from = q;
-  return c;
-}
+${carrying("")}
 // The beds of the old shelf, from below: sandstone, two of slate, two of limestone, marl. The same six come again in every slice. k: 0 at their foot .. 1
 const vec3 SHELF[6] = vec3[6](#a3835a, #524e4a, #6d675d, #c9bfa4, #d8cfb5, #81766a);
 vec3 strata(float k) {
@@ -817,10 +826,14 @@ vec3 drowned(vec3 c, float w, float sun, vec2 at) {
 }
 `;
 
-// Paint for the land, every pixel by itself.
-const F_LAND = HEAD + PLACE + LIGHT + BUILT + ROCK + WET + FARMS + `
+// Paint for the land, every pixel by itself. There are two of it, so that no pixel pays for what is not there yet or no more:
+// late: 0 until the mountains begin to rise, with the young rift, 1 from then on, with the mountains, ice and farms
+const F_LAND = (late) => HEAD + PLACE + LIGHT + BUILT + ROCK + WET + FARMS + `
+const bool LATE = bool(${late});
 // (centroid: taken inside the triangle also where that covers only a corner of the pixel. The pixel's middle may lie far off on the other side of a ridge)
-flat in float vS; centroid in vec3 vW; centroid in vec2 vT; centroid in vec4 vM, vF;
+uniform ivec4 uPart;         // right plate?
+#define RIGHTHAND float(uPart.x)
+centroid in vec3 vW; centroid in vec2 vT; centroid in vec4 vM, vF;
 out vec4 o;
 // A pattern belongs to the ground: every block of the rift has its own part of the old land's map, and sand lies over all of them.
 float mark(float m) { return m + STRETCH * soft(0.0, 4.5, m); }
@@ -830,11 +843,14 @@ float drained = 0.0, rubble = 0.0, face = 1.0;          // 1: the old lakes have
 float rooted(float side, out float sand, out float pool) {
   sand = pool = 0.0;
   if (vF.x > 3.2) return mark(vF.x - STRETCH);
-  vec4 h = heaves(side, vM.y), c = crests(side, vM.y, h);
+  vec4 h = rowOf(side, 1, vT.y), c = rowOf(side, 0, vT.y);
   sand = soft(0.35, 0.60, vF.z + 0.5 * (texture(uNoise, vF.xy * vec2(1.1, 0.0) + vec2(0.0, vM.y * 1.1)).g - 0.5)) * soft(0.0, 0.1, vF.z);
-  pool = soft(0.84, 0.92, vF.z) * soft(0.25, 0.05, uAge.y);
-  vec4 e = slips(side), foot = c - h - vF.x; foot = clamp(1.0 - foot / 0.15, 0.0, 1.0) * step(-0.03, foot) * clamp(h * e * 6.0 - 0.5, 0.0, 1.0); rubble = most(foot) * soft(0.5, 0.0, uAge.y);
-  foot = c - vF.x; face = max(most(clamp(min(foot, h - foot) / 0.08 + 1.5, 0.0, 1.0) * clamp(h * e * 12.0 - 0.3, 0.0, 1.0)), uAge.y);
+  vec4 e = slips(side), foot = c - h - vF.x;
+  if (!LATE) {
+    pool = soft(0.84, 0.92, vF.z) * soft(0.25, 0.05, uAge.y);
+    foot = clamp(1.0 - foot / 0.15, 0.0, 1.0) * step(-0.03, foot) * clamp(h * e * 6.0 - 0.5, 0.0, 1.0); rubble = most(foot) * soft(0.5, 0.0, uAge.y);
+    foot = c - vF.x; face = max(most(clamp(min(foot, h - foot) / 0.08 + 1.5, 0.0, 1.0) * clamp(h * e * 12.0 - 0.3, 0.0, 1.0)), uAge.y);
+  }
   drained = soft(0.02, 0.25, e.w) * soft(c.w + 0.1, c.w - 0.1, vF.x);
   if (sand > 0.5) return vF.x < c.w ? mark(c.w - STRETCH) * vF.x / c.w : mark(vF.x - STRETCH);
   return mark(vF.y - dot(h * slips(side), step(c - h, vec4(vF.x))));
@@ -845,12 +861,12 @@ float share(float a, float b, vec4 x) { vec4 k = clamp((x - a) / (b - a), 0.0, 1
 const vec2 SPOTS[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(0.125, 0.375), vec2(-0.375, 0.125));      // four places in a pixel, none under or beside another
 void main() {
   vec3 p = vW, v = normalize(uCam.xyz - p);
-  float X = vM.x, g = vM.z, side = vS * 2.0 - 1.0, wet = uSea.x - p.y;
+  float X = vM.x, g = LATE ? vM.z : 0.0, side = RIGHTHAND * 2.0 - 1.0, wet = uSea.x - p.y;
   float sand, pool, own = side * rooted(side, sand, pool);
-  vec2 q = vec2(own, vM.y), uv = (vT + vec2(vS + 0.5, 0.5)) / uSize.xy, uh = (vT * 0.5 + 0.5) / uSize.zw;     // q belongs to the rock and moves with it
+  vec2 q = vec2(own, vM.y), uv = (vT + vec2(RIGHTHAND + 0.5, 0.5)) / uSize.xy, uh = (vT * 0.5 + 0.5) / uSize.zw;     // q belongs to the rock and moves with it
   vec4 more = texture(uSpread, uh);                       // water runs, loose ground, open sky, old lakes
   vec4 ka = vec4(0.0), kb = ka;
-  if (uGrow.x > 0.0) { ka = texture(uKindA, uh) * g; ka.r *= soft(0.6, 1.0, g); kb = texture(uKindB, uh) * g; }      // ice, sea floor, limestone, granite | meadow, moraine, old sheet, water
+  if (LATE) { ka = texture(uKindA, uh) * g; ka.r *= soft(0.6, 1.0, g); kb = texture(uKindB, uh) * g; }      // ice, sea floor, limestone, granite | meadow, moraine, old sheet, water
   // How the ground slopes. From afar one pixel holds several slopes, some with snow on them and some without. Asked at one place only it would answer now
   // the one, now the other while the model turns, and flicker. So four places in it are asked, and further down each of them decides for itself whether
   // it carries snow or shows its rock; the pixel gets the mean of the four. Close by, where they would all be the same, one is enough.
@@ -919,7 +935,7 @@ void main() {
   vec3 stone = uStone.rgb * (0.70 + 0.6 * mid);
   // In the mountains the walls show the same rock as the cut: the beds of the old shelf, folded and carried up in slices, and banded gneiss.
   float x = X < 0.0 ? -away(-1.0, -X) : away(1.0, X), u = LEFT * uForm.x + x - wander(vM.y), up_ = -1.0, line_ = yr * 26.0 + a.r * 5.0; bool home = u < LEFT * uForm.x;
-  if (g > 0.0 && bare > 0.0 && home) {
+  if (LATE && g > 0.0 && bare > 0.0 && home) {
     Carried t = carried(vec2(u, p.y - lowered(u, x - uEdge.z)), vM.y);
     float foot = footing(t.from.x), k = (t.from.y - foot) / (shelf(t.from.x) - foot);
     if (t.slice < 4) up_ = k;
@@ -930,35 +946,37 @@ void main() {
     float k = 0.35 + (0.12 + 0.36 * b.b) * bed.x + 0.6 * (mid - 0.5);
     vec3 slate = mix(mix(#48433e, #827970, k), mix(#43464b, #888989, k), soft(0.20, 0.62, a.r)) * mix(0.74, 1.0, soft(0.35, 1.0, p.y + (b.r - 0.5) * 0.3));      // darker low down, with moss and lichen
     if (up_ > 0.0) { vec3 bright = strata(up_ + (b.r - 0.5) * 0.10); slate = mix(slate, mix(vec3(dot(bright, vec3(0.3, 0.5, 0.2))), bright, 0.65) * (0.55 + 0.6 * mid), 0.55 * soft(0.0, 0.05, up_)); }      // (weathered)
-    float show = mix(1.0 - 0.75 * uAge.z * vS, 0.5, g);
+    float show = mix(1.0 - 0.75 * uAge.z * RIGHTHAND, 0.5, g);
     stone = mix(stone * (1.0 + 0.5 * (bed.x - 0.5) * show), slate, g) * (1.0 - 0.35 * show * bed.y);
     form.y += 0.33 * show * (bed.x - 0.5) * bare;
   } else stone = mix(#565350, #86817c, mid);
   // the young faults show the rock of the cut: beds of the old land, under them gneiss in bands
-  float fresh = vF.x < 3.2 ? (1.0 - uAge.y) * (1.0 - g) : 0.0;
+  float fresh = LATE || vF.x > 3.2 ? 0.0 : 1.0 - uAge.y;
   if (fresh > 0.0) {
     float x = (yr - 0.135) / 0.034 + (b.r - 0.5) * 0.7; vec2 k = beds(x + 21.0);
     float band = texture(uNoise, vec2(q.y * 0.045 + 0.2, (yr * 1.45 + (a.r - 0.5) * 0.28 + (b.r - 0.5) * 0.12) * 0.62)).g;
     vec3 old_ = mix(mix(#5d5244, #a48f70, soft(0.0, 0.6, k.x)), #cfc09c, soft(0.55, 1.0, k.x)) * (1.0 - 0.45 * k.y);
     stone = mix(stone, mix(mix(#5b5048, #a59686, soft(0.1, 0.9, band)), old_, soft(-0.5, 0.5, x / max(fwidth(x), 0.2))) * (0.78 + 0.44 * fine), fresh);
   }
-  stone = mix(stone, mix(#857872, #c0b0a6, fine), edge(ka.a, a.g));
-  // old ocean floor: serpentine, grey-green, and brown as rust where it has weathered
-  stone = mix(stone, mix(mix(#2c3230, #6a736c, fine), mix(#3f3730, #7d6c5e, fine), soft(0.46, 0.64, 0.6 * a.g + 0.4 * b.b)), edge(ka.g, b.g));
-  stone = mix(stone, mix(#968f82, #cdc5b3, fine) * (0.80 + 0.40 * bed.x), edge(ka.b, b.g) * 0.92);
-  stone = mix(stone, mix(#2b2826, #57504a, fine), edge(kb.b, b.g));
+  if (LATE) {
+    stone = mix(stone, mix(#857872, #c0b0a6, fine), edge(ka.a, a.g));
+    // old ocean floor: serpentine, grey-green, and brown as rust where it has weathered
+    stone = mix(stone, mix(mix(#2c3230, #6a736c, fine), mix(#3f3730, #7d6c5e, fine), soft(0.46, 0.64, 0.6 * a.g + 0.4 * b.b)), edge(ka.g, b.g));
+    stone = mix(stone, mix(#968f82, #cdc5b3, fine) * (0.80 + 0.40 * bed.x), edge(ka.b, b.g) * 0.92);
+    stone = mix(stone, mix(#2b2826, #57504a, fine), edge(kb.b, b.g));
+  }
   c = mix(c, stone * (0.74 + 1.05 * crack * (1.0 - 0.5 * fresh)), bare); rough = mix(rough, 1.0, bare);
   rubble *= soft(0.35, 0.75, rubble + 0.9 * (a.g - 0.5) + 0.7 * (fine - 0.5)) * (1.0 - pool); c = mix(c, mix(#75675a, #b3a28b, e.g), rubble * 0.6); rough = mix(rough, 0.6, rubble);          // loose stones
   // scree and gravel under the cliffs, the wall of stones along the ice, the meadow
-  float loose = edge(more.y * 1.6, fine) * g * soft(0.36, 0.22, steep) * soft(0.30, 0.95, p.y + (a.r - 0.5) * 0.6 - 0.3 * (damp - 0.5)), wall = edge(kb.g, fine);
-  vec2 mild = uGrow.x > 0.0 ? textureLod(uKindB, uh, 1.4).ra * g : vec2(0.0);           // the meadow and the water with softer borders
-  float mead = uRift.w * soft(0.40, 0.60, mild.x + (b.r - 0.5) * 0.45 + (fine - 0.5) * 0.25);          // (forest, until people come and clear it)
+  float loose = edge(more.y * 1.6, fine) * g * soft(0.36, 0.22, steep) * soft(0.30, 0.95, p.y + (a.r - 0.5) * 0.6 - 0.3 * (damp - 0.5)), wall = LATE ? edge(kb.g, fine) : 0.0;
+  vec2 mild = LATE ? textureLod(uKindB, uh, 1.4).ra * g : vec2(0.0);           // the meadow and the water with softer borders
+  float mead = !LATE ? 0.0 : uRift.w * soft(0.40, 0.60, mild.x + (b.r - 0.5) * 0.45 + (fine - 0.5) * 0.25);          // (forest, until people come and clear it)
   c = mix(c, mix(#5d5954, #8b857b, fine), loose * 0.8);
   c = mix(c, mix(#66635e, #8f8a82, fine), wall); rough = max(rough, 0.8 * wall);
   // gravel along the rivers
   float stream = mix(kb.a, mild.y, 0.45);
   c = mix(c, mix(#5f5c56, #9a958b, fine), soft(0.10, 0.40, stream + (fine - 0.5) * 0.16 + (a.b - 0.4) * 0.10) * (1.0 - mead * 0.4));
-  if (uRift.w + mead > 0.0 && g > 0.0) {
+  if (LATE && uRift.w + mead > 0.0 && g > 0.0) {
     vec4 made = farmed(vM.xy, mx, my, fine, b.r, mead);
     c = c * (1.0 - made.a) + made.rgb; rough = mix(rough, 0.08, made.a); calm *= 1.0 - made.a;
   }
@@ -967,11 +985,11 @@ void main() {
   float shore = max(soft(uSea.x + 0.050, uSea.x + 0.018, p.y + (fine - 0.5) * 0.045) * uGndA.w, soft(0.0, 0.03, wet) * 0.8);
   c = mix(c, mix(#c9b48c, #5d6d66, soft(0.0, 0.42, wet)) * (0.86 + 0.28 * fine), shore);
   // what has just come up out of the sea is bare mud
-  c = mix(c, mix(#5f5747, #85795f, fine), (vS > 0.5 ? uGrow.w * soft(1.35, 1.0, abs(X)) : soft(0.05, 0.4, uPlate.y) * soft(2.5, 2.1, uPlate.y - x)) * soft(0.75, 0.25, g) * 0.9);
+  c = mix(c, mix(#5f5747, #85795f, fine), (RIGHTHAND > 0.5 ? uGrow.w * soft(1.35, 1.0, abs(X)) : soft(0.05, 0.4, uPlate.y) * soft(2.5, 2.1, uPlate.y - x)) * soft(0.75, 0.25, g) * 0.9);
   rough = mix(rough, 0.15, shore);
 
   // the first lava of the new sea runs out over the edge of the old land
-  if (vF.x < 0.4 && uGrow.z > 0.0 && uAge.y < 1.0) {
+  if (!LATE && vF.x < 0.4 && uGrow.z > 0.0 && uAge.y < 1.0) {
     float k = uGrow.z * (0.34 * soft(0.38, 0.72, texture(uNoise, vec2(vF.x * 0.5 + side * 0.4, vM.y * 0.37)).r) + 0.10 * (b.g - 0.5)) + 0.06 * uGrow.z - 0.03 - vF.x;
     k = soft(-1.0, 1.0, k / max(fwidth(k), 0.012)) * soft(1.0, 0.45, uAge.y) * soft(-0.30, -0.40, p.y + 0.1 * (b.g - 0.5)); c = mix(c, mix(#1f2325, #5a5c59, 0.6 * fine + 0.5 * crack), k); rough = mix(rough, 1.0, k);
   }
@@ -1000,10 +1018,10 @@ void main() {
   float hold = mix(0.24, 0.60, soft(0.0, 1.0, up)) + 0.10 * hollow - 0.55 * (1.0 - alp) * soft(0.15, 0.80, -hollow) - 0.05 * n0.z - mix(0.12, 0.45, alp) * (crack - 0.05) + alp * (1.1 * (flute - 0.38));
   float snow = soft(-0.05, 0.12, up + (fine - 0.5) * 0.22) * share(hold + 0.05, hold - 0.05, steeps + (fine - 0.5) * 0.15);
   snow = max(snow, uAge.z * (1.0 - g) * soft(0.44, 0.60, high + (fine - 0.5) * 0.35 + 0.35 * hollow - crack * 0.25) * 0.92);
-  snow *= (1.0 - mead) * (1.0 - 0.75 * edge(ka.g, b.g) * soft(1.0, 0.5, up)) * soft(0.0, 0.03, -wet);
+  snow *= (1.0 - mead) * (LATE ? 1.0 - 0.75 * edge(ka.g, b.g) * soft(1.0, 0.5, up) : 1.0) * soft(0.0, 0.03, -wet);
 
   // ice: blue in the cracks that open across the flow
-  float ice = edge(ka.r, fine);
+  float ice = LATE ? edge(ka.r, fine) : 0.0;
   if (ice > 0.0) {
     float y = textureLod(uSkin, uv, 3.0).b * SPAN * 34.0 + 1.6 * b.r + 0.9 * e.r;
     float split = soft(0.62, 0.95, abs(fract(y) - 0.5) * 2.0) * soft(0.9, 0.3, fwidth(y)) * soft(0.35, 0.6, b.g);
@@ -1019,7 +1037,7 @@ void main() {
   if (dot(n0, uSun.xyz) > -0.05 || wet > 0.0) lit = softened(sunlit(p, n0), wet) * clouds(p);        // (dry ground that looks away from the sun gets none)
   lit *= 1.0 - 0.72 * calm;          // little sun gets down between the trees
   vec3 sun = uSunC.rgb * lit, sky = open * (dome(n) + uDusk.rgb * max(0.35 + 0.65 * dot(n.xz, uTexel.zw), 0.0) + uSkyA.rgb * 0.22 * max(dot(n, v), 0.0));
-  if (vF.x < 3.2) sky += uSunC.rgb * #c8a584 * 0.36 * (1.0 - uAge.y) * (max(-side * n.x, 0.0) * soft(0.0, 0.3, side * uSun.x) + 0.35 * (1.0 - lit) * soft(0.05, 0.3, steep));        // the sunny side of the rift lights up the one in shade
+  if (!LATE && vF.x < 3.2) sky += uSunC.rgb * #c8a584 * 0.36 * (1.0 - uAge.y) * (max(-side * n.x, 0.0) * soft(0.0, 0.3, side * uSun.x) + 0.35 * (1.0 - lit) * soft(0.05, 0.3, steep));        // the sunny side of the rift lights up the one in shade
   vec3 seen = c * (sun * mix(max(dot(n, uSun.xyz), 0.0) * soft(-0.05, 0.12, dot(n0, uSun.xyz)), high_, soft(0.0, 0.15, wet)) + sky);
 
   // lakes and rivers hold the light of the air above them, young lakes and those below ice are milky with mud
@@ -1140,7 +1158,7 @@ float later(float d, float y) {
 float placeOn(float side, float d) { return d + (side < 0.0 ? LEFT : RIGHT) * (1.0 - uForm.x); }
 // X, z: as in the finished mountains, hb: final and old height
 void layers(float side, float x, float d, float X, float z, vec2 hb, float top, float g, Rift k, out float y[6]) {
-  float b = hb.y, e = edgeY(side, z), w = placeOn(side, d), n = sofar(side, w, z);
+  float b = hb.y, e = edgeY(side, z), w = placeOn(side, d), n = nowAt(k, w);
   float deep = e - 0.33, foot = deep - stiff(edgeQ(side, z));
   // What is pulled out gets thinner by as much as it gets longer, so there is as much crust as before: the deep crust and the stiff mantle
   // are drawn out smoothly, most in the middle, under the blocks. Their lower sides rise and hot mantle fills the room.
@@ -1197,76 +1215,85 @@ void corner(out int i, out int row, out float v) {
 }
 `;
 
-const V_CUT = HEAD + PLACE + RIFT + LAYERS + QUADS + `
-// uPart: 0 front, 1 back, 2 outer end | right plate? | quads across | last column (of an end) or last row (of the back)
-// out: which layer, place, then: way down through the layer times its thickness, the thickness, surface, ground without volcanoes,
-// (8 more: sea floor), then: X in the finished mountains, distance from the edge (below 0; on the sea floor 1 + past the trench), along the old land, how finished,
-// then: the surface of the old crust without its steps, its thickness; for the rift see CUTRIFT, for the left plate under the right one CUTBELT
-flat out float vB; out vec3 vW; out vec4 vL; out vec4 vM; out vec2 vO;
-out vec4 vR; out vec4 vI; flat out vec2 vN; flat out vec4 vC; flat out vec4 vD; flat out vec4 vS; flat out vec4 vT; flat out vec4 vE;
+/* The corners of the cut faces. They are worked out only when the time has moved, and kept in a table: every program that paints on the cut looks them up there (see V_FACE),
+   so the long sums stand in two programs only. A corner takes six places of four numbers, one above the other: where it is and which layer | way down through
+   the layer times its thickness, the thickness, surface, ground without volcanoes | X in the finished mountains, distance from the edge (below 0; on the sea floor 1 + past the
+   trench), along the old land, how finished | the old crust's surface without its steps, its thickness | for the rift, see CUTRIFT | for the left plate under the right one, see CUTBELT.
+   Each of the five layers has a line of corners along its upper side and one along its lower side; then come six places with the numbers of the rift at this face, see CUTRIFT. */
+const LINES = 66;
+const CORNERS = `
+out uvec4 o;
+int i, band, place_; float v;            // which corner along the face, which layer, which of the six places, 0 upper side, 1 lower side
+bool faults;                             // the numbers of the rift are asked for
+void corner(int from) {
+  int line = int(gl_FragCoord.y) - from; i = int(gl_FragCoord.x);
+  faults = line > 59; place_ = line % 6; band = faults ? 0 : line / 12; v = !faults && line % 12 > 5 ? 1.0 : 0.0;
+}
+void keep(vec4 a, vec4 b, vec4 c, vec4 d, vec4 e, vec4 f) { o = floatBitsToUint(place_ == 0 ? a : place_ == 1 ? b : place_ == 2 ? c : place_ == 3 ? d : place_ == 4 ? e : f); }
+void keep(Rift r) { keep(r.now, r.was, r.sunk, vec4(r.lean.xyz, r.low), r.e, vec4(r.mid, r.broad, 0.0, 0.0)); }
+`;
+const F_CORNERS = HEAD + PLACE + RIFT + LAYERS + CORNERS + `
+uniform ivec4 uPart;         // 0 front, 1 back, 2 outer end | right plate? | its first line in the table | last column (of an end) or last row (of the back)
 void main() {
-  int i, band; float v; corner(i, band, v);
+  corner(uPart.z);
   vec4 c = texelFetch(uGrid, ivec2(uPart.x == 2 ? uPart.w : i, uPart.y), 0), r = texelFetch(uGrid, ivec2(uPart.x == 2 ? i : uPart.x * uPart.w, 2), 0);
   float side = uPart.y == 1 ? 1.0 : -1.0, X = c.x, z = r.x, d = away(side, abs(X)), g = grown(abs(X)), y[6];
-  vec3 at = vec3(plateX(side, d, z), tall(vec2(c.y + float(uPart.y), r.y)), z);
+  Rift k = rift(side, r.y);
+  if (faults) { keep(k); return; }
+  vec3 at = vec3(acrossX(side, nowAt(k, d), z), tall(vec2(c.y + float(uPart.y), r.y)), z);
   float hill = cones(at.xz), ground = at.y - hill;
-  vec2 hb = both(vec2(c.y, r.y)); Rift k = rift(side, z);
+  vec2 hb = both(vec2(c.y, r.y));
   layers(side, at.x, d, X, z, hb, ground, g, k, y);
   y[0] = at.y;
-  float into = 0.0, deep_ = max(y[band] - y[band + 1], 1e-4);
+  float into = 0.0, above = y[band], below = y[band + 1], here = mix(above, below, v);
   if (band == 4) { at.y = mix(behind + min(0.3, 0.5 * (y[0] - behind)) * mix(1.0, soft(0.0, 0.6, d), uAge.z), y[5], v); into = 0.18; }     // hot mantle, a little behind the rest
   else {
     // the left plate leans on its way down; from the collision on its crust, where every pixel asks which rock it is, stands upright
-    float deep = y[0] - mix(y[band], y[band + 1], v), a = side < 0.0 ? lean(-uEdge.z - d, (deep - y[0] + y[3]) / (y[3] - y[4])) * uSea.w : 0.0, crust = min(deep, y[0] - y[3]) * soft(0.0, 0.1, uPlate.y);
+    float deep = y[0] - here, a = side < 0.0 ? lean(-uEdge.z - d, (deep - y[0] + y[3]) / (y[3] - y[4])) * uSea.w : 0.0, crust = min(deep, y[0] - y[3]) * soft(0.0, 0.1, uPlate.y);
     at.x -= sin(a) * (deep - crust); at.y += 0.002 - crust - cos(a) * (deep - crust);          // a hair over the edge of the land, so that no light comes through
   }
   if (uPart.x == 2) at.x -= side * into; else at.z += uPart.x == 0 ? -into : into;
   // (a bed laid on the old land has pressed the crust under it together, less and less down to the Moho)
   // (and the coast over the sinking plate has risen with all its old blocks and beds since)
   float w = placeOn(side, d), quiet = mix(mix(mix(edgeY(side, z), -0.30, soft(0.05, 1.05, d)), -0.045, soft(0.7, 2.0, d)), hb.y * mix(0.45, 1.0, soft(2.4, 4.4, d)), soft(1.85, 2.7, d));
-  float here = mix(y[band], y[band + 1], v), flat_ = here + since + laid * ramp(y[3], y[0] - laid, here) - (side > 0.0 ? uAge.z * (ground - quiet) * ramp(y[3], ground, here) : 0.0), bed = later(w, flat_);
+  float flat_ = here + since + laid * ramp(y[3], y[0] - laid, here) - (side > 0.0 ? uAge.z * (ground - quiet) * ramp(y[3], ground, here) : 0.0), bed = later(w, flat_), deep_ = max(above - below, 1e-4);
   if (side < 0.0) bed = mix(bed * 6.0 / 7.0, 6.0 * (flat_ - hb.y) / max(y[0] + since + laid - hb.y, 0.05), soft(2.2, 3.4, w));
-  vB = float(band); vW = at; vO = vec2(even, thick); vN = vec2(k.mid, k.broad);
-  vL = vec4(v * deep_, deep_, y[0], ground);
-  vM = vec4(X, -d, uPart.x == 2 ? z : side * (w - STRETCH * soft(0.0, 4.0, w)), g);
-  vR = vec4(sofar(side, w, z), flat_, hb.y, bed); vI = vec4(under.seam, under.bent, under.at, under.pile);
-  if (side > 0.0 && under.at < LEFT) { k = rift(-1.0, z); vN = vec2(k.mid, k.broad); }          // (here it is the left plate's blocks that are asked for)
-  vC = k.now; vD = k.was; vS = k.sunk; vT = vec4(k.lean.xyz, k.low); vE = k.e;
-  gl_Position = uVP * vec4(at, 1.0);
+  keep(vec4(at, band), vec4(v * deep_, deep_, y[0], ground), vec4(X, -d, uPart.x == 2 ? z : side * (w - STRETCH * soft(0.0, 4.0, w)), g), vec4(even, thick, 0.0, 0.0),
+    vec4(nowAt(k, w), flat_, hb.y, bed), vec4(under.seam, under.bent, under.at, under.pile));
 }`;
 
-const V_SEACUT = HEAD + PLACE + RIFT + LAYERS + QUADS + `
-// uPart: 0 front, 1 back | right half? | quads across
-flat out float vB; out vec3 vW; out vec4 vL; out vec4 vM; out vec2 vO;
-out vec4 vR; out vec4 vI; flat out vec2 vN; flat out vec4 vC; flat out vec4 vD; flat out vec4 vS; flat out vec4 vT; flat out vec4 vE;
+const F_SEACORNERS = HEAD + PLACE + RIFT + LAYERS + CORNERS + `
+uniform ivec4 uPart;         // 0 front, 1 back | right half? | its first line in the table | how many columns lie before the sea floor begins
+uniform int uAcross;         // all of them
 void main() {
-  int i, band; float v; corner(i, band, v);
-  float right = float(uPart.y), z = uPart.x == 0 ? FRONT : BACK, into = 0.02, n = float(uPart.z), row = uPart.x == 0 ? uSize.y - 1.0 : 0.0;
+  corner(uPart.z);
+  float right = float(uPart.y), z = uPart.x == 0 ? FRONT : BACK, into = 0.02, n = float(uAcross), row = uPart.x == 0 ? uSize.y - 1.0 : 0.0;
+  Rift r = rift(right * 2.0 - 1.0, row);
+  if (faults) { keep(r); return; }
   if (band > 1) band++;                                          // no lower crust under the sea
   // Before the sea floor begins (m < 0) there are some columns more. Left: the old land's edge, which comes after the sea floor and goes down with it.
-  // Right: the pointed end of the stiff mantle, along the slope where the plates came apart.
-  float more = right > 0.5 ? (uSea.z > 0.0 ? TAIL : 0.0) : uPlate.y, first = ceil(n * more / (more + uMore.x)), m = more * (min(float(i) / max(first, 1.0), 1.0) - 1.0);
-  bool old = float(gl_VertexID / 6 % uPart.z) < first, home = old && right < 0.5;
+  // Right: the pointed end of the stiff mantle, along the slope where the plates came apart. (Where they meet the sea floor there are two corners, one for each side.)
+  bool old = i <= uPart.w, home = old && right < 0.5; if (!old) i--;
+  float more = right > 0.5 ? (uSea.z > 0.0 ? TAIL : 0.0) : uPlate.y, first = float(uPart.w), m = more * (min(float(i) / max(first, 1.0), 1.0) - 1.0);
   Sea p = sea(max(float(i) - first, 0.0) / (n - first), right, z, row);
-  float s = p.s + uPlate.y + (right > 0.5 ? -m : m), u = LEFT + m, steep = slab(s).z, y1 = 0.015 + (0.09 * soft(0.0, 4.0, p.q) + 0.05 * soft(0.6, 0.0, p.m)) * soft(0.0, 0.25, p.m);
+  float s = p.s + uPlate.y + (right > 0.5 ? -m : m), u = LEFT + m; vec3 plate = slab(s);
+  float steep = plate.z, on = s < -BEND ? s : plate.x, y1 = 0.015 + (0.09 * soft(0.0, 4.0, p.q) + 0.05 * soft(0.6, 0.0, p.m)) * soft(0.0, 0.25, p.m);
   // c, k: how thick the crust and the stiff mantle are
-  float now = home ? 1.0 : soft(0.0, 0.1, uPlate.y), c = 0.33 * mix(1.0, 1.0 / cos(steep), now), k = stiff(p.q);
+  float now = home ? 1.0 : soft(0.0, 0.1, uPlate.y), c = 0.33 * mix(1.0, 1.0 / cos(steep), now), k = stiff(p.q), top = shelf(u), sag = lowered(u, s);
   vec4 end = tip();
-  vec3 at = vec3(uEdge.y + wave(z) + along(s) + end.z, floorY(p.q, s) + slab(s).y + end.w, z);
-  if (home) { at.xy = vec2(uEdge.y + wave(z) + mix(s, along(s), uSea.w), shelf(u) + lowered(u, s)); c = shelf(u) - crustFoot(u); k = keel(u); steep *= uSea.w; y1 = 0.0; }
-  else if (right > 0.5 && uSea.z > 0.0) { k += c; c *= mix(1.0, soft(0.0, 0.35, p.m), min(4.0 * uSea.y, 1.0)) * (old ? 0.0 : 1.0); k = max(mix(k + min(slab(s).y, 0.0), min(k, m + p.m + TAIL), uSea.y) - c, 0.0); y1 = min(y1, c); }
+  vec3 at = vec3(uEdge.y + wave(z) + on + end.z, floorY(p.q, s) + plate.y + end.w, z);
+  if (home) { at.xy = vec2(uEdge.y + wave(z) + mix(s, on, uSea.w), top + sag); c = top - crustFoot(u); k = keel(u); steep *= uSea.w; y1 = 0.0; }
+  else if (right > 0.5 && uSea.z > 0.0) { k += c; c *= mix(1.0, soft(0.0, 0.35, p.m), min(4.0 * uSea.y, 1.0)) * (old ? 0.0 : 1.0); k = max(mix(k + min(plate.y, 0.0), min(k, m + p.m + TAIL), uSea.y) - c, 0.0); y1 = min(y1, c); }
   // mud lies between it and the bottom of the sea
   float up = 0.0;
-  if (s < 0.3) { float bottom = sea((s + uEdge.z) / (uMore.x + offs(z)), 0.0, z, row).at.y, open_ = ramp(0.3, 0.0, s); if (right > 0.5) bottom = p.at.y; at.y -= max(at.y - bottom, 0.0) * open_; up = max(bottom - at.y, 0.0) * open_; }
+  if (s < 0.3) { float bottom = right > 0.5 ? p.at.y : sea((s + uEdge.z) / (uMore.x + offs(z)), 0.0, z, row).at.y, open_ = ramp(0.3, 0.0, s); at.y -= max(at.y - bottom, 0.0) * open_; up = max(bottom - at.y, 0.0) * open_; }
   // where it tears off later, the sinking plate gets thin first
   float torn = m + p.m - 0.55, thin_ = 1.0 - (right > 0.5 ? 0.0 : soft(0.0, 0.22, uMore.w) * exp(-torn * torn * (torn < 0.0 ? 9.0 : 0.15)));
   float from = band == 0 ? -up : band == 1 ? y1 : c, to = band == 0 ? y1 : band == 1 ? c : c + k, deep = mix(0.2 * (c + k), mix(from, to, v), thin_);
   if (home && band < 3 && s > 0.3 && m < -0.4) deep = c;            // (this far in the cut of the other continent hides it: nothing to paint)
   if (band == 4) {
     k += c; at.y += min(0.3, 0.5 * k) - k + (k - 0.35) * soft(-1.4, -0.2, s);         // up behind the plate that starts to sink, to fill the wedge at its end
-    if (s > 0.0) {   // no own mantle past the trench: close up against the right-hand land's
-      at.xy = vec2(uEdge.y + slab(0.0).x + wave(z), floorY(p.q, 0.0) + slab(0.0).y - 0.30);
-    }
+    if (s > 0.0) { vec3 edge = slab(0.0); at.xy = vec2(uEdge.y + edge.x + wave(z), floorY(p.q, 0.0) + edge.y - 0.30); }   // no own mantle past the trench: close up against the right-hand land's
     at.y = mix(at.y, uRift.y - 0.02, v); into = 0.18;
   } else {
     // (the pointed end stands upright at first, and leans over as the plate bends)
@@ -1280,24 +1307,30 @@ void main() {
   if (right < 0.5 && band == 3) at.x += 1.7 * clamp((deep - c) / max(k, 0.01), 0.0, 1.0) * soft(0.0, 0.2, uMore.w) * soft(-1.2, 0.0, m) * soft(0.75, 0.35, m + p.m);
   if (i == 0) at.x += (right - 0.5) * mix(0.03, 0.20, soft(1.5, 2.6, uEdge.z));   // tucked in behind the land
   at.z = z + (uPart.x == 0 ? -into : into);
-  Rift r = rift(right * 2.0 - 1.0, z);
-  vB = float(band) + (home ? 0.0 : 8.0); vW = at; vN = vec2(r.mid, r.broad);
-  vO = vec2(HILL + r.mid - max(edgeY(right * 2.0 - 1.0, z), -0.64), (HILL + 2.0) * (1.0 - (r.now.w - r.was.w) / r.broad));       // the continent's crust at its edge, seen from the sea floor there
-  vR = home ? vec4(-m, -deep, HILL, 0.0) : vec4(0.0, -deep, 0.0, 0.0); vI = home ? vec4(shelf(u) + lowered(u, s), lowered(u, s), u, -9.0) : vec4(0.0);      // (the rock goes down with its plate)
-  vC = r.now; vD = r.was; vS = r.sunk; vT = vec4(r.lean.xyz, r.low); vE = r.e;
-  vL = vec4(v * (to - from), max(to - from, 1e-4), home ? 9.0 : p.at.y, 0.0);
-  vM = home ? vec4(-1e-3, s + uEdge.z, u - LEFT, 0.0) : vec4(p.q, 1.0 + s, right > 0.5 ? -p.m - m : p.m, 0.0);          // (the land's own count goes on here)
-  gl_Position = uVP * vec4(at, 1.0);
+  keep(vec4(at, float(band) + (home ? 0.0 : 8.0)), vec4(v * (to - from), max(to - from, 1e-4), home ? 9.0 : p.at.y, 0.0),
+    home ? vec4(-1e-3, s + uEdge.z, u - LEFT, 0.0) : vec4(p.q, 1.0 + s, right > 0.5 ? -p.m - m : p.m, 0.0),          // (the land's own count goes on here)
+    vec4(HILL + r.mid - max(edgeY(right * 2.0 - 1.0, z), -0.64), (HILL + 2.0) * (1.0 - (r.now.w - r.was.w) / r.broad), 0.0, 0.0),       // the continent's crust at its edge, seen from the sea floor there
+    home ? vec4(-m, -deep, HILL, 0.0) : vec4(0.0, -deep, 0.0, 0.0), home ? vec4(top + sag, sag, u, -9.0) : vec4(0.0));      // (the rock goes down with its plate)
 }`;
 
+// A cut face, put together from the table: six corners a quad, counted by the vertex number alone.
+const V_FACE = HEAD + `
+uniform highp usampler2D uTable;
+uniform ivec4 uPart;         // first line in the table | quads across | first column | first layer
+invariant gl_Position;       // (several programs paint the same face)
+out vec4 vP, vL, vM, vO, vR, vI;
+vec4 kept(int i, int line) { return uintBitsToFloat(texelFetch(uTable, ivec2(i, line), 0)); }
+void main() {
+  int q = gl_VertexID / 6, k = gl_VertexID % 6, i = uPart.z + q % uPart.y + (k == 1 || k == 2 || k == 4 ? 1 : 0), line = uPart.x + (uPart.w + q / uPart.y) * 12 + (k == 2 || k == 4 || k == 5 ? 6 : 0);
+  vP = kept(i, line); vL = kept(i, line + 1); vM = kept(i, line + 2); vO = kept(i, line + 3); vR = kept(i, line + 4); vI = kept(i, line + 5);
+  gl_Position = uVP * vec4(vP.xyz, 1.0);
+}`;
 // The rocks of the cut face, shared by everything that paints on it (needs HEAD, LIGHT, ROCK before it).
 const CUTROCKS = `
 // a bed of sand, mud, limestone or slate: k its shade
 vec3 sediment(float k) { return mix(mix(#5d5244, #917f65, soft(0.0, 0.45, k)), #c9b793, soft(0.55, 1.0, k)); }
 // beds: the shade and the edge of a bed, then the thin leaves within it
 vec3 bedded(vec2 bed, float leaf) { return sediment(bed.x) * (0.86 + 0.28 * beds(leaf).x) * (1.0 - 0.5 * bed.y) * mix(vec3(1.12, 0.97, 0.84), vec3(0.93, 1.0, 1.08), fract(bed.x * 7.3)); }
-// a line of a fixed width on the screen along f = 0
-float thin(float f, float wide) { return soft(wide, wide * 0.35, abs(f) / max(length(vec2(dFdx(f), dFdy(f))), 1e-5)); }
 // The deep crust: gneiss, banded and folded, darker and more drawn out further down (r: along, and which layer).
 // other: how much of the other continent's rock, which is not quite the same
 vec3 gneiss(vec2 r, vec4 a, vec4 b, float other, out float relief) {
@@ -1309,10 +1342,13 @@ vec3 gneiss(vec2 r, vec4 a, vec4 b, float other, out float relief) {
 // The cut face, 1: the continent as it is pulled apart (t 0 to 3).
 const CUTRIFT = `
 // The faults of this plate, from the middle outwards: crest now, on the old land, how far the blocks behind them have sunk, how much these
-// lean back (w: how far the piece in the middle has sunk at its edge), how much of each fault's slip has come
-flat in vec4 vC; flat in vec4 vD; flat in vec4 vS; flat in vec4 vT; flat in vec4 vE;
-flat in vec2 vN;             // how far the very middle has sunk, how wide the zone is in which the deep crust is drawn out
-in vec4 vR;                  // distance from the middle now, height as if the coast had not sunk since, height of the old land, which bed of the quiet coast
+// lean back (w: how far the piece in the middle has sunk at its edge), how much of each fault's slip has come. mid: how far the very middle has sunk,
+// broad: how wide the zone is in which the deep crust is drawn out. They stand in the table under the corners of the face (see 32).
+uniform highp usampler2D uTable;
+uniform int uFaults;         // their first line there
+vec4 now, was, sunk, tilt, come; float mid, broad;
+vec4 number(int k) { return uintBitsToFloat(texelFetch(uTable, ivec2(0, uFaults + k), 0)); }
+void faults() { now = number(0); was = number(1); sunk = number(2); tilt = number(3); come = number(4); vec2 m = number(5).xy; mid = m.x; broad = m.y; }
 
 // What is at a point of the cut, and where that rock was before the continent was pulled apart.
 struct Rock {
@@ -1325,24 +1361,24 @@ struct Rock {
 };
 // Every block is a stiff piece: find out which one this is, push it back up its fault and turn it back.
 // n: distance from the middle now, y: height as if the coast had not sunk since, b: height of the old land; even, thick: surface and thickness of the crust without the steps
-float drawn(float n) { return n - (vC.w - vD.w) * tanh(n / max(vN.y, 0.1)); }
+float drawn(float n) { return n - (now.w - was.w) * tanh(n / max(broad, 0.1)); }
 Rock rooted(float n, float y, float b, float even, float thick) {
   float open_ = 0.0;
   vec2 dn = vec2(dFdx(n), dFdy(n)), dy = vec2(dFdx(y), dFdy(y)); float px = max(length(dy), 1e-5);
   Rock r; r.crack = 0.0; int j = 0;                    // which block: 0 the middle, 4 the stiff land outside
   for (int i = 0; i < 4; i++) {
     // (the innermost fault grows up from the deep; before that the piece in the middle hangs together with the blocks beside it)
-    float gone = vC[i] - vD[i] - open_, u = max(vC[i] - n, 0.0), deep = max(HILL + 0.90 + vS[i], 0.2), k = exp(-2.0 * u / deep), lean = i < 3 ? vT[i] : 0.0;
-    float over = y - (mix(b, HILL, soft(0.0, 0.45, u - gone)) + vS[i] - deep * (1.0 - k) + lean * u) + (i == 0 ? 2.0 * soft(0.1, 0.0, gone) : 0.0), wide = max(length(dy - (2.0 * k - lean) * dn), 1e-5), in_ = u > 0.0 ? soft(0.5, -0.5, over / wide) : 1.0;
+    float gone = now[i] - was[i] - open_, u = max(now[i] - n, 0.0), deep = max(HILL + 0.90 + sunk[i], 0.2), k = exp(-2.0 * u / deep), lean = i < 3 ? tilt[i] : 0.0;
+    float over = y - (mix(b, HILL, soft(0.0, 0.45, u - gone)) + sunk[i] - deep * (1.0 - k) + lean * u) + (i == 0 ? 2.0 * soft(0.1, 0.0, gone) : 0.0), wide = max(length(dy - (2.0 * k - lean) * dn), 1e-5), in_ = u > 0.0 ? soft(0.5, -0.5, over / wide) : 1.0;
     open_ += gone; if (in_ > 0.5) j = i + 1;
     r.crack = max(r.crack * (1.0 - in_), step(1e-4, u) * soft(1.7, 0.5, abs(over) / wide) * soft(0.0, 0.08, gone) * soft(0.0, 0.35, n + max(gone - u, 0.0)));
   }
-  float m = j > 0 ? n - vC[j - 1] + vD[j - 1] : n;
-  r.from = vec2(m, y - (j == 0 ? mix(vN.x, vT.w, clamp(m / vD.x, 0.0, 1.0)) : j == 4 ? vS.w * exp(-max(m - vD.w, 0.0) / 1.1) : vS[j - 1] - vT[j - 1] * (m - vD[j - 1])));
+  float m = j > 0 ? n - now[j - 1] + was[j - 1] : n;
+  r.from = vec2(m, y - (j == 0 ? mix(mid, tilt.w, clamp(m / was.x, 0.0, 1.0)) : j == 4 ? sunk.w * exp(-max(m - was.w, 0.0) / 1.1) : sunk[j - 1] - tilt[j - 1] * (m - was[j - 1])));
   float up = r.from.y - b;
   r.young = soft(-0.5, 0.5, up / px);
   // the wedge of sand on its sunken side: its beds fan out towards the fault
-  float full = j == 0 ? 0.22 : j == 4 ? 0.0 : HILL - b + vT[j - 1] / max(vE[j], 0.01) * (m - vD[j - 1] - 0.35 * (vD[j] - vD[j - 1])), part = up / max(full, 0.01);
+  float full = j == 0 ? 0.22 : j == 4 ? 0.0 : HILL - b + tilt[j - 1] / max(come[j], 0.01) * (m - was[j - 1] - 0.35 * (was[j] - was[j - 1])), part = up / max(full, 0.01);
   r.wedge = j < 4 ? soft(1.02, 0.98, part) : 0.0;
   r.bed = mix(vR.w, part * 6.0, step(0.5, r.wedge));
   r.cover = soft(-0.5, 0.5, (r.from.y - 0.45 * b + 0.03) / px) * (1.0 - r.young);
@@ -1361,65 +1397,14 @@ vec3 rifted(Rock r, float b, float grit, out vec2 bed) {
   return mix(c, mix(#8d6c43, #cfab72, bed.x * 0.7 + 0.3 * grit) * (1.0 - 0.45 * bed.y), r.wedge);
 }
 `;
-// The cut face, 2: the mountain belt (t 5.2 to 7).
-const CUTBELT = `
-// What rock is at a point of the cut, and where it was before the continents met.
-struct Belt {
-  int kind;        // 0 the left plate, 1 the suture between the plates, 2 the other continent, 3 stiff mantle
-  int slice;       // how many thrusts have carried it (0: it lies where it always lay)
-  vec2 from;       // along its plate and height, before
-  float part;      // the suture: 0 at its lower side, 1 at the upper one; mantle: how far below the Moho
-  float line;      // 1 on a thrust or a seam
-};
-vec2 stepX, stepY;           // how the place on the face (along, up) changes from one pixel to the next
-void measure(vec2 at) { stepX = vec2(dFdx(at.x), dFdy(at.x)); stepY = vec2(dFdx(at.y), dFdy(at.y)); }
-// A line of a fixed width on the screen where f = 0. slope: how fast f changes along the face and upwards. (Asking the card for that itself
-// would go wrong beside a thrust, where the rock jumps from one pixel to the next.)
-float drawn_(float f, vec2 slope, float wide) { return soft(wide, wide * 0.35, abs(f) / max(length(slope.x * stepX + slope.y * stepY), 1e-5)); }
-
-in vec4 vI;                  // the seam before it stands up, how far the left plate has been bent down here, which place on it this is (u), how deep the scraped-off pile reaches
-
-// Undo what the collision did. x: from the plates' seam at the ground, now; d: from the edge of the own plate; right: on the right plate?
-Belt placed(vec3 p, float x, float d, bool right) {
-  Belt m = Belt(0, 0, vec2(0.0), 0.0, 0.0);
-  float stray = wander(p.z), stand = uPlate.z; x -= stray;
-  // The seam: at first the upper side of the sinking plate. Then the ocean between the continents is gone, and its upper end is squeezed until it stands.
-  float lean = 1.0 / (0.63 * (max(x, -0.2) + 0.30)), norm = 1.0 / sqrt(1.0 + lean * lean), upright = (p.y - seamY(x + 0.03 * sin(p.y * 5.0))) * norm, wide = 0.86 * pow(ramp(-2.0, 1.7, p.y), 1.25);      // (a wedge: wide where it comes out on the mountains, pinched shut at the foot of the crust)
-  float u = vI.z - stray, still = stand * mix(soft(0.0, 1.2, LEFT - u), 1.0, soft(0.8, 1.0, stand));        // (at the old land's edge it lies on the plate longest)
-  float off = mix((p.y - vI.x) * 0.75, upright, still), over = mix((p.y - vI.w) * 0.70, wide - upright, stand) + 0.9 * stand * (1.0 - stand) * sin(p.y * 2.7 + 0.8);      // (and never a straight edge while it turns upright)
-  if (u < LEFT) off = max(off, (p.y - vI.x) * 0.6 - 0.9 * (LEFT - u));                // (the old land runs out in a point, however the seam stands)
-  vec2 up = mix(vec2(0.65, 0.75), vec2(lean, 1.0) * norm, stand);
-  if (off > 0.0 || u > LEFT) {
-    // over the seam: what is left of the ocean, then the other continent
-    m.line = 0.9 * max(drawn_(off, up, 1.7) * soft(3.3, 2.6, x), 0.6 * drawn_(over, mix(vec2(0.8, 0.35), up, stand), 1.4) * step(0.01, wide));
-    if (off > 0.0 && over > 0.0) { m.kind = 1; m.part = off / (off + over); m.from = vec2(off, p.y); return m; }
-    float r = d - RIGHT * uForm.x - stray, low = mix(-2.83, -2.1, soft(3.2, 7.0, r)), v = p.y - sagged(r), h = v - backfault(r);
-    if (p.y < mix(-2.1, low, stand)) { m.kind = 3; m.part = mix(-2.1, low, stand) - p.y; m.from = vec2(r, p.y); return m; }
-    m.kind = 2;
-    m.line = max(m.line, drawn_(h, vec2((backfault(r) - backfault(r + 0.01)) * 100.0, 1.0), 1.6) * soft(2.6, 3.4, r) * soft(0.0, 0.1, uLoad.w));
-    if (h > 0.0) { m.slice = 1; r -= uLoad.w; v = backfault(r) + h; }
-    m.from = vec2(r, v);
-    return m;
-  }
-  m.line = 0.9 * drawn_(off, up, 1.7) * soft(3.3, 2.6, x) * (right ? 1.0 : stand);
-  Carried q = carried(vec2(u, p.y - vI.y), p.z);
-  for (int i = 0; i < 4; i++) m.line = max(m.line, drawn_(q.off[i], vec2(q.lean[i], 1.0), i == 3 ? 2.1 : 1.7) * soft(0.0, 0.1, uPush[i]) * soft(5.6 - 0.4 * float(i), 3.4, q.in_[i]));
-  m.slice = q.slice; m.from = q.from;
-  return m;
+// The cut face, 2: what lies on the sinking plate and in the old land over it (from t 3.7), and the mountain belt (t 5.2 to 7).
+const CUTBEDS = `
+// the last of the bodies is the laccolith: how far it has lifted the rock over it
+float lifted(vec2 at) {
+  vec4 B = uBody[BODIES - 1]; vec2 q = at - vec2(uArc.x, 0.0) - B.xy;
+  return uArc.y > 0.0 && q.y > 0.0 && uMelt.z < 0.5 ? uBodyIs[BODIES - 1].z * B.w * 0.55 * exp(-q.x * q.x / (B.z * B.z) * 1.4) : 0.0;
 }
 
-// The left plate's rock at the place where it lay before the collision: the blocks that the rift left there, and the beds on them (see CUTRIFT). They go
-// down into the trench and come up again in the innermost slice, until heat has turned them into gneiss.
-float heat() { return soft(0.40, 1.05, uPush[3]); }
-// (highOf: how much higher a place lay before its coast sank and before any beds had pressed it down)
-float highOf(vec2 at) {
-  float n = LEFT - at.x, foot = footing(at.x);
-  return 0.17 * soft(0.0, 0.9, n) * soft(4.4, 2.0, n) + 0.70 * soft(3.8, 0.0, n) - 0.56 * soft(1.2, LEFT, at.x) + (0.25 - foot) * soft(1.5, 3.5, n) * ramp(crustFoot(at.x), foot, at.y);
-}
-Rock early(vec2 at) {
-  float n = LEFT - at.x, t = tanh(n / max(vN.y, 0.1)), foot = footing(at.x);
-  return rooted(n, at.y, HILL, foot + highOf(vec2(at.x, foot)) - 0.05, (HILL + 2.0) * (1.0 - (vC.w - vD.w) / max(vN.y, 0.1) * (1.0 - t * t)));
-}
 // What is scraped off the sinking plate: slices of mud and sand, each new one pushed in under the pile at its toe. The cracks between them start flat on the plate and
 // bend up towards the sea; the old ones at the back stand steepest. c: what lay there before, at: from the trench, over the plate
 vec3 scraped(vec3 c, vec2 at, float grit) {
@@ -1431,7 +1416,52 @@ vec3 scraped(vec3 c, vec2 at, float grit) {
   s = mix(s, mix(#4b443b, #6f675a, grit), soft(0.30, 0.10, f)) * (1.0 - 0.62 * soft(1.7, 0.6, e));
   return mix(s, c, soft(-0.5, 0.5, x / w));
 }
-
+`;
+const CUTGRANITE = `
+vec2 stepX, stepY;           // how the place on the face (along, up) changes from one pixel to the next
+void measure(vec2 at) { stepX = vec2(dFdx(at.x), dFdy(at.x)); stepY = vec2(dFdx(at.y), dFdy(at.y)); }
+// The granite of the old volcanoes: melt that came up in several pushes, each into the one before, and thin dikes from it into the rock around
+const vec4 PUSHES[4] = vec4[4](vec4(2.46, 0.36, 0.62, 1.22), vec4(1.96, -0.24, 0.40, 0.66), vec4(2.94, -0.42, 0.42, 0.60), vec4(2.34, -0.98, 0.36, 1.04));
+const vec4 CRACKS[5] = vec4[5](vec4(2.0, 0.55, 1.36, 1.05), vec4(2.8, 0.45, 3.46, 0.66), vec4(1.7, -0.45, 1.16, 0.02), vec4(3.2, -0.60, 3.80, -0.24), vec4(2.2, -1.00, 1.62, -1.12));
+// (it begins as the largest of the old chambers and swells as long as melt still comes, wide and deep down; then the collision presses it together and lifts it)
+vec3 pluton(vec3 c, vec2 at, vec4 a, vec4 b, float grit, inout float relief) {
+  float full = uPlate.z; if (at.x < 0.9 || at.x > 4.2) return c;
+  vec2 out_ = normalize(at - vec2(2.46, 0.36) + 1e-4); float px = max(length(out_.x * stepX + out_.y * stepY), 1e-5), body = 9.0, rim = 0.0, crumpled = (0.20 * (a.r - 0.5) + 0.07 * (b.r - 0.5) + 0.03 * (b.g - 0.5)) * (0.5 + 0.5 * full);
+  for (int i = 0; i < 4; i++) {
+    vec4 e = PUSHES[i]; vec2 m = e.xy - vec2(2.46, 0.36);
+    e = mix(mix(vec4(uArc.x + 0.2 * m.x, -0.98, 0.42, 0.28), vec4(uArc.x + 1.45 * m.x, -0.96 + 0.42 * m.y, 1.35 * e.z, 0.42 * e.w), soft(0.60, 1.0, uRift.z)), e, full); float f = (length((at - e.xy) / e.zw) - 1.0) * min(e.z, e.w) + crumpled, h = max(0.30 - abs(f - body), 0.0) / 0.30;
+    rim = max(rim * (f < 0.0 ? 0.0 : 1.0), body < 0.0 ? 0.55 * soft(1.5, 0.5, abs(f) / px) : 0.0); body = min(body, f) - h * h * 0.075;
+  }
+  float in_ = soft(0.7, -0.7, body / px); rim = max(rim, soft(1.7, 0.6, abs(body) / px)) * uRift.z;
+  if (in_ < 1.0 && full > 0.3) for (int i = 0; i < 5; i++) {
+    vec4 e = CRACKS[i]; vec2 l = (e.zw - e.xy) * soft(0.3, 1.0, full); float k = clamp(dot(at - e.xy, l) / dot(l, l), 0.0, 1.0);
+    in_ = max(in_, soft(0.7, -0.7, (length(at - e.xy - l * k + 0.07 * vec2(-l.y, l.x) * sin(k * 5.0 + float(i))) - 0.026 * (1.0 - 0.7 * k)) / px));
+  }
+  in_ *= uRift.z; relief = mix(relief, 0.5, in_);
+  return mix(c, mix(#93695c, #dcbfb0, 0.6 * grit + 0.4 * a.g), in_) * (1.0 - 0.6 * rim);
+}
+`;
+const CUTBELT = `
+// A line of a fixed width on the screen where f = 0. slope: how fast f changes along the face and upwards. (Asking the card for that itself
+// would go wrong beside a thrust, where the rock jumps from one pixel to the next.)
+float drawn_(float f, vec2 slope, float wide) { return soft(wide, wide * 0.35, abs(f) / max(length(slope.x * stepX + slope.y * stepY), 1e-5)); }
+// The seam between the plates, seen from a place on the face.
+struct Seam {
+  float x, stray;  // how far past the place where it comes out at the ground, without its windings; how far these reach here
+  float u;         // which place on the left plate this is
+  float off, over; // how far over the seam it lies, and over the suture on it; below 0: under them
+  vec2 up;         // how fast off changes along the face and upwards
+};
+Seam seam(vec3 p, float x) {
+  Seam e; e.stray = wander(p.z); e.x = x - e.stray; e.u = vI.z - e.stray;
+  // At first it is the upper side of the sinking plate. Then the ocean between the continents is gone, and its upper end is squeezed until it stands.
+  float stand = uPlate.z, lean = 1.0 / (0.63 * (max(e.x, -0.2) + 0.30)), norm = 1.0 / sqrt(1.0 + lean * lean), upright = (p.y - seamY(e.x + 0.03 * sin(p.y * 5.0))) * norm;
+  float wide = 0.86 * pow(ramp(-2.0, 1.7, p.y), 1.25), still = stand * mix(soft(0.0, 1.2, LEFT - e.u), 1.0, soft(0.8, 1.0, stand));        // (a wedge: wide where it comes out on the mountains, pinched shut at the foot of the crust | at the old land's edge it lies on the plate longest)
+  e.off = mix((p.y - vI.x) * 0.75, upright, still); e.over = mix((p.y - vI.w) * 0.70, wide - upright, stand) + 0.9 * stand * (1.0 - stand) * sin(p.y * 2.7 + 0.8);      // (and never a straight edge while it turns upright)
+  if (e.u < LEFT) e.off = max(e.off, (p.y - vI.x) * 0.6 - 0.9 * (LEFT - e.u));                // (the old land runs out in a point, however the seam stands)
+  e.up = mix(vec2(0.65, 0.75), vec2(lean, 1.0) * norm, stand);
+  return e;
+}
 // What rivers bring from the young mountains: sand and mud, and gravel near them (near: 0..1). x: which bed
 vec3 molasse(float x, vec2 at, float near, float grit) {
   vec2 bed = beds(x + 30.0);
@@ -1439,18 +1469,36 @@ vec3 molasse(float x, vec2 at, float near, float grit) {
   float stone = texture(uNoise, at * vec2(0.85, 1.25)).a, coarse = near * soft(0.30, 0.55, shade(floor(x) + 33.0) + 0.35 * near);
   return mix(c, mix(#6f5b41, #d9c9a4, soft(0.42, 0.20, stone)), 0.85 * coarse * soft(0.030, 0.012, fwidth(at.x) + fwidth(at.y)));
 }
+`;
+// What lies under the seam: the left plate, cut into slices by the great thrusts.
+const CUTTHRUSTS = `
+${carrying(`line = max(line, drawn_(h * thick, vec2(d < 0.0 ? 1.05 : 0.06 + 0.99 * (1.0 - (0.1 - 0.06 * d - f) / RAMPS[i]), 1.0), i == 3 ? 2.1 : 1.7) * soft(0.0, 0.1, uPush[i]) * soft(5.6 - 0.4 * float(i), 3.4, d));`)}
+
+// The left plate's rock at the place where it lay before the collision: the blocks that the rift left there, and the beds on them (see CUTRIFT). They go
+// down into the trench and come up again in the innermost slice, until heat has turned them into gneiss.
+float heat() { return soft(0.40, 1.05, uPush[3]); }
+// (highOf: how much higher a place lay before its coast sank and before any beds had pressed it down)
+float highOf(vec2 at) {
+  float n = LEFT - at.x, foot = footing(at.x);
+  return 0.17 * soft(0.0, 0.9, n) * soft(4.4, 2.0, n) + 0.70 * soft(3.8, 0.0, n) - 0.56 * soft(1.2, LEFT, at.x) + (0.25 - foot) * soft(1.5, 3.5, n) * ramp(crustFoot(at.x), foot, at.y);
+}
+Rock early(vec2 at) {
+  float n = LEFT - at.x, t = tanh(n / max(broad, 0.1)), foot = footing(at.x);
+  return rooted(n, at.y, HILL, foot + highOf(vec2(at.x, foot)) - 0.05, (HILL + 2.0) * (1.0 - (now.w - was.w) / max(broad, 0.1) * (1.0 - t * t)));
+}
+
 const vec4 LENSES[3] = vec4[3](vec4(2.12, -0.93, 0.34, 0.045), vec4(2.84, -0.70, 0.32, 0.040), vec4(2.66, -1.14, 0.40, 0.050));      // place before, half length, half thickness
-// the left plate's rock, by the place it came from. k: what the rift had made of it
-vec3 homeland(Belt m, Rock k, vec2 r, vec4 a, vec4 b, float grit, inout float relief) {
-  float u = m.from.x, v = m.from.y, top = shelf(u), foot = footing(u), w = max(fwidth(v), 1e-5), young = v - top;
+// the left plate's rock, by the place it came from and how many thrusts have carried it. k: what the rift had made of it
+vec3 homeland(vec2 from, int slice, Rock k, vec2 r, vec4 a, vec4 b, float grit, out float relief) {
+  float u = from.x, v = from.y, top = shelf(u), foot = footing(u), w = max(fwidth(v), 1e-5), young = v - top;
   bool blocks = uPush[3] < 1.05 && u > 0.2; float cooked = blocks ? heat() : 1.0;
   vec3 c = gneiss(r, a, b, 0.0, relief);
-  if (m.slice == 4) {
+  if (slice == 4) {
     // the core: gneiss that was deep down and hot, in light and dark bands. Some of it has melted: lenses of pale granite along the bands
     float s = beds(v * 11.0 + (a.r - 0.5) * 2.2 + (b.r - 0.5) * 0.5).x, hot = soft(0.25, 1.0, uPush[3]), old_;
     vec3 core = mix(gneiss(vec2(r.x, 1.5), a, b, 0.0, old_), mix(#4a413c, #c0ae9b, s), 0.62);
     for (int i = 0; i < 3; i++) {
-      vec4 e = LENSES[i]; vec2 l = m.from - e.xy; l.y += 0.10 * l.x; float k = (length(l / e.zw) - 1.0 + 0.7 * (b.r - 0.5)) * e.w;
+      vec4 e = LENSES[i]; vec2 l = from - e.xy; l.y += 0.10 * l.x; float k = (length(l / e.zw) - 1.0 + 0.7 * (b.r - 0.5)) * e.w;
       k = max(k, v - foot + 0.035 + 0.02 * (b.r - 0.5)); core = mix(core, mix(#a5776a, #dcbcae, grit), soft(0.7, -0.7, k / w)) * (1.0 - 0.4 * soft(1.5, 0.5, abs(k) / w));
     }
     c = mix(c, core, hot); relief = mix(relief, s, 0.5 * hot);
@@ -1479,58 +1527,25 @@ vec3 homeland(Belt m, Rock k, vec2 r, vec4 a, vec4 b, float grit, inout float re
   }
   return c;
 }
+`;
+// What lies over it: the suture between the plates, the other continent, and the stiff mantle under both.
+const CUTOVER = `
 // The suture. First the pile of mud and sand that was scraped off the sinking plate, in slices that lean towards the land. Then it is squeezed
 // together with slices of the ocean floor itself: serpentine, grey-green from the water that has gone through it, dark lava and gabbro, a little red
 // chert and pale limestone, all torn into lenses that lie along the seam, in dark sheared mud.
-vec3 suture(Belt m, vec3 p, vec4 b, float grit) {
-  vec2 l = vec2(m.from.x + 0.10 * (b.r - 0.5) + 0.05 * sin(p.y * 3.1), p.y); float w = 0.5 * (length(stepX) + length(stepY));
+// off: how far over the lower side of it, part: 0 there, 1 at the upper one
+vec3 suture(float off, float part, vec3 p, vec4 b, float grit) {
+  vec2 l = vec2(off + 0.10 * (b.r - 0.5) + 0.05 * sin(p.y * 3.1), p.y); float w = 0.5 * (length(stepX) + length(stepY));
   float cell = texture(uNoise, l * vec2(0.095, 0.026) + 0.37).a, kind = textureLod(uNoise, l * vec2(0.40, 0.095) + 0.7, 3.0).g, grain = texture(uNoise, l * vec2(2.4, 0.42)).g;
-  float lens = soft(0.62, 0.55, cell), rim = soft(0.50, 0.58, cell) * lens, green = soft(0.10, -0.10, p.y - uPlate.w + 0.9 * abs(m.part - 0.35) + 0.25 * (b.r - 0.5));
+  float lens = soft(0.62, 0.55, cell), rim = soft(0.50, 0.58, cell) * lens, green = soft(0.10, -0.10, p.y - uPlate.w + 0.9 * abs(part - 0.35) + 0.25 * (b.r - 0.5));
   vec3 mud = mix(#2f2b27, #5d5549, 0.6 * beds(l.x * 21.0 + grain * 1.6).x + 0.4 * grit), rock = mix(#454b36, #8d9479, 0.55 * grain + 0.45 * grit);
   rock = mix(rock, mix(#3b3b36, #787567, 0.5 * grain + 0.5 * grit), soft(0.52, 0.56, kind));
   rock = mix(rock, mix(#54423a, #86695b, grit), soft(0.64, 0.66, kind)); rock = mix(rock, mix(#8f8772, #bfb69f, grit), soft(0.33, 0.31, kind));
   vec3 c = mix(mud, rock, lens * soft(0.10, 0.02, w)) * (1.0 - 0.45 * rim);
   return green < 1.0 ? mix(scraped(c, vec2(p.x - uEdge.y, p.y - vI.x), grit), c, green) : c;
 }
-// The granite of the old volcanoes: melt that came up in several pushes, each into the one before, and thin dikes from it into the rock around
-const vec4 PUSHES[4] = vec4[4](vec4(2.46, 0.36, 0.62, 1.22), vec4(1.96, -0.24, 0.40, 0.66), vec4(2.94, -0.42, 0.42, 0.60), vec4(2.34, -0.98, 0.36, 1.04));
-const vec4 CRACKS[5] = vec4[5](vec4(2.0, 0.55, 1.36, 1.05), vec4(2.8, 0.45, 3.46, 0.66), vec4(1.7, -0.45, 1.16, 0.02), vec4(3.2, -0.60, 3.80, -0.24), vec4(2.2, -1.00, 1.62, -1.12));
-// (it begins as the largest of the old chambers and swells as long as melt still comes, wide and deep down; then the collision presses it together and lifts it)
-vec3 pluton(vec3 c, vec2 at, vec4 a, vec4 b, float grit, inout float relief) {
-  float full = uPlate.z; if (at.x < 0.9 || at.x > 4.2) return c;
-  vec2 out_ = normalize(at - vec2(2.46, 0.36) + 1e-4); float px = max(length(out_.x * stepX + out_.y * stepY), 1e-5), body = 9.0, rim = 0.0, crumpled = (0.20 * (a.r - 0.5) + 0.07 * (b.r - 0.5) + 0.03 * (b.g - 0.5)) * (0.5 + 0.5 * full);
-  for (int i = 0; i < 4; i++) {
-    vec4 e = PUSHES[i]; vec2 m = e.xy - vec2(2.46, 0.36);
-    e = mix(mix(vec4(uArc.x + 0.2 * m.x, -0.98, 0.42, 0.28), vec4(uArc.x + 1.45 * m.x, -0.96 + 0.42 * m.y, 1.35 * e.z, 0.42 * e.w), soft(0.60, 1.0, uRift.z)), e, full); float f = (length((at - e.xy) / e.zw) - 1.0) * min(e.z, e.w) + crumpled, h = max(0.30 - abs(f - body), 0.0) / 0.30;
-    rim = max(rim * (f < 0.0 ? 0.0 : 1.0), body < 0.0 ? 0.55 * soft(1.5, 0.5, abs(f) / px) : 0.0); body = min(body, f) - h * h * 0.075;
-  }
-  float in_ = soft(0.7, -0.7, body / px); rim = max(rim, soft(1.7, 0.6, abs(body) / px)) * uRift.z;
-  if (in_ < 1.0 && full > 0.3) for (int i = 0; i < 5; i++) {
-    vec4 e = CRACKS[i]; vec2 l = (e.zw - e.xy) * soft(0.3, 1.0, full); float k = clamp(dot(at - e.xy, l) / dot(l, l), 0.0, 1.0);
-    in_ = max(in_, soft(0.7, -0.7, (length(at - e.xy - l * k + 0.07 * vec2(-l.y, l.x) * sin(k * 5.0 + float(i))) - 0.026 * (1.0 - 0.7 * k)) / px));
-  }
-  in_ *= uRift.z; relief = mix(relief, 0.5, in_);
-  return mix(c, mix(#93695c, #dcbfb0, 0.6 * grit + 0.4 * a.g), in_) * (1.0 - 0.6 * rim);
-}
-// k: what the rift had made of the old land, r: the place that patterns hang on
-vec3 built(Belt m, Rock k, vec3 p, vec2 r, vec4 a, vec4 b, vec4 e, float grit, inout float relief) {
-  vec3 c;
-  if (m.kind == 0) c = homeland(m, k, r, a, b, grit, relief);
-  else if (m.kind == 1) c = suture(m, p, b, grit);
-  else if (m.kind == 2) {
-    float d = m.from.x, v = m.from.y, w = max(fwidth(v), 1e-5), top = 0.10 + 0.55 * (1.0 - uLoad.x), thick = 0.02 + 0.18 * soft(0.0, 0.6, uLoad.x);
-    c = gneiss(r, a, b, 1.0, relief);
-    // in front of the mountains the old beds are still there, and a smaller basin on top of them
-    if (v > top - thick - w && m.slice == 0) c = mix(c, strata((v - top + thick) / thick), soft(-0.7, 0.7, (v - top + thick) / w));
-    if (v > top - w && m.slice == 0) c = mix(c, molasse((v - top) / max(soft(7.9, 4.4, d), 0.08) * 13.0, vec2(r.x, v), soft(6.6, 4.8, d), grit), soft(-0.7, 0.7, (v - top) / w));
-  } else {
-    relief = texture(uBump, vec2(r.x, m.from.y) * vec2(0.45, 0.6) + 0.7).b;
-    c = mix(#4b4c44, #7f8073, 0.4 * a.g + 0.3 * e.g + 0.5 * (relief - 0.2)) * mix(1.0, 0.78, ramp(0.0, 1.3, m.part)) * (1.0 - 0.65 * soft(2.4, 0.7, m.part / max(length(stepY), 1e-5)));
-  }
-  return c * (1.0 - 0.80 * m.line);
-}
 `;
-// The cut face, 3: melt in all its forms, and the granite it turns into.
+// The cut face, 3: melt in all its forms.
 const CUTMELT = `
 // The noise tile at p, finer the closer we are (px: size of a pixel). The level is said out loud, so that every card can leave the look out
 // where there is no melt.
@@ -1539,7 +1554,8 @@ vec4 speck(vec2 p, float px) { return textureLod(uNoise, p, log2(max(px * 512.0,
 vec3 ember(float t) {
   return mix(mix(#2c120d, #7b3220, soft(0.0, 0.40, t)), mix(#c9622c, #ffc072, soft(0.80, 1.0, t)), soft(0.36, 0.78, t)) * (0.62 + 0.58 * t);
 }
-
+`;
+const CUTPLUMBING = `
 // How far inside a body of melt a place is, in units; below 0 outside. d: from its middle, in half sizes, s: half sizes, wob: noise
 float within(vec2 d, vec2 s, float shape, float wob) {
   if (shape < 0.5) { d.x /= 1.0 + 0.24 * clamp(d.y, -1.2, 1.2); return (1.0 - mix(length(d), max(abs(d.x), abs(d.y)), 0.35) - 0.85 * (wob - 0.5)) * min(s.x, s.y); }      // widest under its roof
@@ -1554,24 +1570,18 @@ float within(vec2 d, vec2 s, float shape, float wob) {
   if (shape < 3.5) { float k = max(x - 0.50, 0.0) / 0.50; return (s.y * (1.0 - 0.6 * k) - abs(y - 0.17 * k) / (k > 0.0 ? 1.5 : 1.0)) - 9.0 * max(x - 1.0, 0.0); }
   return min(y, s.y * (1.0 - d.x * d.x) - y);         // a flat floor and a domed roof
 }
-// the last of the bodies is the laccolith: how far it has lifted the rock over it
-float lifted(vec2 at) {
-  vec4 B = uBody[BODIES - 1]; vec2 q = at - vec2(uArc.x, 0.0) - B.xy;
-  return uArc.y > 0.0 && q.y > 0.0 && uMelt.z < 0.5 ? uBodyIs[BODIES - 1].z * B.w * 0.55 * exp(-q.x * q.x / (B.z * B.z) * 1.4) : 0.0;
-}
-
-// The crust under the volcanoes, the rift and the ridge: melt gathers under it and in it, dikes carry it on. a, b: noise that belongs to the rock, px: size of a pixel,
-// c: the rock, to be lit afterwards, fire: the light of the melt in front of it, already mixed with how much of the rock it hides
-void plumbing(vec2 at, vec4 a, vec4 b, float grit, float px, inout vec3 c, inout float relief, inout vec4 fire) {
-  vec2 q = vec2(at.x - uArc.x, at.y);
-  if (abs(q.x) > 1.7) return;
+void over(inout vec4 under, vec3 c, float k) { under = mix(under, vec4(c, 1.0), k); }
+// The crust under the volcanoes, the rift and the ridge: melt gathers under it and in it, dikes carry it on. q: from the vent, a: noise that belongs to the rock, px: size of a pixel.
+// It lies over the rock that is painted already. rock: what it has turned into, to be lit afterwards, fire: the light of the melt in front of that; both already mixed with how much they hide
+void plumbing(vec2 q, vec4 a, float grit, float px, out vec4 rock, out vec4 fire) {
+  rock = fire = vec4(0.0);
   bool deep = q.y < -1.42 && uMelt.z < 0.5;
   vec4 fine = speck(q * 3.1, px * 3.1), grain = speck(q * 1.25 + 0.5, px * 1.25);
   float xtal = soft(0.46, 0.24, grain.a) * soft(0.016, 0.006, px), warm = 0.0;         // crystals, once they are big enough to see
   // old dikes, long cold: thin, dark, steep, each as long as it got
   float x = (q.x * (1.0 + 0.10 * q.y) + 0.06 * (grain.g - 0.5) + 0.14 * sin(q.y * 0.9)) * 6.5, i_ = floor(x), r = shade(i_ + 3.0), r2 = shade(i_ + 57.0);
   float line = abs(x - i_ - 0.25 - 0.5 * r2) / 6.5, ends = soft(0.0, 0.12, q.y + 2.0 - 1.1 * r) * soft(0.0, 0.25, 0.2 - 1.3 * r2 - q.y);
-  c = mix(c, mix(#2b2725, #575049, grit), soft(0.7, -0.7, (line - 0.0025 - 0.006 * r) / px) * ends * uArc.y * (1.0 - uMelt.z) * step(0.25, r) * soft(1.5, 1.1, abs(q.x)));
+  over(rock, mix(#2b2725, #575049, grit), soft(0.7, -0.7, (line - 0.0025 - 0.006 * r) / px) * ends * uArc.y * (1.0 - uMelt.z) * step(0.25, r) * soft(1.5, 1.1, abs(q.x)));
   for (int i = deep ? 0 : DEEPEST; i < (deep ? DEEPEST : BODIES); i++) {
     vec4 B = uBody[i], I = uBodyIs[i]; vec2 d = (q - B.xy) / B.zw;
     if (I.z <= 0.0 || abs(d.x) > 1.6 || abs(d.y) > 9.0) continue;
@@ -1580,8 +1590,8 @@ void plumbing(vec2 at, vec4 a, vec4 b, float grit, float px, inout vec3 c, inout
     if (cover <= 0.0) continue;
     float to = clamp(in_ / (0.70 * min(B.z, B.w)), 0.0, 1.0);
     // the rock it turns into, finer and darker along its edge: granite, or down at the Moho and under the rift heavy, dark gabbro
-    vec3 rock = i < DEEPEST || uMelt.z > 0.5 ? mix(#1f2624, #4d5a54, grit) : I.x < 1.5 || I.x > 3.5 ? mix(#6e5b54, #bca59a, 0.6 * grit + 0.4 * a.g) * (0.90 + 0.30 * xtal) : mix(#3b3735, #6d6662, grit);
-    c = mix(c, rock * (1.0 - 0.62 * exp(-in_ / 0.030)), cover); relief = mix(relief, 0.5, 0.6 * cover);
+    vec3 c = i < DEEPEST || uMelt.z > 0.5 ? mix(#1f2624, #4d5a54, grit) : I.x < 1.5 || I.x > 3.5 ? mix(#6e5b54, #bca59a, 0.6 * grit + 0.4 * a.g) * (0.90 + 0.30 * xtal) : mix(#3b3735, #6d6662, grit);
+    over(rock, c * (1.0 - 0.62 * exp(-in_ / 0.030)), cover);
     // hot: a mush of crystals along the edge, melt inside it, and in the big ones a pool of clear melt under the roof
     float t = I.y * (0.20 + 0.48 * to + 0.14 * clamp(d.y, -1.0, 1.0) + 0.55 * (grain.r - 0.5));
     if (I.x < 0.5) t = mix(t, 0.94 * I.y, soft(0.35, -0.30, length((d - vec2(0.05, 0.42)) / vec2(0.47, 0.17)) - 1.0 + 0.6 * (fine.r - 0.5)) * soft(0.7, 0.95, I.y));
@@ -1589,7 +1599,7 @@ void plumbing(vec2 at, vec4 a, vec4 b, float grit, float px, inout vec3 c, inout
     fire = mix(fire, vec4(mix(ember(t), #a8705c * 0.45, xtal * 0.55 * soft(0.72, 0.45, t)), 1.0) * hot, cover);
   }
   // rock that has baked beside the melt
-  c *= 1.0 - 0.45 * warm; fire.rgb += #7a2c14 * 0.22 * warm * warm * step(0.46, warm) * (1.0 - fire.a);
+  rock = vec4(rock.rgb, rock.a - 1.0) * (1.0 - 0.45 * warm) + vec4(0.0, 0.0, 0.0, 1.0); fire.rgb += #7a2c14 * 0.22 * warm * warm * step(0.46, warm) * (1.0 - fire.a);
   for (int i = 0; i < DIKES; i++) {
     vec4 D = uDike[i], I = uDikeIs[i]; vec2 ab = D.zw - D.xy, ap = q - D.xy; float l = length(ab);
     if (I.x <= 0.0 || l < 0.01) continue;
@@ -1598,13 +1608,14 @@ void plumbing(vec2 at, vec4 a, vec4 b, float grit, float px, inout vec3 c, inout
     float wide = max(I.x * (1.15 - 0.80 * n * n) * (0.60 + 0.8 * fine.r), 0.6 * px), in_ = wide - length(vec2(off, out_)), cover = soft(-0.6, 0.6, in_ / px);
     if (cover <= 0.0) continue;
     float t = I.z * (0.45 + 0.55 * soft(0.0, 0.9, in_ / wide)) * (0.80 + 0.45 * (grain.r - 0.3));
-    c = mix(c, mix(#2b2725, #575049, grit), cover);
+    over(rock, mix(#2b2725, #575049, grit), cover);
     fire += vec4(ember(t), 1.0) * soft(0.10, 0.28, t) * cover * (1.0 - fire.a);
   }
 }
-
-// Drops of melt on their way up through the hot mantle, each with a tail. f, m: noise
-vec4 rising(vec2 q, vec4 f, vec4 m, float px, vec4 fire) {
+`;
+const CUTRISING = `
+// Drops of melt on their way up through the hot mantle, each with a tail. grain: noise
+vec4 rising(vec2 q, vec2 grain, float px, vec4 fire) {
   for (int i = 0; i < DROPS; i++) {
     vec4 D = uDrop[i];
     if (D.z <= 0.0) continue;
@@ -1612,8 +1623,8 @@ vec4 rising(vec2 q, vec4 f, vec4 m, float px, vec4 fire) {
     if (abs(d.x) > r * 1.6 + 0.06 || d.y > r * 1.5 || d.y < -long_) continue;
     d.x += 0.30 * r * sin(d.y / r * 1.1 + D.w * 9.0) * soft(0.0, -2.0 * r, d.y);           // the tail winds
     float wide = d.y > 0.0 ? r * sqrt(max(1.0 - d.y * d.y / (r * r), 0.0)) : r * pow(max(1.0 + d.y / long_, 0.0), 2.6);
-    float in_ = (d.y > 0.0 ? r - length(d) : wide - abs(d.x)) + 0.5 * r * (f.r - 0.5), cover = soft(-0.6, 0.6, in_ / px);
-    float heat = 0.36 + 0.44 * soft(0.0, 0.9, in_ / r) + 0.10 * clamp(d.y / r, -1.0, 1.0) + 0.3 * (m.g - 0.5);
+    float in_ = (d.y > 0.0 ? r - length(d) : wide - abs(d.x)) + 0.5 * r * (grain.x - 0.5), cover = soft(-0.6, 0.6, in_ / px);
+    float heat = 0.36 + 0.44 * soft(0.0, 0.9, in_ / r) + 0.10 * clamp(d.y / r, -1.0, 1.0) + 0.3 * (grain.y - 0.5);
     fire = mix(fire, vec4(ember(heat), 1.0), cover * soft(-long_, -0.35 * long_, d.y));
     fire.rgb += #7a2c14 * 0.18 * exp(min(in_, 0.0) / (0.4 * r)) * (1.0 - cover);
   }
@@ -1622,32 +1633,31 @@ vec4 rising(vec2 q, vec4 f, vec4 m, float px, vec4 fire) {
 
 // The hot mantle over the sinking plate. Water that the plate sweats out melts a little of it, first between the grains and in veins that
 // run together on their way up. Drops come loose from them and rise, because melt is lighter than the rock round it.
-vec4 wedge(vec2 at, float slow, float px) {
+// (drops: may there be some here? grain: the noise for them)
+vec4 wedge(vec2 at, float slow, float px, out bool drops, inout vec2 grain) {
   vec2 q = vec2(at.x - uArc.x, at.y);
   float over = q.y - uArc.z - uArc.w * q.x;                     // how high over the plate
-  if (abs(q.x) > 1.9 || over < 0.0) return vec4(0.0);
+  drops = abs(q.x) < 1.9 && over > 0.0; if (!drops) return vec4(0.0);
   float along = soft(-1.45, -0.85, q.x) * soft(1.35, 0.55, q.x) * soft(uMelt.x + 0.35, uMelt.x - 0.20, at.x) * uMelt.y, up = clamp(over / 1.2, 0.0, 1.0);
   vec2 k = vec2((q.x + 0.05) / (1.0 - 0.45 * up) + 0.30 * (slow - 0.5), q.y);
   vec4 n = speck(vec2(k.x * 0.55, k.y * 0.30 - uCam.w / 1800.0), px), m = speck(vec2(k.x * 1.25 + 0.3, k.y * 0.70 - uCam.w / 900.0), px * 1.8), f = speck(q * 1.2, px * 1.2);
   float share = along * soft(0.10, 0.36, over + 0.30 * (m.r - 0.5)) * soft(1.50, 0.30, over + 0.35 * abs(q.x + 0.1) + 0.9 * (n.r - 0.5));
   float vein = max(soft(0.50, 0.90, n.b), 0.6 * soft(0.50, 0.90, m.b)), pocket = soft(0.42, 0.20, f.a) * soft(0.45, 0.6, f.r);
   float t = share * (0.48 + 0.34 * vein + 0.14 * pocket);
-  vec4 fire = vec4(ember(t), 1.0) * soft(0.03, 0.42, t);
-  return rising(q, f, m, px, fire);
+  grain = vec2(f.r, m.g); return vec4(ember(t), 1.0) * soft(0.03, 0.42, t);
 }
 
 // The hot mantle that rises under the rift and the ridge. The less weight there is on it, the more of it melts: a triangle, whose melt runs
 // together towards its top.
-vec4 upwelling(vec2 at, float slow, float px) {
+vec4 upwelling(vec2 at, float slow, float px, out bool drops, inout vec2 grain) {
   float down = uFire.z - at.y, wide = 0.12 + 0.72 * down; vec2 q = vec2(at.x - uFire.x, at.y);
-  if (uFire.y <= 0.0 || down < 0.0 || abs(q.x) > 1.5 * wide) return vec4(0.0);
+  drops = uFire.y > 0.0 && down > 0.0 && abs(q.x) < 1.5 * wide; if (!drops) return vec4(0.0);
   vec2 k = vec2(q.x / wide + 0.25 * (slow - 0.5), down);
   vec4 n = speck(vec2(k.x * 0.50 + 0.1, k.y * 0.26 + uCam.w / 1800.0), px / wide), m = speck(vec2(k.x * 1.10 + 0.4, k.y * 0.62 + uCam.w / 900.0), px * 1.1 / wide), f = speck(q * 1.2, px * 1.2);
   float share = uFire.y * soft(1.25, 0.30, abs(k.x) + 0.8 * (n.r - 0.5)) * exp(-0.70 * down) * 1.6;
   float vein = max(soft(0.50, 0.90, n.b), 0.6 * soft(0.50, 0.90, m.b)), pocket = soft(0.42, 0.20, f.a) * soft(0.45, 0.6, f.r);
   float t = min(share, 1.0) * (0.50 + 0.34 * vein + 0.12 * pocket);
-  vec4 fire = vec4(ember(t), 1.0) * soft(0.03, 0.42, t);
-  return uMelt.z > 0.5 ? rising(q, f, m, px, fire) : fire;
+  grain = vec2(f.r, m.g); return vec4(ember(t), 1.0) * soft(0.03, 0.42, t);
 }
 `;
 // The cut face, 4: arrows painted on it, as in a lecturer's drawing (which way the plates go). Where they are comes from 75-ways.js.
@@ -1675,121 +1685,235 @@ vec3 signs(vec3 c, vec3 p, float band, bool sea, float up, float along) {
   return c;
 }
 `;
-const F_CUT = HEAD + LIGHT + SHORE + BUILT + ROCK + CUTROCKS + CUTRIFT + CUTBELT + CUTMELT + CUTSIGNS + `
-flat in float vB; in vec3 vW; in vec4 vL; in vec4 vM; in vec2 vO;
+// The cut face is painted by several small programs, and not by one that can do everything: a graphics card takes many seconds to get a very long program ready,
+// and may give up over it. They all find the corners of the face in the same table (V_FACE in 32).
+//   F_CUT     the land until the plates meet, all but the hot mantle
+//   F_THRUSTS the same from then on: the left plate, pushed up in slices. While the plates meet it comes over the picture of F_CUT
+//   F_OVER    ... and what lies over that plate: the suture, the other continent, the stiff mantle
+//   F_SEACUT  the sea floor and its plate
+//   F_DEEP    the hot mantle under them all
+//   F_MELT    chambers, sills and dikes, over the rock that is painted already
+const CUTFACE = HEAD + LIGHT + SHORE + BUILT + ROCK + CUTROCKS + `
+in vec4 vP, vL, vM, vO, vR, vI;          // see 32
 out vec4 o;
 uniform vec3 uFace;          // which way this face looks
-void main() {
-  bool sea = vB > 7.5, side = abs(uFace.z) < 0.5;
-  float band = sea ? vB - 8.0 : vB, v = vL.x / vL.y, g = vM.w, X = vM.x, d = -vM.y, s = vM.y - (sea ? 1.0 : uEdge.z);      // s: past the trench, along the left plate
-  vec3 p = vW, c = vec3(0.0);
-  if (p.y < uRift.y || sea && uMore.w > 0.22 && abs(vM.z - 0.35) < 0.25) discard;
-
-  // patterns that belong to the rock: along the layer and down through it
-  vec2 at = vec2(p.x - (p.z < 0.0 ? uMelt.w : 0.0), p.y);                          // for the melt: the coast and the ridge lie elsewhere at the back of the block
-  float lift = !sea && X > 0.0 ? lifted(at) : 0.0;        // rock that melt has pushed up
-  float act = !sea && X > 0.0 ? uAge.z * soft(1.6, 0.8, d) : 0.0;       // close to the trench the coast is crushed and made anew
-  Rock k = Rock(vec2(vM.z * (abs(vM.z) + 0.05) / (abs(vM.z) + 0.3), vR.y), 0.0, 0.0, 0.0, 0.0, 0.0);      // (the first of the new plate is drawn out like the edge of the old one)
-  if (!sea && band < 3.5) {
-    k = rooted(vR.x, vR.y, vR.z, vO.x, vO.y);
-    if (band > 2.5) k.from = vec2(drawn(vR.x), -2.0 - 1.35 * v);
-    k.from.x = side ? vM.z : vM.z < 0.0 ? -k.from.x : k.from.x;
-  }
-  // the outermost edge of the continent, drawn out thin, reaches a little way out under the first of the lava
-  float end = 0.0;
-  if (sea && band > 0.5 && band < 3.5) {
-    float lap = 0.32 * soft(0.05, 0.6, uEdge.w) * (vM.z < 0.0 ? 1.0 - uSea.y : 1.0) * (band < 2.5 ? v : 1.0 - 0.7 * v) - abs(vM.z);
-    end = soft(-0.7, 0.7, lap / max(fwidth(lap), 1e-5));
-    if (lap > 0.0) k.from.y = band < 2.5 ? HILL - (vO.x - vR.y) / vO.y * (HILL + 2.0) : -2.0 - 1.35 * v;
-  }
-  vec2 r = k.from, f = r;
-  r.y = sea && end < 0.5 ? band + v : mix(1.0 + (0.13 - k.from.y) / 1.065, band + v, act) + lift;
-  // from the collision on: which piece of the mountain belt this is, and where its rock came from
-  float px = 0.5 * (fwidth(p.x) + fwidth(p.y)), rise = sea || band > (X > 0.0 ? 3.5 : 2.5) ? 0.0 : soft(0.0, 0.1, uPlate.y), x = X > 0.0 ? d : s, along = 0.0; Belt m; Rock old;
-  measure(p.xy);
-  if (rise > 0.0) {
-    m = placed(p, x, d, X > 0.0); vec2 q = m.from;
-    // (the other continent keeps its old blocks and beds until it is crushed too)
-    if (m.kind == 2) { rise = max(uPlate.z, soft(LEFT + 0.6, LEFT, vI.z)); q.x -= 0.1; } else if (m.kind == 0) { q += vec2(-1.9, highOf(q)); if (uPush[3] < 1.05 && m.from.x > 0.2) { old = early(q + vec2(1.9, 0.0)); q = mix(vec2(-old.from.x, old.from.y), q, heat()); } }
-    along = side ? p.z : q.x; f = mix(f, vec2(along, q.y), rise); r = mix(r, vec2(along, 1.0 + (0.13 - q.y) / 1.065), rise);
-  }
-  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
-  vec4 cut = texture(uBump, f * 0.55), cut2 = texture(uBump, mat2(0.8, 0.6, -0.6, 0.8) * f * 1.9 + 0.4);
-  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5, relief = 0.5;
-  vec4 fire = vec4(0.0);                    // melt under the volcanoes: its light, and how much of the rock it hides
-
-  // hot mantle: solid rock that creeps, only just glowing
+// hot mantle: solid rock that creeps, only just glowing
+float creep(vec3 p) {
   float slow = texture(uNoise, vec2(p.x * 0.05, p.y * 0.075 + uCam.w * 0.0035)).r;
-  slow = texture(uNoise, vec2(p.x * 0.11 + slow * 0.12, p.y * 0.05 + uCam.w * 0.002)).r * 0.6 + slow * 0.4;
-  vec3 mantle = mix(#140d0b, #46302a, soft(uRift.y, -1.9, p.y)) * (0.25 + 1.4 * slow) * uView.w;
+  return texture(uNoise, vec2(p.x * 0.11 + slow * 0.12, p.y * 0.05 + uCam.w * 0.002)).r * 0.6 + slow * 0.4;
+}
+vec3 mantle(vec3 p, float slow) { return mix(#140d0b, #46302a, soft(uRift.y, -1.9, p.y)) * (0.25 + 1.4 * slow) * uView.w; }
+// a place seen from where the melt is: the coast and the ridge lie elsewhere at the back of the block
+vec2 heart(vec3 p) { return vec2(p.x - (p.z < 0.0 ? uMelt.w : 0.0), p.y); }
+// stiff mantle: heavy olive-green rock with cracks. down: how far below the Moho, line: the thin dark line there
+vec3 stiff(vec2 at, vec4 a, vec4 e, float down, float line, out float relief) {
+  relief = texture(uBump, at * vec2(0.45, 0.6) + 0.7).b;
+  return mix(#4b4c44, #7f8073, 0.4 * a.g + 0.3 * e.g + 0.5 * (relief - 0.2)) * mix(1.0, 0.78, down) * (1.0 - 0.65 * line);
+}
+// a volcano is built of ash and lava, with a pipe in the middle
+vec3 cone(vec3 p, float n) {
+  float up = p.x - uArc.x, h = p.y - vL.w, pipe = 0.020 + 0.030 * soft(0.6, 1.1, h);
+  return mix(#3b3330, #7a675a, beds((h + abs(up) * 0.80) * 13.0 + n * 1.5).x) + #ff5a1c * 6.0 * uMore.z * (0.9 * soft(pipe, pipe * 0.4, abs(up)) + 0.10 * exp(-up * up / 0.012));
+}
+// a thin skin of soil and roots: how much of it is here, x: with roots, y: its green edge
+vec2 soil(vec3 p, float e) {
+  float t = vL.z - p.y, skin = 0.022 + 0.018 * (e - 0.5), g = vM.w;
+  return vec2(soft(skin, skin * 0.6, t) * (1.0 - g * 0.6) * (1.0 - uAge.z * step(0.0, vM.x) * 0.5), soft(0.010, 0.004, t) * (1.0 - g));
+}
+// The face is sawn and a little rough: the sun rakes over it, and there is always some light from where we stand. f: the place its patterns hang on
+vec3 lamp(vec3 p, vec2 f, float relief, float grit, float deep) {
+  vec4 cut = texture(uBump, f * 0.55), cut2 = texture(uBump, mat2(0.8, 0.6, -0.6, 0.8) * f * 1.9 + 0.4);
+  vec2 k = (cut.xy - 0.5) * 0.31 + (cut2.xy - 0.5) * 0.22;
+  vec3 n = normalize(uFace + vec3(uFace.z * k.x, k.y, -uFace.x * k.x)), eye = normalize(uCam.xyz - p);
+  float to = max(dot(n, eye), 0.0);
+  vec3 blue = mix(uSkyA.rgb, vec3(dot(uSkyA.rgb, vec3(0.30, 0.45, 0.25))), 0.45);          // (rock from inside the ground looks wrong in a very blue light)
+  vec3 l = uSunC.rgb * uSun.w * 0.75 * max(dot(n, uSun.xyz), 0.0) * soft(-0.05, 0.30, dot(uFace, uSun.xyz)) + uDusk.rgb * 0.30 + vec3(0.055, 0.058, 0.066) * to
+    + blue * (0.42 + 0.30 * n.y + 0.55 * to + 0.27 * max(dot(n, vec3(-0.60, 0.70, 0.40 * uFace.z)), 0.0));
+  return l * mix(1.0, deep, soft(0.2, -3.6, p.y)) * (0.86 + 0.28 * soft(0.1, 0.8, cut.b * 0.6 + relief * 0.4)) * (0.84 + 0.32 * grit);
+}
+float lost(vec3 p) { return soft(uRift.y + 2.0, uRift.y + 0.1, p.y); }              // far down the block goes over into the dark
+vec4 shown(vec3 c, vec3 p) { return give(mix(c, air(spot()), lost(p)), p); }
+`;
 
-  // Beds of sand, mud and limestone, or the old crust under them?
-  float laid = band < 0.5 ? 1.0 : 0.0; if (!sea) laid = mix(k.young + k.cover, laid, act);
+const F_CUT = CUTFACE + CUTRIFT + CUTBEDS + CUTGRANITE + CUTSIGNS + `
+void main() {
+  vec3 p = vP.xyz, c;
+  if (p.y < uRift.y) discard;
+  faults(); measure(p.xy);
+  bool side = abs(uFace.z) < 0.5;
+  float band = floor(vP.w + 0.5), v = vL.x / vL.y, X = vM.x, d = -vM.y, relief;
+  // patterns that belong to the rock: along the layer and down through it
+  float lift = X > 0.0 ? lifted(heart(p)) : 0.0, act = X > 0.0 ? uAge.z * soft(1.6, 0.8, d) : 0.0;        // rock that melt has pushed up; close to the trench the coast is crushed and made anew
+  Rock k = rooted(vR.x, vR.y, vR.z, vO.x, vO.y);
+  if (band > 2.5) k.from = vec2(drawn(vR.x), -2.0 - 1.35 * v);
+  k.from.x = side ? vM.z : vM.z < 0.0 ? -k.from.x : k.from.x;
+  vec2 f = k.from, r = vec2(f.x, mix(1.0 + (0.13 - f.y) / 1.065, band + v, act) + lift);
+  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
+  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
 
-  if (rise == 1.0) c = built(m, old, p, r, a, b, e, grit, relief);
-  else if (sea && band > 0.5 && band < 2.5) {
-    // sea floor: lava on top, upright walls of rock that rose along the ridge below it
-    c = mix(#565d5f, #30393c, v) * (0.80 + 0.45 * texture(uNoise, vec2(vM.z * 2.3, v * 0.05)).g);
-    if (end > 0.0) c = mix(c, gneiss(r, a, b, vM.z < 0.0 ? uAge.y : 0.0, relief), end);
-  } else if (band < 2.5) {
-    if (laid < 1.0) {
-      c = gneiss(r, a, b, X < 0.0 ? 0.0 : uAge.y, relief);
-    }
+  if (band < 2.5) {
+    // Beds of sand, mud and limestone, or the old crust under them?
+    float laid = mix(k.young + k.cover, band < 0.5 ? 1.0 : 0.0, act), x = (band > 0.5 ? 6.0 : 6.0 * v) + lift * 6.0 / vL.y + (a.r - 0.5) * 0.8;
+    c = gneiss(r, a, b, X < 0.0 ? 0.0 : uAge.y, relief);
     if (laid > 0.0) {
-      float x = (sea ? min(band + v, 1.0) * 1.5 : (band > 0.5 ? 6.0 : 6.0 * v) + lift * 6.0 / vL.y) + (a.r - 0.5) * 0.8;
-      vec2 bed = beds(x);
-      vec3 new_ = bedded(bed, x * 5.0);
-      if (!sea && act < 1.0) {
-        vec2 own; vec3 rift = rifted(k, vR.z, grit, own);
+      vec2 bed = beds(x), own; vec3 new_ = bedded(bed, x * 5.0);
+      if (act < 1.0) {
+        vec3 rift = rifted(k, vR.z, grit, own);
         // the shallow sea on the left plate leaves the six beds that end up in the mountains
         if (X < 0.0) rift = mix(rift, strata(k.bed / 6.0), uPlate.x * k.young * (1.0 - k.wedge));
         new_ = mix(rift, new_, act); bed = mix(own, bed, act);
       }
-      if (!sea && X > 0.0 && band < 0.5 && uGrow.w > 0.0) new_ = scraped(new_, vec2(p.x - uEdge.y, p.y - vI.x), grit);
+      if (X > 0.0 && band < 0.5 && uGrow.w > 0.0) new_ = scraped(new_, vec2(p.x - uEdge.y, p.y - vI.x), grit);
       c = mix(c, new_, laid); relief = mix(relief, 0.35 + 0.5 * bed.x, laid);
     }
-  } else if (band < 3.5) {
-    // stiff mantle: heavy olive-green rock with cracks, under a thin dark line, the Moho
-    relief = texture(uBump, f * vec2(0.45, 0.6) + 0.7).b;
-    c = mix(#4b4c44, #7f8073, 0.4 * a.g + 0.3 * e.g + 0.5 * (relief - 0.2)) * mix(1.0, 0.78, v) * (1.0 - 0.65 * soft(2.2, 0.6, v / max(fwidth(v), 1e-5)));
-    if (sea || X < 0.0) c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, s) * (sea ? mix(uSea.w, 1.0, soft(0.0, 0.6, vM.z)) : uSea.w);      // easier to follow on its way down
-  } else c = mantle;
-  if (!sea && !side && band < 2.5) c *= 1.0 - 0.75 * k.crack * (1.0 - act);
-  if (rise > 0.0 && rise < 1.0) c = mix(c, built(m, old, p, r, a, b, e, grit, relief), rise);
-  if (!sea && !side && band < 2.5 && X > 0.0 && uRift.z > 0.0 && (rise == 0.0 || m.kind == 2)) c = pluton(c, vec2(p.x - wander(p.z), p.y), a, b, grit, relief);
-  // a volcano is built of ash and lava, with a pipe in the middle
-  if (!sea && band < 0.5 && p.y > vL.w) {
-    float up = p.x - uArc.x, h = p.y - vL.w, pipe = 0.020 + 0.030 * soft(0.6, 1.1, h);
-    c = mix(#3b3330, #7a675a, beds((h + abs(up) * 0.80) * 13.0 + a.r * 1.5).x) + #ff5a1c * 6.0 * uMore.z * (0.9 * soft(pipe, pipe * 0.4, abs(up)) + 0.10 * exp(-up * up / 0.012));
+    if (!side) c *= 1.0 - 0.75 * k.crack * (1.0 - act);
+    if (!side && X > 0.0 && uRift.z > 0.0) c = pluton(c, vec2(p.x - wander(p.z), p.y), a, b, grit, relief);
+    if (band < 0.5 && p.y > vL.w) c = cone(p, a.r);
+  } else {
+    c = stiff(f, a, e, v, soft(2.2, 0.6, v / max(fwidth(v), 1e-5)), relief);
+    if (X < 0.0) c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, vM.y - uEdge.z) * uSea.w;      // easier to follow on its way down
   }
-  // (melt last: it lies in the rock, whichever way that was found)
-  if (!side && uArc.y + uFire.y > 0.0) {
-    if (band > 3.5) { fire = upwelling(at, slow, px); if (uMelt.y > 0.0) { vec4 more = wedge(at, slow, px); fire = fire * (1.0 - more.a) + more; } }
-    else if (uArc.y > 0.0 && (uMelt.z > 0.5 || !sea && X > 0.0)) plumbing(at, a, b, grit, px, c, relief, fire);
-  }
-
-  if (!side) c = signs(c, p, band, sea, (0.5 - v) * vL.y, vM.z < 0.0 ? X : -X);          // paint is lit like the rock, and melt lies over it
-
-  if (band < 3.5) {
-    // The face is sawn and a little rough: the sun rakes over it, and there is always some light from where we stand.
-    vec2 k = (cut.xy - 0.5) * 0.31 + (cut2.xy - 0.5) * 0.22;
-    vec3 n = normalize(uFace + vec3(uFace.z * k.x, k.y, -uFace.x * k.x)), eye = normalize(uCam.xyz - p);
-    float to = max(dot(n, eye), 0.0), t = vL.z - p.y, skin = 0.022 + 0.018 * (e.r - 0.5);
-    vec3 blue = mix(uSkyA.rgb, vec3(dot(uSkyA.rgb, vec3(0.30, 0.45, 0.25))), 0.45);          // (rock from inside the ground looks wrong in a very blue light)
-    vec3 lamp = uSunC.rgb * uSun.w * 0.75 * max(dot(n, uSun.xyz), 0.0) * soft(-0.05, 0.30, dot(uFace, uSun.xyz)) + uDusk.rgb * 0.30 + vec3(0.055, 0.058, 0.066) * to
-      + blue * (0.42 + 0.30 * n.y + 0.55 * to + 0.27 * max(dot(n, vec3(-0.60, 0.70, 0.40 * uFace.z)), 0.0));
-    lamp *= mix(1.0, 0.60 + 0.12 * (sea ? soft(0.0, 1.5, abs(vM.z)) : 0.0), soft(0.2, -3.6, p.y)) * (0.86 + 0.28 * soft(0.1, 0.8, cut.b * 0.6 + relief * 0.4)) * (0.84 + 0.32 * grit);
-    // a thin skin of soil and roots
-    if (!sea) { c = mix(c, #6b5c48, soft(skin, skin * 0.6, t) * (1.0 - g * 0.6) * (1.0 - uAge.z * step(0.0, X) * 0.5)); c = mix(c, uLandA.rgb, soft(0.010, 0.004, t) * (1.0 - g)); }
-    c *= lamp;
-  }
-  // what sinks goes soft and hot in the deep, and what has broken off is soon lost to sight
-  if (sea && s > 0.0) c = mix(c, mantle, max(max(soft(-4.4, -5.9, p.y), soft(0.10, 0.42, uMore.w)), soft(uSea.z - 0.7, uSea.z - 0.05, s + (slow - 0.5) * 0.7) * soft(-1.7, -2.8, p.y) * uAge.z) * 0.85);
-
-  c = c * (1.0 - fire.a) + fire.rgb * uView.w;
-  o = give(mix(c, air(spot()), soft(uRift.y + 2.0, uRift.y + 0.1, p.y)), p);
+  if (!side) c = signs(c, p, band, false, 0.0, 0.0);          // (paint is lit like the rock)
+  vec2 skin = soil(p, e.r);
+  o = shown(mix(mix(c, #6b5c48, skin.x), uLandA.rgb, skin.y) * lamp(p, f, relief, grit, 0.60), p);
 }`;
 
+// The mountain belt: which piece of it is this, and where did its rock come from? Each program paints its own side of the seam between the plates and leaves the other alone.
+const BELTFACE = CUTFACE + CUTBEDS + CUTGRANITE + CUTBELT;
+const F_THRUSTS = BELTFACE + CUTRIFT + CUTTHRUSTS + CUTSIGNS + `
+void main() {
+  vec3 p = vP.xyz; bool right = vM.x > 0.0;
+  Seam e_ = seam(p, right ? -vM.y : vM.y - uEdge.z);
+  if (p.y < uRift.y || e_.off > 0.0 || e_.u > LEFT) discard;
+  faults(); measure(p.xy);
+  float line = 0.9 * drawn_(e_.off, e_.up, 1.7) * soft(3.3, 2.6, e_.x) * (right ? 1.0 : uPlate.z), relief;
+  Carried m = carried(vec2(e_.u, p.y - vI.y), p.z, line);
+  vec2 q = m.from + vec2(-1.9, highOf(m.from)); Rock old;
+  if (uPush[3] < 1.05 && m.from.x > 0.2) { old = early(q + vec2(1.9, 0.0)); q = mix(vec2(-old.from.x, old.from.y), q, heat()); }          // (the old blocks and beds are there until they are crushed too)
+  vec2 f = vec2(abs(uFace.z) < 0.5 ? p.z : q.x, q.y), r = vec2(f.x, 1.0 + (0.13 - q.y) / 1.065);
+  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
+  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
+  vec3 c = homeland(m.from, m.slice, old, r, a, b, grit, relief) * (1.0 - 0.80 * line);
+  if (abs(uFace.z) > 0.5) c = signs(c, p, 0.0, false, 0.0, 0.0);
+  vec2 skin = soil(p, e.r);
+  o = shown(mix(mix(c, #6b5c48, skin.x), uLandA.rgb, skin.y) * lamp(p, f, relief, grit, 0.60), p) * soft(0.0, 0.1, uPlate.y);
+}`;
+
+const F_OVER = BELTFACE + CUTRIFT + CUTOVER + CUTSIGNS + `
+void main() {
+  vec3 p = vP.xyz; bool side = abs(uFace.z) < 0.5, right = vM.x > 0.0;
+  float band = floor(vP.w + 0.5), v = vL.x / vL.y, d = -vM.y, s = vM.y - uEdge.z, rise = soft(0.0, 0.1, uPlate.y), relief = 0.5, line = 0.0, deep = -1.0;      // s: past the trench, along the left plate, deep: how far below the Moho
+  bool whole = !right && band > 2.5;          // the stiff mantle of the left plate goes down whole
+  Seam e_ = seam(p, right ? d : s);
+  if (p.y < uRift.y || !whole && e_.off <= 0.0 && e_.u <= LEFT) discard;
+  measure(p.xy);
+  vec2 q; bool torn = false; float slice = 0.0;
+  if (whole) { faults(); q = vec2(-drawn(vR.x), -2.0 - 1.35 * v); deep = 1.3 * v; }
+  else {
+    // over the seam: what is left of the ocean, then the other continent
+    float wide = 0.86 * pow(ramp(-2.0, 1.7, p.y), 1.25);
+    line = 0.9 * max(drawn_(e_.off, e_.up, 1.7) * soft(3.3, 2.6, e_.x), 0.6 * drawn_(e_.over, mix(vec2(0.8, 0.35), e_.up, uPlate.z), 1.4) * step(0.01, wide));
+    torn = e_.off > 0.0 && e_.over > 0.0;
+    float r = d - RIGHT * uForm.x - e_.stray, low = mix(-2.1, mix(-2.83, -2.1, soft(3.2, 7.0, r)), uPlate.z), y = p.y - sagged(r), h = y - backfault(r);
+    if (torn) q = vec2(e_.off, p.y);
+    else if (p.y < low) { deep = low - p.y; q = vec2(r, p.y); }
+    else {
+      line = max(line, drawn_(h, vec2((backfault(r) - backfault(r + 0.01)) * 100.0, 1.0), 1.6) * soft(2.6, 3.4, r) * soft(0.0, 0.1, uLoad.w));
+      if (h > 0.0) { slice = 1.0; r -= uLoad.w; y = backfault(r) + h; }
+      q = vec2(r, y); rise = max(uPlate.z, soft(LEFT + 0.6, LEFT, vI.z));          // (it keeps its old blocks and beds until it is crushed too)
+    }
+  }
+  bool land = deep < 0.0 && !torn;
+  vec2 f = vec2(side ? p.z : land ? q.x - 0.1 : q.x, q.y), r = vec2(f.x, 1.0 + (0.13 - q.y) / 1.065);
+  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
+  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5; vec3 c;
+  if (deep >= 0.0) {
+    c = stiff(vec2(r.x, q.y), a, e, ramp(0.0, 1.3, deep), soft(2.4, 0.7, deep / max(length(stepY), 1e-5)), relief);
+    if (whole) c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, s) * uSea.w;
+  } else if (torn) c = suture(e_.off, e_.off / (e_.off + e_.over), p, b, grit);
+  else {
+    // In front of the mountains the old beds are still there, and a smaller basin on top of them.
+    float w = max(fwidth(q.y), 1e-5), top = 0.10 + 0.55 * (1.0 - uLoad.x), thick = 0.02 + 0.18 * soft(0.0, 0.6, uLoad.x), k = (q.y - top + thick) / w, m = (q.y - top) / w;
+    c = gneiss(r, a, b, 1.0, relief);
+    if (k > -1.0 && slice < 0.5) c = mix(c, strata(k * w / thick), soft(-0.7, 0.7, k));
+    if (m > -1.0 && slice < 0.5) c = mix(c, molasse(m * w / max(soft(7.9, 4.4, q.x), 0.08) * 13.0, vec2(r.x, q.y), soft(6.6, 4.8, q.x), grit), soft(-0.7, 0.7, m));
+  }
+  c *= 1.0 - 0.80 * line;
+  if (!side && band < 2.5 && right && uRift.z > 0.0 && land) c = pluton(c, vec2(p.x - wander(p.z), p.y), a, b, grit, relief);
+  if (band < 0.5 && p.y > vL.w) c = cone(p, a.r);
+  if (!side) c = signs(c, p, band, false, 0.0, 0.0);
+  vec2 skin = soil(p, e.r);
+  o = shown(mix(mix(c, #6b5c48, skin.x), uLandA.rgb, skin.y) * lamp(p, f, relief, grit, 0.60), p) * rise;
+}`;
+
+const F_SEACUT = CUTFACE + CUTSIGNS + `
+void main() {
+  vec3 p = vP.xyz, c;
+  if (p.y < uRift.y || uMore.w > 0.22 && abs(vM.z - 0.35) < 0.25) discard;
+  float band = floor(vP.w + 0.5) - 8.0, v = vL.x / vL.y, s = vM.y - 1.0, relief;          // s: past the trench
+  vec2 f = vec2(vM.z * (abs(vM.z) + 0.05) / (abs(vM.z) + 0.3), vR.y);          // (the first of the new plate is drawn out like the edge of the old one)
+  // the outermost edge of the continent, drawn out thin, reaches a little way out under the first of the lava
+  float end = 0.0;
+  if (band > 0.5) {
+    float lap = 0.32 * soft(0.05, 0.6, uEdge.w) * (vM.z < 0.0 ? 1.0 - uSea.y : 1.0) * (band < 2.5 ? v : 1.0 - 0.7 * v) - abs(vM.z);
+    end = soft(-0.7, 0.7, lap / max(fwidth(lap), 1e-5));
+    if (lap > 0.0) f.y = band < 2.5 ? HILL - (vO.x - vR.y) / vO.y * (HILL + 2.0) : -2.0 - 1.35 * v;
+  }
+  vec2 r = vec2(f.x, end < 0.5 ? band + v : 1.0 + (0.13 - f.y) / 1.065);
+  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), e = texture(uNoise, f * 2.6 + 0.6);
+  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
+  if (band < 0.5) {
+    float x = v * 1.5 + (a.r - 0.5) * 0.8; vec2 bed = beds(x);
+    c = bedded(bed, x * 5.0); relief = 0.35 + 0.5 * bed.x;
+  } else if (band < 2.5) {
+    // sea floor: lava on top, upright walls of rock that rose along the ridge below it
+    c = mix(#565d5f, #30393c, v) * (0.80 + 0.45 * texture(uNoise, vec2(vM.z * 2.3, v * 0.05)).g); relief = 0.5;
+    if (end > 0.0) c = mix(c, gneiss(r, a, texture(uNoise, r * vec2(0.62, 1.30) + 0.3), vM.z < 0.0 ? uAge.y : 0.0, relief), end);
+  } else {
+    c = stiff(f, a, e, v, soft(2.2, 0.6, v / max(fwidth(v), 1e-5)), relief);
+    c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, s) * mix(uSea.w, 1.0, soft(0.0, 0.6, vM.z));
+  }
+  c = signs(c, p, band, true, (0.5 - v) * vL.y, vM.z < 0.0 ? vM.x : -vM.x) * lamp(p, f, relief, grit, 0.60 + 0.12 * soft(0.0, 1.5, abs(vM.z)));
+  // what sinks goes soft and hot in the deep, and what has broken off is soon lost to sight
+  if (s > 0.0) {
+    float slow = creep(p);
+    c = mix(c, mantle(p, slow), max(max(soft(-4.4, -5.9, p.y), soft(0.10, 0.42, uMore.w)), soft(uSea.z - 0.7, uSea.z - 0.05, s + (slow - 0.5) * 0.7) * soft(-1.7, -2.8, p.y) * uAge.z) * 0.85);
+  }
+  o = shown(c, p);
+}`;
+
+const F_DEEP = CUTFACE + CUTMELT + CUTRISING + CUTSIGNS + `
+void main() {
+  vec3 p = vP.xyz;
+  if (p.y < uRift.y || vP.w > 7.5 && uMore.w > 0.22 && abs(vM.z - 0.35) < 0.25) discard;
+  float slow = creep(p); vec3 c = mantle(p, slow); vec4 fire = vec4(0.0);
+  if (abs(uFace.z) > 0.5) {
+    if (uArc.y + uFire.y > 0.0) {
+      vec2 at = heart(p), grain; bool drops; float px = 0.5 * (fwidth(p.x) + fwidth(p.y));
+      fire = upwelling(at, slow, px, drops, grain);
+      if (uMelt.y > 0.0) { vec4 more = wedge(at, slow, px, drops, grain); fire = fire * (1.0 - more.a) + more; } else if (uMelt.z < 0.5) drops = false;
+      if (drops) fire = rising(vec2(at.x - uArc.x, at.y), grain, px, fire);
+    }
+    c = signs(c, p, 4.0, false, 0.0, 0.0);          // (the melt lies over the paint)
+  }
+  o = shown(c * (1.0 - fire.a) + fire.rgb * uView.w, p);
+}`;
+
+// (what comes out hides as much of the rock behind it as its fourth number says)
+const F_MELT = CUTFACE + CUTMELT + CUTPLUMBING + `
+void main() {
+  vec3 p = vP.xyz; vec2 f = heart(p) - vec2(uArc.x, 0.0);
+  if (p.y < uRift.y || abs(f.x) > 1.7) discard;
+  vec4 rock, fire, e = texture(uNoise, f * 2.6 + 0.6);
+  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
+  plumbing(f, texture(uNoise, f * vec2(0.17, -0.40)), grit, 0.5 * (fwidth(p.x) + fwidth(p.y)), rock, fire);
+  // (the soil lies over it all, but the glow comes through)
+  if (vP.w < 7.5) { vec2 skin = soil(p, e.r); rock *= (1.0 - skin.x) * (1.0 - skin.y); }
+  float seen = (1.0 - rock.a) * (1.0 - fire.a), clear = (1.0 - lost(p)) * (1.0 - far(p));
+  if (seen > 0.999) discard;
+  vec3 c = rock.rgb * lamp(p, f, 0.5, grit, 0.60) * (1.0 - fire.a) + fire.rgb * uView.w;
+  o = vec4(min(c * clear + air(spot()) * (1.0 - clear) * (1.0 - seen), 12.0), 1.0 - seen);
+}`;
 /* ── The sea: its surface, and the clear pane where the block is cut ── */
 const V_WATER = HEAD + PLACE + QUADS + `
 out vec3 vW;
@@ -1835,7 +1959,7 @@ void main() {
   } else {
     vec4 c = texelFetch(uGrid, ivec2(i, uPart.x), 0), r = texelFetch(uGrid, ivec2(front ? 0 : uPart.w, 2), 0);
     float side = uPart.x == 1 ? 1.0 : -1.0;
-    at = vec3(plateX(side, away(side, abs(c.x)), z), tall(vec2(c.y + float(uPart.x), r.y)), z);
+    at = vec3(plateX(side, away(side, abs(c.x)), z, r.y), tall(vec2(c.y + float(uPart.x), r.y)), z);
   }
   float low = min(at.y, uSea.x);
   vD = v > 0.5 ? uSea.x - low : 0.0; at.y = v > 0.5 ? low - (at.y < uSea.x ? 0.004 : 0.0) : uSea.x;
@@ -2159,6 +2283,7 @@ void main() {
 /* ── The land from the file ── */
 // Long work is cut in slices, so that the page stays awake.
 const breathe = () => new Promise((go) => setTimeout(go, 0));
+const tick = () => new Promise((go) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); go(); }; c.port2.postMessage(0); });          // (a timer waits four thousandths of a second or more)
 
 async function readLand(buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n)));
@@ -2445,6 +2570,9 @@ async function create(canvas, options) {
   const float = gl && gl.getExtension("EXT_color_buffer_float");                   // room for light brighter than white
   if (!gl || !(float || gl.getExtension("EXT_color_buffer_half_float")) || typeof DecompressionStream === "undefined") return null;
   const tier = TIERS[options.tier] || TIERS.high, still = !!options.reduced;
+  // One value for a whole triangle (the colours of the houses) comes from its last corner here and from its first in Direct3D, where turning them round costs a program more.
+  const turned = gl.getExtension("WEBGL_provoking_vertex");
+  if (turned) turned.provokingVertexWEBGL(turned.FIRST_VERTEX_CONVENTION_WEBGL);
   const range = await readLand(options.data);
 
   /* Programs */
@@ -2463,9 +2591,11 @@ async function create(canvas, options) {
     return p;
   }
   const P = {
-    tile: program(V_FULL, F_TILE), shape: program(V_SHAPE, F_SHAPE), skin: program(V_FULL, F_SKIN),
+    tile: program(V_FULL, F_TILE), rows: program(V_FULL, F_ROWS), shape: program(V_FULL, F_SHAPE(0)), shapelater: program(V_FULL, F_SHAPE(1)), skin: program(V_FULL, F_SKIN),
     landshade: program(V_LAND, F_NONE), smallshade: program(V_SMALL, F_NONE),
-    land: program(V_LAND, F_LAND), seabed: program(V_SEABED, F_SEABED), cut: program(V_CUT, F_CUT), seacut: program(V_SEACUT, F_CUT),
+    land: program(V_LAND, F_LAND(0)), mountains: program(V_LAND, F_LAND(1)), seabed: program(V_SEABED, F_SEABED),
+    corners: program(V_FULL, F_CORNERS), seacorners: program(V_FULL, F_SEACORNERS),
+    cut: program(V_FACE, F_CUT), thrusts: program(V_FACE, F_THRUSTS), over: program(V_FACE, F_OVER), seacut: program(V_FACE, F_SEACUT), deep: program(V_FACE, F_DEEP), melt: program(V_FACE, F_MELT),
     isle: program(V_ISLE, F_ISLE), water: program(V_WATER, F_WATER), pane: program(V_PANE, F_PANE), small: program(V_SMALL, F_SMALL), home: program(V_HOME, F_HOME), homeshade: program(V_HOME, F_NONE), puff: program(V_PUFF, F_PUFF),
     sky: program(V_FULL, F_SKY), haze: program(V_FULL, F_HAZE), soften: program(V_FULL, F_SOFTEN), keep: program(V_FULL, F_KEEP), shine: program(V_FULL, F_SHINE), print: program(V_FULL, F_PRINT),
   };
@@ -2486,6 +2616,8 @@ async function create(canvas, options) {
     if (frame !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.id, frame, 0);
     if (p.at.uSeam) gl.uniform1i(p.at.uSeam, range.seam);
     if (p.at.uSteps) gl.uniform1i(p.at.uSteps, tier.haze);
+    if (p.at.uAcross) gl.uniform1i(p.at.uAcross, tier.sea);
+    if (p.at.uLakeRows) gl.uniform4fv(p.at.uLakeRows, LAKES.map(([, z]) => seat(range.z, z)));
   }
   if (!sound) return null;
   // the block of numbers all programs share
@@ -2531,6 +2663,8 @@ async function create(canvas, options) {
   for (let k = 0; k < 3; k++) { await breathe(); texture(["uSpread", "uKindA", "uKindB"][k], gl.RGBA8, HX, HZ, RGBA, U8, ground[k], BLUR); }
   const fire = range.fire; texture("uCones", gl.R16F, fire.nx, fire.nz, gl.RED, gl.FLOAT, Float32Array.from(fire.v, (v) => v * fire.scale), gl.LINEAR);
   await breathe(); range.farms = farmland(range); texture("uFarm", gl.RGBA8, PLOT[4], PLOT[5], RGBA, U8, range.farms, gl.LINEAR);
+  const faultsTo = drawTo(texture("uRows", gl.RGBA32UI, 10, NZ, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null, gl.NEAREST));          // the numbers of the rift, see 14
+  const floorsTex = texture("uFloors", gl.RGBA8, 2, 1, RGBA, U8, null, gl.NEAREST), floorsTo = drawTo(floorsTex);
   const shape = drawTo(texture("uShape", gl.RGBA8, NX + 1, NZ, RGBA, U8, null, gl.NEAREST));
   const skinTex = texture("uSkin", gl.RGB10_A2, NX + 1, NZ, RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null, BLUR), skin = drawTo(skinTex);
   // rows 0 and 1: the columns of the grid, left and right, 2: its rows, 3 and 4: the file's own X and Z. Each: position, place in the file
@@ -2539,6 +2673,8 @@ async function create(canvas, options) {
   const lineUp = (row) => { bind("uGrid", gridTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, GW, 1, RGBA, gl.FLOAT, grid); }, gridTex = gl.getParameter(gl.TEXTURE_BINDING_2D);
   range.x.forEach((v, i) => { grid[i * 4] = v; }); lineUp(3);
   range.z.forEach((v, i) => { grid[i * 4] = v; }); lineUp(4);
+  // the corners of the cut faces, see 32: the front and the back, left and right, both ends, and the sea floor in front and at the back
+  const table = drawTo(texture("uTable", gl.RGBA32UI, Math.max(cols, rows, tier.sea + 1) + 1, LINES * 10, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null, gl.NEAREST)), cornered = new Uint8Array(6);
   const N = tier.shade, shadeTex = texture("uShadow", gl.DEPTH_COMPONENT24, N, N, 0, 0, null, gl.LINEAR, 0, 2), shades = [drawTo(shadeTex, 0), drawTo(shadeTex, 1)];
   bind("uShadow", shadeTex, gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
@@ -2566,7 +2702,7 @@ async function create(canvas, options) {
     for (const k of ["land", "coarse", "sea"]) if (M[k]) { gl.deleteVertexArray(M[k].vao); gl.deleteBuffer(M[k].index); }
     cols = c; rows = c * 1.25;
     M.land = woven(cols + 1, rows + 1, 1); M.coarse = woven(cols + 1, rows + 1, 2); M.sea = woven(SEA + 2, rows + 1, 1);
-    laid.fill(NaN); shaded.fill(NaN);
+    laid.fill(NaN); shaded.fill(NaN); cornered.fill(0);
   }
   M.isle = woven(ISLET, ISLET, 1); M.woods = [];
   for (const wood of WOODS) {
@@ -2918,31 +3054,76 @@ async function create(canvas, options) {
   /* ── One frame ── */
   const count = { tris: 0, calls: 0 };
   function did(corners) { count.calls++; count.tris += corners / 3; }
-  function use(p, a, b, c, d) { gl.useProgram(p.id); if (p.at.uPart) gl.uniform4i(p.at.uPart, a, b || 0, c || 0, d || 0); }
+  // While the scene is made ready only one program draws at a time (see the end of create), and all that a picture needs are noted down.
+  let alone = null, needed = null, idle = false;
+  function on(p) { gl.useProgram(p.id); idle = alone !== null && alone !== p; if (needed) needed.add(p); }
+  function use(p, a, b, c, d) { on(p); if (p.at.uPart) gl.uniform4i(p.at.uPart, a, b || 0, c || 0, d || 0); }
   // turned: the last strip first
   function sheet(m, turned) {
+    if (idle) return;
     gl.bindVertexArray(m.vao);
     if (!turned) gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
     else for (let k = Math.ceil(m.count / m.strip) - 1; k >= 0; k--) gl.drawElements(gl.TRIANGLES, Math.min(m.strip, m.count - k * m.strip), gl.UNSIGNED_INT, k * m.strip * 4);
     did(m.count);
   }
-  function quads(n) { gl.bindVertexArray(nothing); gl.drawArrays(gl.TRIANGLES, 0, n * 6); did(n * 6); }
-  function whole(p, to, w, h) { gl.useProgram(p.id); if (to !== undefined) { gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); } gl.bindVertexArray(nothing); gl.drawArrays(gl.TRIANGLES, 0, 3); did(3); }
+  function quads(n) { if (idle) return; gl.bindVertexArray(nothing); gl.drawArrays(gl.TRIANGLES, 0, n * 6); did(n * 6); }
+  function whole(p, to, w, h) { on(p); if (idle) return; if (to !== undefined) { gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); } gl.bindVertexArray(nothing); gl.drawArrays(gl.TRIANGLES, 0, 3); did(3); }
   // trees and houses, into the picture (0) or the close shadow (1)
-  function small(p, m, into) { gl.useProgram(p.id); gl.uniform1i(p.at.uInto, into); gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, m.first, m.count, m.each); did(m.count * m.each); }
+  function small(p, m, into) { on(p); if (idle) return; gl.uniform1i(p.at.uInto, into); gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, m.first, m.count, m.each); did(m.count * m.each); }
   function pane(back, far, parts) {
     gl.useProgram(P.pane.id); gl.uniform1f(P.pane.at.uFar, far);
     for (let k = 0; k < parts; k++) { const n = k > 1 ? SEA : cols; use(P.pane, k, back, n, rows); quads(n); }
   }
-  // the cut faces that look one way: 0 front, 1 back, 2 the left end, 3 the right end
+  /* The cut faces that look one way: 0 front, 1 back, 2 the left end, 3 the right end. k: 0 the left plate, 1 the right one */
+  const lines = (way, k, sea) => LINES * (way > 1 ? way + 2 : way * 2 + k + (sea ? 6 : 0));          // where their corners stand in the table
+  // so many columns of the sea floor's cut come before the sea floor itself begins (see F_SEACORNERS)
+  function edge(k) { const more = k ? (F[SLOT.uSea + 2] > 0 ? TAIL : 0) : F[SLOT.uPlate + 1]; return more > 0 ? Math.ceil(SEA * more / (more + F[SLOT.uMore])) : 0; }
+  function corners(way, sea) {
+    const mark = way + (sea ? 4 : 0);
+    if (cornered[mark]) return;
+    cornered[mark] = 1;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, table); gl.bindVertexArray(nothing);
+    for (let k = way === 3 ? 1 : 0; k < (way === 2 ? 1 : 2); k++) {
+      if (sea) use(P.seacorners, way, k, lines(way, k, sea), edge(k)); else use(P.corners, Math.min(way, 2), k, lines(way, k), way > 1 ? cols : rows);
+      if (idle) continue;
+      gl.viewport(0, lines(way, k, sea), (sea ? SEA + 1 : way > 1 ? rows : cols) + 1, LINES); gl.drawArrays(gl.TRIANGLES, 0, 3); did(3);
+    }
+  }
   function faces(way, sea) {
-    const x = way < 2 ? 0 : way * 2 - 5, z = way === 0 ? 1 : way === 1 ? -1 : 0;
-    gl.useProgram(P.cut.id); gl.uniform3f(P.cut.at.uFace, x, 0, z);
-    if (way > 1) { use(P.cut, 2, way - 2, rows, cols); quads(rows * 5); return; }
-    for (let k = 0; k < 2; k++) { use(P.cut, way, k, cols, rows); quads(cols * 5); }
-    if (!sea) return;
-    gl.useProgram(P.seacut.id); gl.uniform3f(P.seacut.at.uFace, x, 0, z);
-    for (let k = 0; k < 2; k++) { use(P.seacut, way, k, SEA); quads(SEA * 4); }
+    const x = way < 2 ? 0 : way * 2 - 5, z = way === 0 ? 1 : way === 1 ? -1 : 0, met = F[SLOT.uPlate + 1], stands = F[SLOT.uPlate + 2], melt = F[SLOT.uArc + 1] > 0 && way < 2, rifted = F[SLOT.uMelt + 2] > 0.5;
+    // some layers of a face (from .. to), between two columns. faults: where the numbers of the rift stand that its rock was broken by
+    const paint = (p, line, a, b, from, to, faults) => {
+      if (b <= a) return;
+      use(p, line, b - a, a, from); gl.uniform3f(p.at.uFace, x, 0, z); if (p.at.uFaults) gl.uniform1i(p.at.uFaults, faults + 60);
+      quads((b - a) * (to - from));
+    };
+    // what comes over a face that is painted already
+    const above = (on) => { if (on) { gl.enable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); } else { gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); } };
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.polygonOffset(-1, -1);
+    // the rock of plate k: first as it was before the plates met, then as the mountain belt
+    const land = (k, line, n, to) => {
+      const own = lines(way, k), left = way > 1 ? own : lines(way, 0), before = met < 0.1 || (k && stands < 1);
+      if (before) paint(P.cut, line, 0, n, 0, to, own);
+      if (met > 0) { above(before); paint(P.thrusts, line, 0, n, 0, k ? to : to - 1, left); paint(P.over, line, 0, n, 0, to, left); above(false); }
+      paint(P.deep, line, 0, n, to, to + 1);
+    };
+    const n = way > 1 ? rows : cols;
+    for (let k = way === 3 ? 1 : 0; k < (way === 2 ? 1 : 2); k++) {
+      land(k, lines(way, k), n, 4);
+      if (sea) {
+        const line = lines(way, k, sea), first = edge(k);
+        if (k) paint(P.seacut, line, 0, first, 0, 3); else land(k, line, first, 3);
+        if (k) paint(P.deep, line, 0, first, 3, 4);
+        paint(P.seacut, line, first + 1, SEA + 1, 0, 3); paint(P.deep, line, first + 1, SEA + 1, 3, 4);
+      }
+    }
+    if (!melt) return;
+    above(true);
+    for (let k = rifted ? 0 : 1; k < 2; k++) {
+      paint(P.melt, lines(way, k), 0, n, 0, 4);
+      if (sea && rifted) paint(P.melt, lines(way, k, sea), edge(k) + 1, SEA + 1, 0, 3);
+    }
+    above(false);
   }
   function shineStep(from, to, first, much) { bind("uScene", from.t); gl.useProgram(P.shine.id); gl.uniform4f(P.shine.at.uStep, 1 / from.w, 1 / from.h, first, much); whole(P.shine, to.f, to.w, to.h); }
 
@@ -2959,6 +3140,7 @@ async function create(canvas, options) {
     return keep > 0;
   }
 
+  let shapeDue = false, skinDue = false;
   const ready = new Float64Array(2).fill(NaN), moment = [0, 0], shaded = new Float32Array(25).fill(NaN), shadeNow = new Float32Array(25), GONE = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT];
   function frame(now) {
     if (gl.isContextLost()) return false;
@@ -2974,14 +3156,22 @@ async function create(canvas, options) {
     count.tris = count.calls = 0;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
 
-    // the land's shape and skin, only when the time has moved
+    // The land's shape and skin, only when the time has moved. While it runs they are made in turns, a picture apart, for they take the card the longest
+    // and nobody sees that the heights are one picture old.
     moment[0] = t; moment[1] = narrow;
-    const later = changed(ready, moment);
-    if (later) {
-      whole(P.shape, shape, NX + 1, NZ); whole(P.skin, skin, NX + 1, NZ);
-      bind("uSkin", skinTex); gl.generateMipmap(gl.TEXTURE_2D);
-      shaded[0] = NaN;
+    const atOnce = still || needed || isNaN(ready[0]), later = changed(ready, moment), anew = later || shapeDue || skinDue, skinNow = atOnce ? later : skinDue;
+    if (later) { whole(P.rows, faultsTo, 10, NZ); shapeDue = true; }
+    if (shapeDue && (atOnce || !skinNow)) {
+      const p = F[SLOT.uAge + 1] < 1 ? P.shape : P.shapelater;
+      // (the floors of the calderas first; what is drawn into must not be looked at meanwhile)
+      bind("uFloors", skinTex); gl.useProgram(p.id); gl.uniform1i(p.at.uFirst, 1); whole(p, floorsTo, 2, 1);
+      bind("uFloors", floorsTex); gl.uniform1i(p.at.uFirst, 0); whole(p, shape, NX + 1, NZ);
+      shapeDue = false; skinDue = true;
     }
+    if (skinNow) { whole(P.skin, skin, NX + 1, NZ); bind("uSkin", skinTex); if (!idle) gl.generateMipmap(gl.TEXTURE_2D); skinDue = false; }
+    if (anew) { shaded[0] = NaN; cornered.fill(0); }
+    const open = t > 1.12, sea = open && t < 5.72, front = eye[2] > FRONT, back = eye[2] < BACK, ways = [front, back, eye[0] < F[SLOT.uFog + 2] + 1, eye[0] > F[SLOT.uFog + 3] - 1];
+    ways.forEach((seen_, way) => { if (seen_) { corners(way); if (open && way < 2) corners(way, true); } });
     // the shadows, only when the land, the sun or the sun's pictures have moved
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     const homes = HOMES(t) > 0;
@@ -2989,7 +3179,7 @@ async function create(canvas, options) {
     if (power > 0 && changed(shaded, shadeNow)) {
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2); gl.viewport(0, 0, N, N);
       for (let m = 0; m < 2; m++) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, shades[m]); gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shades[m]); on(P.landshade); if (!idle) gl.clear(gl.DEPTH_BUFFER_BIT);
         for (let k = 0; k < 2; k++) { use(P.landshade, k, cols + 1); gl.uniform1i(P.landshade.at.uInto, m + 1); sheet(m ? M.coarse : M.land); }
         if (homes && m === 0) { for (const w of M.woods) small(P.smallshade, w.afar, 1); for (const h of M.homes) small(P.homeshade, h, 1); }
       }
@@ -2997,17 +3187,15 @@ async function create(canvas, options) {
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, room.smooth); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    const open = t > 1.12, sea = open && t < 5.72, front = eye[2] > FRONT, back = eye[2] < BACK;
     // The land, nearest strips first and without the sides of hills that look away, so that what a ridge hides is not painted.
     // Both plates count their columns from the middle, so they are mirrored.
-    const first = ahead[0] > 0 ? 0 : 1;
+    const first = ahead[0] > 0 ? 0 : 1, paint = F[SLOT.uGrow] > 0 ? P.mountains : P.land;
     gl.enable(gl.CULL_FACE);
-    for (const k of [first, 1 - first]) { gl.frontFace(k ? gl.CCW : gl.CW); use(P.land, k, cols + 1); sheet(M.land, k === first); }
+    for (const k of [first, 1 - first]) { gl.frontFace(k ? gl.CCW : gl.CW); use(paint, k, cols + 1); sheet(M.land, k === first); }
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW);
     if (sea) { use(P.isle, ISLET); for (let k = 0; k < ISLES.length; k++) if (isle(k)) { gl.uniform4fv(P.isle.at["uIsle[0]"], island); sheet(M.isle); } }
     if (sea) for (let k = 0; k < 2; k++) { use(P.seabed, k, SEA + 2); sheet(M.sea); }
-    if (front) faces(0, open); if (back) faces(1, open);
-    if (eye[0] < F[SLOT.uFog + 2] + 1) faces(2); if (eye[0] > F[SLOT.uFog + 3] - 1) faces(3);
+    ways.forEach((seen_, way) => { if (seen_) faces(way, open && way < 2); });
     if (homes) { for (const w of M.woods) small(P.small, Math.hypot(eye[0] - w.at[0], eye[2] - w.at[1]) < 2.6 ? w.close : w.afar, 0); for (const h of M.homes) small(P.home, h, 0); }
     whole(P.sky);
 
@@ -3037,7 +3225,7 @@ async function create(canvas, options) {
     for (let k = 3; k > 0; k--) shineStep(shine[k], shine[k - 1], 0, 0.8);
     gl.disable(gl.BLEND);
     bind("uScene", room.scene.t); bind("uBloom", shine[0].t);
-    if (keeping(D, later || turning)) {
+    if (keeping(D, anew || turning) || needed) {
       const [past, next] = room.past;
       bind("uPast", past.t); gl.useProgram(P.keep.id); gl.uniformMatrix4fv(P.keep.at.uWas, false, was); gl.uniform1f(P.keep.at.uKeep, kept ? keep : 0);
       whole(P.keep, next.f, W, H);
@@ -3127,6 +3315,24 @@ async function create(canvas, options) {
       if (to === visit) return;
       from.set(view); left = visit; visit = to; flight = -1; flying = true; flown = 0;
     },
+    // How long a picture of this size takes here while the time runs, in ms: some are drawn, and the card is waited for. Of two moments that ask for much,
+    // the slower one counts. NaN: the card has let go of the scene.
+    async cost() {
+      const run = async (n) => {
+        const from = performance.now();
+        for (let k = 0; k < n; k++) { time += 1e-4; frame(from); }
+        await caughtUp(true);
+        return (performance.now() - from) / n;
+      };
+      let most = 0;
+      for (const t of [1.5, 5.9]) if (most < 60) {
+        time = t; await run(2);          // (the first ones are always slower)
+        const ms = await run(2);
+        most = Math.max(most, ms < 60 ? Math.min(ms, await run(4)) : ms);
+      }
+      ready[0] = NaN;
+      return gl.isContextLost() ? NaN : most;
+    },
     // ends every easing and flight at once, for still pictures
     still() { hour = NaN; flying = false; flown = 1; eyeWas[0] = NaN; },
     frame,
@@ -3142,9 +3348,26 @@ async function create(canvas, options) {
     },
     destroy() { const l = gl.getExtension("WEBGL_lose_context"); if (l) l.loseContext(); },
   };
-  // A card gets a program ready the first time it draws with it, which takes a moment. Three pictures of two by two
-  // points do that now, and not when the reader scrolls to the sea, the first volcano or the village.
-  for (const t of [1, 4.5, 7]) { time = t; frame(0); await breathe(); }
+  // until the card has done all that it was asked for. quick: asks for it all the time
+  async function caughtUp(quick) {
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now();
+    gl.flush();
+    do await (quick ? tick() : breathe()); while (mark && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < 20000);
+    gl.deleteSync(mark);
+  }
+  // A card makes a program ready the first time it draws with it, and that takes a while. So all of them draw now, on a picture of two by two points, and not
+  // when the reader scrolls to the sea, the first volcano or the village. One at a time, and each waits for the one before it: a browser that hears nothing
+  // from the card for some seconds takes it for hung, and then the whole scene is gone.
+  const known = new Set();
+  for (const t of [1, 4.5, 5.6, 7]) {
+    time = t; needed = new Set(); alone = 0; frame(0);
+    for (const p of [...needed]) if (!known.has(p)) {
+      known.add(p); alone = p; ready[0] = NaN; frame(0);
+      await caughtUp();
+      if (options.told) options.told(known.size / made.length);
+    }
+  }
+  alone = needed = null; ready[0] = NaN;
   time = 0; hour = clock = NaN;
   return gl.isContextLost() ? null : scene;
 }

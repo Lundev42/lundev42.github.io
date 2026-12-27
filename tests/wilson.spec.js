@@ -17,10 +17,11 @@ const STAND_IN = `(function () {
   var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, suns: [], quality: [], reduced: null, tier: "", bytes: 0 };
   window.WilsonScene = { create: function (canvas, opt) {
     var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, wish = null;
-    log.made++; log.reduced = opt.reduced; log.tier = opt.tier; log.bytes = opt.data.byteLength;
+    log.made++; log.reduced = opt.reduced; log.tier = opt.tier; log.bytes = opt.data.byteLength; opt.told(0.5);
     return Promise.resolve(window.__making).then(function () { return {
       resize: function (cw, ch) { w = cw; h = ch; canvas.width = cw; canvas.height = ch; },
       quality: function (k) { log.quality.push(k); },
+      cost: function () { return Promise.resolve((window.__cost || function () { return 4; })(log.quality[log.quality.length - 1])); },
       time: function (v) { t = v; log.time = v; if (log.times[log.times.length - 1] !== v) log.times.push(v); },
       sun: function (v) { wish = v; log.suns.push(v); },
       hour: function () { return wish === null ? 8 + t : wish; },
@@ -552,7 +553,8 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await page.mouse.move(800, 300);
     for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, 110); await page.waitForTimeout(25); }
     await expect.poll(said).toEqual([7]);
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    // (all three at once: on a busy computer a picture came between the first two, and then 6 is a place of rest too)
+    await page.evaluate(() => { for (let i = 0; i < 3; i++) document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); });
     await expect.poll(said).toEqual([7, 4]);
   });
 
@@ -928,7 +930,8 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await open(page);
     expect(await wil(page, "tier")).toBe(await page.evaluate(() => (navigator.hardwareConcurrency < 4 ? "mid" : "high")));
     await page.locator(".wil-play").click();
-    await expect.poll(async () => Math.min(1, ...(await wil(page, "quality"))), { timeout: 30000 }).toBe(0.5);
+    expect((await wil(page, "quality")).pop()).toBe(1);
+    await expect.poll(async () => (await wil(page, "quality")).pop(), { timeout: 30000 }).toBe(0.5);
     await page.waitForTimeout(6000);
     await page.keyboard.press("Escape");
     await shut(page);
@@ -937,6 +940,40 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await expect(page.locator(".wil-room")).toHaveClass(/is-ready/);
     expect(["mid", "low"]).toContain(await wil(page, "tier"));
     expect(await wil(page, "made")).toBe(2);
+  });
+
+  test("before it is shown the model is measured: as many pixels as this computer can draw in time", async ({ page }) => {
+    // (2 ms whatever the size, and 40 ms for all the pixels)
+    await page.addInitScript(() => { window.__cost = (k) => 2 + 40 * k * k; });
+    await open(page);
+    const all = await wil(page, "quality");
+    expect(all.slice(0, 2)).toEqual([0.5, 0.75]);
+    expect(all.pop()).toBeCloseTo(Math.sqrt(11 / 40), 3);
+    expect(await wil(page, "made")).toBe(1);
+  });
+
+  test("a model that is far too fine for this computer is made coarser at once, and for a week", async ({ page }) => {
+    await page.addInitScript(() => { window.__cost = () => ({ high: 100, mid: 70, low: 30 })[window.__wil.tier]; });
+    await open(page);
+    expect(await wil(page, "tier")).toBe("low");
+    expect(await wil(page, "made")).toBe(2);
+    expect(await wil(page, "gone")).toBe(1);
+    await expect(page.locator(".wil-canvas")).toHaveCount(1);
+    await open(page);
+    expect(await wil(page, "tier")).toBe("low");
+    expect(await wil(page, "made")).toBe(1);
+    await page.evaluate(() => { const at = localStorage.getItem("wilson-fineness").split(" "); localStorage.setItem("wilson-fineness", at[0] + " " + (at[1] - 8 * 864e5)); });
+    await open(page);
+    expect(await wil(page, "made")).toBe(2);
+  });
+
+  test("the drawing is lost while the model is made ready: the box plays the film", async ({ page }) => {
+    await page.addInitScript(() => { window.__cost = () => NaN; });
+    await visit(page);
+    await page.locator(".wil-open").click();
+    await expect(page.locator("#wilson")).toHaveClass(/is-film/, { timeout: 12000 });
+    await shut(page);
+    await expect(page.locator(".wil-how")).toBeFocused();
   });
 
   test("when the browser takes the drawing context, the picture stands in until the model is back", async ({ page }) => {
@@ -1502,7 +1539,7 @@ test.describe("3D Wilson cycle: the real model", () => {
   const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
   const start = async (page) => {
     // (small and coarse, as it may be drawn without a graphics card)
-    await page.addInitScript(() => { localStorage.setItem("wilson", "known"); localStorage.setItem("wilson-tier", "2"); });
+    await page.addInitScript(() => { localStorage.setItem("wilson", "known"); localStorage.setItem("wilson-fineness", "2 " + Date.now()); });
     await page.setViewportSize({ width: 640, height: 400 });
     await page.goto(PAGE);
     const can = await page.evaluate(() => { const c = document.createElement("canvas").getContext("webgl2"); if (!c) return false; c.getExtension("WEBGL_lose_context")?.loseContext(); return true; });
