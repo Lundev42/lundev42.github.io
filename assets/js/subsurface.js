@@ -545,8 +545,7 @@
     if (sig === lastSig && built) return;
     lastSig = sig;
     scene.hidden = false;
-    clearTimeout(paintSoon);
-    if (paint) paint.stop();
+    unpaint();
     stopLife();
     // a redrawn well stays drilled as far as it was (as a share of its length)
     var drillShare = built && built.total ? clamp(drillLen / built.total, 0, 1) : 0;
@@ -3785,7 +3784,7 @@
        kept in step, and with data-live="hold" time stands still: for the
        tests, which compare the two ── */
   var paint = window.GeoPaint ? window.GeoPaint(scene, kSvg) : null;
-  var paintSoon = 0;
+  var paintSoon = 0, next = null; // next: the pictures that are to take their place
   function drawn() { return !paint || !paint.on; }
   function writeAll() {
     writeSea();
@@ -3793,16 +3792,44 @@
     writeDrill();
     if (built) built.chips.forEach(writeChip);
   }
+  // no pictures: the drawing itself
+  function unpaint() {
+    clearTimeout(paintSoon);
+    if (next) next.stop();
+    next = null;
+    if (paint) paint.stop();
+  }
   // make them, once the page has settled
   function repaint(ms) {
-    clearTimeout(paintSoon);
     if (!paint || paint.failed) return;
-    if (paint.on || paint.making) { paint.stop(); writeAll(); }
+    var was = paint.on || paint.making;
+    unpaint();
+    if (was) writeAll();
     if (!built || !built.sea || calm.matches) return;
     wait(!visible && scene.getBoundingClientRect().top > 1.2 * window.innerHeight);
     paintSoon = setTimeout(function () {
       if (!built || !built.sea || calm.matches) return;
       paint.make(built, function () { wait(false); lastT = 0; ensureRunning(); }, function () { repaint(1000); });
+    }, ms);
+  }
+  // the same in the colours of another theme: those there are stay, and move
+  // on, until the new ones can take their place. (The drawing itself would
+  // have to be painted in its new colours only to be hidden again)
+  function recolour(ms) {
+    if (!paint || !paint.on) { repaint(ms); return; }
+    clearTimeout(paintSoon);
+    if (next) next.stop();
+    next = null;
+    paintSoon = setTimeout(function () {
+      next = window.GeoPaint(scene, kSvg);
+      next.make(built, function () {
+        var was = paint;
+        paint = next;
+        next = null;
+        was.stop(paint.on);
+        if (!paint.on) writeAll();
+        ensureRunning();
+      }, function () { repaint(1000); }, true);
     }, ms);
   }
   function wait(so) {
@@ -3873,8 +3900,7 @@
   }
 
   function clear() {
-    clearTimeout(paintSoon);
-    if (paint) paint.stop();
+    unpaint();
     stopLife();
     built = null;
     lastSig = "";
@@ -3899,7 +3925,7 @@
   window.addEventListener("load", later);
   if (window.ResizeObserver) new ResizeObserver(later).observe(we);
   new MutationObserver(function (ms) {
-    ms.forEach(function (mu) { if (mu.attributeName === "lang") later(); else repaint(60); });
+    ms.forEach(function (mu) { if (mu.attributeName === "lang") later(); else recolour(60); });
   }).observe(root, { attributes: true, attributeFilter: ["lang", "data-theme", "data-mode"] });
   // (a window moved to a screen with finer or coarser dots)
   window.addEventListener("resize", function () { if (paint && paint.on && paint.ratio !== (window.devicePixelRatio || 1)) repaint(300); });

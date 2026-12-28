@@ -26,9 +26,10 @@
  *
  * The names stay as they are: real text, over the pictures. The SVG stays in
  * its place too, hidden (index.html, .is-painted), and is shown again while
- * the pictures are made anew: when the window's size or the colour theme
- * changes. Where this cannot work (an old browser, or anything going wrong)
- * the SVG is what is seen, moving as it did before.
+ * the pictures are made anew for another window size or language. (In another
+ * colour theme the old ones stay until the new ones are ready.) Where this
+ * cannot work (an old browser, or anything going wrong) the SVG is what is
+ * seen, moving as it did before.
  *
  * The mountains are a still picture, so they are simply painted once: see
  * the end of this file.
@@ -225,15 +226,18 @@
     var turn = 0;                     // which making this is; an older one gives up
     var k = 1, grid = 1, st = null, jobs = [], coming = [];
     var shown = [];                   // the canvases on the page
+    var covered = [];                 // the drawings (svg) that lie hidden under them
     var b = null, P = null;           // the drawing they show, and its pictures
     var trap, well, under, over, far, lamps;
     var gone = null;                  // called when the graphics card has lost them
 
-    function stop() {
+    // (kept: others take their place, and the drawing stays hidden)
+    function stop(kept) {
       turn++;
       jobs = []; coming = []; wanted = [];
       api.on = api.making = false;
-      [rockSvg, frontSvg, kSvg].forEach(function (svg) { if (svg) svg.classList.remove("is-painted"); });
+      if (!kept) covered.forEach(function (svg) { svg.classList.remove("is-painted"); });
+      covered = [];
       shown.forEach(function (c) { if (c.parentNode) c.parentNode.removeChild(c); });
       shown = [];
       b = P = trap = well = under = over = far = lamps = null;
@@ -329,8 +333,10 @@
     }
 
     // the drawing (model) as pictures. tell() when they are ready, or when it
-    // did not work; lost() when the graphics card has lost them
-    function make(model, tell, lost) {
+    // did not work; lost() when the graphics card has lost them. beside: the
+    // ones from before are still on the page, so all of these are to be seen
+    // at once, when the last of them is ready
+    function make(model, tell, lost, beside) {
       stop();
       var mine = turn;
       api.making = true;
@@ -348,7 +354,7 @@
         grid = gridOf();
         st = styles(scene.parentElement);
         P = {};
-      }, planSea, planRig, planBoat, planLife, planWell, planTrap, planSheets, function () { together(tell); }];
+      }, planSea, planRig, planBoat, planLife, planWell, planTrap, planSheets, function () { together(tell, beside); }];
       (function next() {
         rest(function () {
           var from = performance.now(), r;
@@ -365,7 +371,7 @@
     }
     // what is painted, in which order; done() once the pictures of all that
     // moves have taken the place of their drawing
-    function together(done) {
+    function together(done, beside) {
       fetchWanted();
       var rock = strips(rockSvg, list(rockSvg.children).filter(function (el) { return el.tagName === "g" && !el.classList.contains("geo-labels"); }), b.W, b.H, "geo-scene");
       var deep = kSvg && !kSvg.hasAttribute("hidden") && kSvg.querySelector(".geo-deep");
@@ -373,21 +379,22 @@
       jobs.push(function () { return Promise.all(coming); }, launch);
       // (each canvas is laid out in a moment of its own, before it is seen)
       jobs.push(paintFar, function () { paintUnder(living()); }, function () { paintOver(living(), clock()); });
-      jobs.push(function () {
+      function showRock() { show(rockSvg); if (deep) show(kSvg); }
+      function showMoving() {
         api.making = false;
         api.on = true;
         frame({ all: true });
         show(frontSvg);
         done();
-      });
-      jobs = jobs.concat(rock);
-      jobs.push(function () { show(rockSvg); if (deep) show(kSvg); });
+      }
+      jobs = beside ? jobs.concat(rock, function () { showRock(); showMoving(); }) : jobs.concat(showMoving, rock, showRock);
     }
     function living() { return b.life && b.life(); }
     function clock() { return performance.now() / 1000; }
     // the pictures of one of the drawings take its place
     function show(svg) {
       shown.forEach(function (c) { if (c.of === svg) c.style.visibility = ""; });
+      covered.push(svg);
       svg.classList.add("is-painted");
     }
 

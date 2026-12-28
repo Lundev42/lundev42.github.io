@@ -3832,6 +3832,40 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await compare("in a narrower window");
   });
 
+  // (else the browser would paint the whole drawing in its new colours only
+  // to hide it again a second later: the page stood still that long)
+  test("in another theme the pictures that are there stay, and move on, until all the new ones take their place at once", async ({ page }) => {
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    await pictures(page);
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
+    const r = await page.evaluate(async () => {
+      const all = () => Array.from(document.querySelectorAll(".geo-pic")), seen = (c) => getComputedStyle(c).visibility !== "hidden";
+      const was = all(), sea = was.filter((c) => !c.getContext("2d").getContextAttributes().willReadFrequently);
+      const sum = () => sea.map((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 40) s = (s * 31 + d[i] + d[i + 3]) % 1000003; return s; }).join();
+      const bare = [], mixed = [], looks = new Set();
+      // (two in a row: the first one's pictures are never seen)
+      for (const theme of ["quaternary", "hadean"]) document.querySelector(`[data-theme-value="${theme}"]`).click();
+      const t0 = performance.now();
+      for (let n = 0; performance.now() - t0 < 20000; n++) {
+        await new Promise(requestAnimationFrame);
+        for (const s of [".geo-rock", ".geo-front", "#kontakt .geo-basement"]) if (!document.querySelector(s).classList.contains("is-painted")) bare.push(s);
+        const old = all().filter((c) => was.includes(c)).length, fresh = all().filter((c) => !was.includes(c) && seen(c)).length;
+        if (old && (old < was.length || fresh)) mixed.push([old, fresh]);
+        if (!old) break;
+        if (n % 6 === 0) looks.add(sum());
+      }
+      return { bare: bare.slice(0, 3), mixed: mixed.slice(0, 3), looks: looks.size, was: was.length, now: all().length, seen: all().filter(seen).length, left: all().filter((c) => was.includes(c)).length };
+    });
+    const where = JSON.stringify(r);
+    expect(r.bare, where).toEqual([]);
+    expect(r.mixed, where).toEqual([]);
+    expect(r.looks, where).toBeGreaterThan(1);
+    expect(r.left, where).toBe(0);
+    expect(r.now, where).toBe(r.was);
+    expect(r.seen, where).toBe(r.was);
+  });
+
   test("where the pictures cannot be made the drawing itself is shown, and moves", async ({ page }) => {
     await withoutPictures(page);
     await openScene(page, { width: 1440, calm: false });
@@ -3839,9 +3873,24 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await expect(page.locator(".geo-front .geo-rig").first()).toHaveCSS("visibility", "visible");
     await expect(page.locator(".geo-pic")).toHaveCount(0);
     const line = () => page.evaluate(() => document.querySelector("#geo-sea-line").getAttribute("d"));
-    const was = await line();
+    let was = await line();
     await expect.poll(line).not.toBe(was);
     expect(await page.evaluate(() => document.querySelector(".geo-flame").getAnimations().filter((a) => a.playState === "running").length)).toBeGreaterThan(0);
+    // and where they were made, but cannot be made again for another theme
+    await page.unroute("**/scene-paint.js");
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    await pictures(page);
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.evaluate(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...a) { return this.isConnected ? get.apply(this, a) : null; };
+      document.querySelector('[data-theme-value="quaternary"]').click();
+    });
+    await expect(page.locator(".geo-pic")).toHaveCount(0, { timeout: 20000 });
+    await expect(page.locator(".geo-front .geo-rig").first()).toHaveCSS("visibility", "visible");
+    await expect(page.locator(".geo-rock .geo-u-nordland").first()).toHaveCSS("visibility", "visible");
+    was = await line();
+    await expect.poll(line).not.toBe(was);
   });
 
   test("the seabed runs through the first Read more button and the platform stands right of the text", async ({ page }) => {
