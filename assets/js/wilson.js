@@ -141,8 +141,17 @@
     if (!entries[entries.length - 1].isIntersecting) return;
     io.disconnect();
     if (calm.matches) showPicture(QUIET);
-    if (live && !canDraw()) flatten(".wil-no3d");
+    if (live) atRest(function () { if (live && !isOpen && !canDraw()) flatten(".wil-no3d"); });
   }, { rootMargin: "50% 0px 50% 0px" }).observe(pictures);
+
+  // when the page has stood still for a moment (asking for a drawing takes the browser long enough to be felt while it scrolls)
+  function atRest(what) {
+    var wait = 0;
+    function again() { clearTimeout(wait); wait = setTimeout(go, 300); }
+    function go() { window.removeEventListener("scroll", again); what(); }
+    window.addEventListener("scroll", again, { passive: true });
+    again();
+  }
 
   // the reader is taken to a note that tells what went wrong
   function leadTo(note, where) {
@@ -508,6 +517,15 @@
     }).catch(function (err) { if (here()) giveUp(err); });
   }
 
+  // the words go, and the dark ground under them in the model's last picture
+  function unveil() {
+    var from = performance.now();
+    requestAnimationFrame(function next(t) {
+      if (closing && scene && drawVeil(Math.max(t - from, 0) / 1000, calm.matches, true)) requestAnimationFrame(next);
+      from = t;
+    });
+  }
+
   /* how: "back" (the browser has gone back already), or anything else */
   function closeModel(how) {
     if (!isOpen || closing) return;
@@ -520,6 +538,7 @@
     room.classList.remove("is-in", "is-new");
     // the box shows the step the reader has come to
     var drawn = !!scene && room.classList.contains("is-ready"), box = showPicture(clamp(step, 0, MAP));
+    if (drawn) unveil();
     function there(ms) { return Promise.race([box, after(ms)]); }
     (drawn ? grow(false, true) : there(260).then(function () { return grow(false); }))
       .then(function () { return there(700); })
@@ -695,7 +714,7 @@
      some pictures while time runs, first with a quarter of the points, then
      with half of them, and what that takes tells how many points there can be.
      Gives back the first of the two. (judge goes on from there.) */
-  var SOON = 13, SLOW = 22;                // ms for a picture: what is hoped for, and when the model is too fine
+  var SOON = 13, SLOW = 22, LATE = 11;     // ms for a picture: what is hoped for, when the model is too fine, and what a screen of 120 a second surely does not get
   function weigh(s) {
     resizeScene(s);
     s.quality(quality = 0.5);
@@ -707,6 +726,7 @@
         var points = Math.max(more - few, 0.1) / (0.5625 - 0.25), rest = Math.max(few - points * 0.25, 0);
         var can = Math.sqrt(Math.max(SOON - rest, rest * 0.6) / points);
         s.quality(quality = can > 0.9 ? 1 : Math.max(0.5, can));
+        least = rest + points * quality * quality > LATE ? TWO : 0;
         return few;
       });
     });
@@ -749,7 +769,7 @@
       got.scene = 1;
       showProgress();
       gaps = [];
-      slowest = 0;
+      slowest = shaky = 0;
       settled = false;
       warm = 12;
       scene.sun(sunAt);
@@ -768,8 +788,10 @@
     scene.place(place);
     railAt = calm.matches ? null : { x: 1, v: 0 };   // the line of the fetching runs back and is the time line
     last = 0;
+    veilDue = true;                        // (a new model has not seen it yet)
     draw(performance.now(), 0, true);
-    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 200 : 800, easing: "ease-in-out" });
+    room.classList.remove("is-drawn");
+    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 200 : 800, easing: "ease-in-out" }).onfinish = function () { room.classList.add("is-drawn"); };
     if (!known) room.classList.add("is-new");
     room.classList.add("is-ready");
     measureRoom();
@@ -917,8 +939,15 @@
     namesPlaced = "";
   }
 
-  // The ground under the words (see .wil-shade): a box, and how far its soft
-  // edge goes outside it on each side.
+  /* The ground under the words (see .wil-shade): each a box, and how far its
+     soft edge goes outside it on each side. The page draws them over the
+     picture of the step, and the model draws the same ones in its own picture
+     (see drawVeil). */
+  var shades = all(".wil-shade").map(function (el) {
+    var under = el.getAttribute("data-under");
+    // what it does: 0 all a little darker, 1 nothing above the ceiling, 2 the same for white words only
+    return { el: el, under: under, does: el.classList.contains("is-plain") ? 0 : under === "bar" || under === "sun" ? 2 : 1, on: false, now: 0, at: "", box: [0, 0, 0, 0], soft: [0, 0, 0, 0] };
+  });
   function layShades(words, low, sky, open) {
     var W = size.w, H = size.h;
     var at = {
@@ -932,22 +961,74 @@
       bar: [[0, 0, W, boxOf(room.classList.contains("is-moved") ? viewButton : toggle)[3]], 0, 130],
       hint: room.classList.contains("is-new") && [boxOf(hint), 110, 80]
     };
-    all(".wil-shade").forEach(function (el) {
-      var a = at[el.getAttribute("data-under")];
-      el.classList.toggle("is-on", !!a);
+    shades.forEach(function (s) {
+      var a = at[s.under];
+      if (s.on !== !!a) s.el.classList.toggle("is-on", s.on = !!a);
       if (!a) return;                      // (it fades where it is)
       var b = a[0], l = Math.min(a[1], Math.max(0, b[0])), r = Math.min(a[1], Math.max(0, W - b[2])), t = Math.min(a[2], Math.max(0, b[1])), d = Math.min(a[2], Math.max(0, H - b[3]));
       // text standing close to the window's edge: whole all the way out
       if (l < 60) l = 0;
       if (r < 60) r = 0;
-      el.style.width = Math.round((r ? b[2] + r : W) - (l ? b[0] - l : 0)) + "px";
-      el.style.height = Math.round(b[3] + d - b[1] + t) + "px";
-      el.style.transform = "translate(" + Math.round(l ? b[0] - l : 0) + "px," + Math.round(b[1] - t) + "px)";
-      el.style.setProperty("--l", l + "px");
-      el.style.setProperty("--r", r + "px");
-      el.style.setProperty("--t", t + "px");
-      el.style.setProperty("--b", d + "px");
+      s.box = [Math.round(l ? b[0] - l : 0), Math.round(b[1] - t), Math.round((r ? b[2] + r : W) - (l ? b[0] - l : 0)), Math.round(b[3] + d - b[1] + t)];
+      s.soft = [l, t, r, d];
+      var now = s.box.concat(s.soft).join(" ");
+      if (now === s.at) return;
+      s.at = now;
+      veilDue = true;
+      s.el.style.width = s.box[2] + "px";
+      s.el.style.height = s.box[3] + "px";
+      s.el.style.transform = "translate(" + s.box[0] + "px," + s.box[1] + "px)";
+      s.el.style.setProperty("--l", l + "px");
+      s.el.style.setProperty("--r", r + "px");
+      s.el.style.setProperty("--t", t + "px");
+      s.el.style.setProperty("--b", d + "px");
     });
+  }
+
+  /* The model darkens its own picture under the words. The page's shades lie
+     under it by then, and are taken away. Each of them is blended with what
+     lies behind it, and over a picture that never stands still the browser has
+     to do that anew for every frame: two thirds of its own work went to that.
+     What the model gets is a small map of the window, one point for every
+     eight pixels. */
+  var veil = { w: 0, h: 0, sum: null, map: null }, veilDue = true;
+
+  // how dark a shade is at a place along one side of its box: from is its soft edge at the start, to the one at the end (as in the style sheet)
+  function edge(at, long, from, to) {
+    if (at <= 0 || at >= long) return 0;
+    var k = Math.min(from ? at / from : 1, to ? (long - at) / to : 1);
+    return k < 0.25 ? 0.6 * k : k < 0.5 ? 0.15 + 1.4 * (k - 0.25) : k < 0.77 ? 0.5 + (k - 0.5) / 0.75 : k < 1 ? 0.86 + (k - 0.77) * 0.14 / 0.23 : 1;
+  }
+
+  function drawVeil(dt, atOnce, again) {
+    var moving = false;
+    shades.forEach(function (s) {
+      var to = s.on && !closing ? 1 : 0;
+      if (s.now === to) return;
+      s.now = atOnce ? to : to ? Math.min(1, s.now + dt / 0.3) : Math.max(0, s.now - dt / 0.3);
+      veilDue = true;
+      if (s.now !== to) moving = true;
+    });
+    var w = Math.ceil(size.w / 8), h = Math.ceil(size.h / 8), n = w * h, i, j;
+    if (!veilDue && w === veil.w && h === veil.h) return moving;
+    veilDue = false;
+    if (w !== veil.w || h !== veil.h) veil = { w: w, h: h, sum: new Float32Array(n * 3), map: new Uint8Array(n * 4), across: new Float32Array(w) };
+    var sum = veil.sum.fill(1), map = veil.map, across = veil.across;
+    shades.forEach(function (s) {
+      if (!s.now) return;
+      for (i = 0; i < w; i++) across[i] = edge((i + 0.5) * size.w / w - s.box[0], s.box[2], s.soft[0], s.soft[2]);
+      for (j = 0; j < h; j++) {
+        var down = edge((j + 0.5) * size.h / h - s.box[1], s.box[3], s.soft[1], s.soft[3]) * s.now * (s.does ? 1 : 0.42);
+        if (down) for (i = 0; i < w; i++) sum[(j * w + i) * 3 + s.does] *= 1 - down * across[i];
+      }
+    });
+    for (i = 0; i < n; i++) {
+      map[i * 4] = Math.round(255 * sum[i * 3]);
+      map[i * 4 + 1] = Math.round(255 * (1 - sum[i * 3 + 1]));
+      map[i * 4 + 2] = Math.round(255 * (1 - sum[i * 3 + 2]));
+    }
+    scene.veil(map, w, h, again);
+    return moving;
   }
 
   function newWords() {
@@ -1802,6 +1883,7 @@
     scene.time(clamp(time.x, 0, MAP));
     scene.orbit(yaw.x, pitch.x);
     scene.zoom(Math.exp(zoom.x));
+    if (drawVeil(dt, atOnce)) wasBusy = true;
     var moves = scene.frame(t);
     if (drawNames(dt, atOnce)) wasBusy = true;
     drawSun();
@@ -1811,9 +1893,16 @@
     return moves;
   }
 
+  /* A screen of 120 pictures a second asks for twice the work of an ordinary
+     one. A model that is too heavy for that would come now after one beat of
+     the screen and now after two, and the eye sees that as trembling. Then it
+     is drawn at every second beat: half as many, but evenly. (judge sees it.) */
+  var TWO = 10.5, least = 0;               // ms between two pictures at the least (more than one beat of such a screen)
+
   function tick(t) {
     raf = 0;
     if (!awake()) { last = 0; return; }
+    if (last && t - last < least) { ask(); return; }
     var gap = last ? t - last : 16.7;
     last = t;
     var dt = clamp(gap, 1, 400) / 1000;
@@ -1872,7 +1961,7 @@
   /* Slow frames: draw with fewer pixels. If that does not help (a phone in low
      power mode draws 30 frames a second whatever the size), go back. If it
      helps, but not enough, the model is a coarser one the next time. */
-  var gaps = [], quality = 1, slowest = 0, settled = false, warm = 0;
+  var gaps = [], quality = 1, slowest = 0, shaky = 0, settled = false, warm = 0;
   function judge(gap) {
     if (settled || warm-- > 0) return;     // (the first frames are always slower)
     gaps.push(gap);
@@ -1881,6 +1970,9 @@
     if (gaps.length < 30 && !crawls) return;
     gaps.sort(function (a, b) { return a - b; });
     var usual = gaps[gaps.length >> 1];
+    // some after one beat of a quick screen and some after two, and the same again: no short stop, but a tremble
+    shaky = !least && gaps[3] < TWO && gaps[gaps.length - 6] > gaps[3] * 1.5 ? shaky + 1 : 0;
+    if (shaky > 1) least = TWO;
     gaps = [];
     if (usual > 23 && quality > 0.55) {
       // (two steps before the verdict: a screen shows 60, 30 or 20 pictures a

@@ -210,7 +210,7 @@ const SLOTS = ["uCam", "uSun", "uSunC", "uSkyA", "uGndA", "uDusk", "uTop", "uHor
 const BODIES = DEPTHS.length + CHAMBERS.length;
 const ARRAYS = [["uShade", 6], ["uSlab", POINTS], ["uCone", CONES], ["uTip", CONES], ["uBody", BODIES], ["uBodyIs", BODIES], ["uDike", DIKES.length], ["uDikeIs", DIKES.length], ["uDrop", DROPS.length], ["uDart", 5]];
 const FRAME = `layout(std140) uniform Frame { mat4 uVP; ${SLOTS.map((s) => "vec4 " + s + ";").join(" ")} ${ARRAYS.map(([s, n]) => `vec4 ${s}[${n}];`).join(" ")} };`;
-const MAPS = ["uNoise", "uBump", "uWave", "uHigh", "uShape", "uSkin", "uSpread", "uKindA", "uKindB", "uGrid", "uShadow", "uScene", "uDepth", "uHaze", "uBloom", "uCones", "uPast", "uFarm", "uTable", "uRows", "uFloors"];
+const MAPS = ["uNoise", "uBump", "uWave", "uHigh", "uShape", "uSkin", "uSpread", "uKindA", "uKindB", "uGrid", "uShadow", "uScene", "uDepth", "uHaze", "uBloom", "uCones", "uPast", "uFarm", "uTable", "uRows", "uFloors", "uVeil"];
 
 const NUMBERS = { FRONT, BACK, LEFT: BELT[0], RIGHT: BELT[1], BEND, STEP, LOW, SPAN, STRETCH, HILL, TAIL, STEEP };
 const HEAD = `
@@ -2264,7 +2264,7 @@ void main() {
 
 // The print: mist over the picture, then light to colour as film does it.
 const F_PRINT = HEAD + LIGHT + `
-uniform sampler2D uScene, uHaze, uBloom;
+uniform sampler2D uScene, uHaze, uBloom, uVeil;
 in vec2 vN;
 out vec4 o;
 vec3 film(vec3 c) {
@@ -2281,7 +2281,13 @@ void main() {
   vec4 h = texture(uHaze, u);
   vec3 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0).rgb * h.a + h.rgb + texture(uBloom, u).rgb;
   c *= uView.z * (1.0 - 0.34 * soft(0.5, 1.75, length(vN * vec2(0.95, 1.0))));    // the corners a little darker
-  o = vec4(film(c) + (grain() - 0.5) / 180.0, 1.0);
+  c = clamp(film(c) + (grain() - 0.5) / 180.0, 0.0, 1.0);
+  // The ground under the page's words (see veil in 80-api.js). x: how much of the picture is left over a dark ground. y and z: how firmly it is held
+  // under a ceiling, so that no snow is as bright as the words. There are two of them, the second for white words only.
+  vec3 v = texture(uVeil, vec2(u.x, 1.0 - u.y)).xyz;
+  c = mix(vec3(8.0, 10.0, 13.0) / 255.0, c, v.x);
+  c = mix(c, min(c, vec3(94.0, 94.0, 98.0) / 255.0), v.y);
+  o = vec4(mix(c, min(c, vec3(112.0, 112.0, 118.0) / 255.0), v.z), 1.0);
 }`;
 
 /* ── The land from the file ── */
@@ -2726,6 +2732,7 @@ async function create(canvas, options) {
   const HDR = float ? gl.R11F_G11F_B10F : gl.RGBA16F, HDRF = float ? gl.RGB : RGBA, HDRT = float ? gl.UNSIGNED_INT_10F_11F_11F_REV : gl.HALF_FLOAT;
   const room = { w: 0, h: 0, tex: [], fbo: [], rbo: [], haze: [], shine: [], past: [] };
   const noMist = texture("uHaze", gl.RGBA8, 1, 1, RGBA, U8, new Uint8Array([0, 0, 0, 255]), gl.NEAREST);
+  const veil = { w: 1, h: 1, tex: texture("uVeil", gl.RGBA8, 1, 1, RGBA, U8, new Uint8Array([255, 0, 0, 255]), gl.LINEAR) };
   function build(w, h) {
     if (room.w === w && room.h === h) return;
     weaveAll();
@@ -3323,6 +3330,14 @@ async function create(canvas, options) {
       const to = VISITS[id] && range.places[id] ? id : null;
       if (to === visit) return;
       from.set(view); left = visit; visit = to; flight = -1; flying = true; flown = 0;
+    },
+    // The ground under the words that stand on the picture, as a small map of the whole of it: w x h points of four bytes, the top row first. What the
+    // bytes say is in F_PRINT. again: the picture that was drawn last is printed once more with it, which costs next to nothing.
+    veil(map, w, h, again) {
+      if (gone()) return;
+      if (w === veil.w && h === veil.h) { bind("uVeil", veil.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, RGBA, U8, map); }
+      else { gl.deleteTexture(veil.tex); Object.assign(veil, { w, h, tex: texture("uVeil", gl.RGBA8, w, h, RGBA, U8, map, gl.LINEAR) }); }
+      if (again) { gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); whole(P.print, null, canvas.width, canvas.height); }
     },
     // How long a picture of this size takes here while the time runs, in ms: some are drawn, and the card is waited for. Of two moments that ask for much,
     // the slower one counts. NaN: the card has let go of the scene.

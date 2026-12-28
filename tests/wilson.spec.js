@@ -16,7 +16,17 @@ const ENGINE = "**/assets/js/wilson-scene.js*", LAND = "**/wilson-land.bin*", FI
 const STAND_IN = `(function () {
   var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, suns: [], quality: [], reduced: null, tier: "", bytes: 0 };
   window.WilsonScene = { create: function (canvas, opt) {
-    var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, wish = null;
+    var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, wish = null, veil = null, small = document.createElement("canvas");
+    // the ground under the words, as the engine prints it on its picture (F_PRINT there)
+    function ground(paint) {
+      var d = new ImageData(veil.w, veil.h), dark = [8, 10, 13], one = [94, 94, 98], two = [112, 112, 118];
+      for (var i = 0; i < veil.w * veil.h; i++) for (var k = 0; k < 4; k++) {
+        var v = k < 3 ? parseInt(paint.substr(1 + 2 * k, 2), 16) : 255;
+        if (k < 3) { v = dark[k] + (v - dark[k]) * veil.map[i * 4] / 255; v -= Math.max(v - one[k], 0) * veil.map[i * 4 + 1] / 255; v -= Math.max(v - two[k], 0) * veil.map[i * 4 + 2] / 255; }
+        d.data[i * 4 + k] = v;
+      }
+      small.width = veil.w; small.height = veil.h; small.getContext("2d").putImageData(d, 0, 0); veil.on = paint;
+    }
     log.made++; log.reduced = opt.reduced; log.tier = opt.tier; log.bytes = opt.data.byteLength; opt.told(0.5);
     return Promise.resolve(window.__making).then(function () { return {
       resize: function (cw, ch) { w = cw; h = ch; canvas.width = cw; canvas.height = ch; },
@@ -29,8 +39,11 @@ const STAND_IN = `(function () {
       zoom: function (k) { log.zoom = k; },
       place: function (id) { if (id !== log.places[log.places.length - 1]) { log.places.push(id); log.flown = performance.now(); } },
       insets: function (a, b, c, d) { log.insets = [a, b, c, d]; },
+      veil: function (map, w, h) { veil = { map: map.slice(), w: w, h: h }; },
       frame: function () {
-        log.frames++; g.fillStyle = window.__paint || "#46525e"; g.fillRect(0, 0, w, h);
+        var paint = window.__paint || "#46525e";
+        log.frames++; g.fillStyle = paint; g.fillRect(0, 0, w, h);
+        if (veil) { if (veil.on !== paint) ground(paint); g.drawImage(small, 0, 0, w, h); }
         for (var end = performance.now() + (window.__slow || 0); performance.now() < end;) { /* a slow computer */ }
         return false;
       },
@@ -952,6 +965,58 @@ test.describe("3D Wilson cycle: the opened model", () => {
     expect(await wil(page, "made")).toBe(1);
   });
 
+  /* A screen of 120 pictures a second (here a test browser draws 60).
+     weighed: what the model thinks a picture takes. takes: what it does take, in ms: a beat goes by without a picture while the last ones are not done. */
+  const quickScreen = (page, weighed, { takes = 0, rate = 120 } = {}) => page.addInitScript(([weighed, takes, rate]) => {
+    let now = 0, id = 0, done = 0, list = new Map();
+    const drawn = () => (window.__wil ? window.__wil.frames : 0);
+    window.__beats = 0; window.__stop = 0; window.__cost = new Function("k", "return " + weighed);
+    window.requestAnimationFrame = (f) => { list.set(++id, f); return id; };
+    window.cancelAnimationFrame = (id) => { list.delete(id); };
+    setInterval(() => {
+      now += 1000 / rate + window.__stop; window.__stop = 0; window.__beats++;
+      if (done > now + 4) return;
+      const due = [...list.values()], before = drawn();
+      list = new Map();
+      for (const f of due) f(now);
+      if (drawn() > before) done = Math.max(done, now) + takes;
+    }, 8);
+  }, [weighed, takes, rate]);
+  // how many of the screen's beats bring a picture while time runs
+  const pace = async (page) => {
+    const count = () => page.evaluate(() => [window.__beats, window.__wil.frames]), a = await count();
+    await page.waitForTimeout(1500);
+    const b = await count();
+    return (b[1] - a[1]) / (b[0] - a[0]);
+  };
+  const play = async (page) => { await open(page); await page.locator(".wil-play").click(); await page.waitForTimeout(1200); };
+
+  test("a heavy model on a quick screen is drawn at every second beat, evenly", async ({ page }) => {
+    await quickScreen(page, "2 + 10.5 * k * k");
+    await play(page);
+    expect(await pace(page)).toBeCloseTo(0.5, 1);
+  });
+
+  test("so is one that cannot quite follow a quick screen", async ({ page }) => {
+    await quickScreen(page, "2 + 6 * k * k", { takes: 10 });
+    await play(page);
+    expect(await pace(page)).toBeCloseTo(0.5, 1);
+  });
+
+  test("a light model is drawn at every beat of a quick screen, also after a stop", async ({ page }) => {
+    await quickScreen(page, "2 + 6 * k * k", { takes: 7 });
+    await play(page);
+    expect(await pace(page)).toBeGreaterThan(0.9);
+    await page.evaluate(() => { window.__stop = 200; });
+    expect(await pace(page)).toBeGreaterThan(0.9);
+  });
+
+  test("and at every beat of a screen of 100 pictures a second", async ({ page }) => {
+    await quickScreen(page, "1 + 3 * k * k", { rate: 100 });
+    await play(page);
+    expect(await pace(page)).toBeGreaterThan(0.9);
+  });
+
   test("a model that is far too fine for this computer is made coarser at once, and for a week", async ({ page }) => {
     await page.addInitScript(() => { window.__cost = () => ({ high: 100, mid: 70, low: 30 })[window.__wil.tier]; });
     await open(page);
@@ -1141,6 +1206,23 @@ test.describe("3D Wilson cycle: the opened model", () => {
       await check("a place");
     });
   }
+
+  test("nothing that has to be blended anew for every picture lies on the model", async ({ page }) => {
+    await open(page, [1440, 900], true);
+    const costly = () => page.evaluate(() => [...document.querySelectorAll(".wil-room, .wil-room *")].filter((e) => {
+      const s = getComputedStyle(e);
+      return s.visibility === "visible" && s.display !== "none" && (s.mixBlendMode !== "normal" || (s.maskImage || "none") !== "none" || s.filter !== "none" || (s.backdropFilter || "none") !== "none");
+    }).map((e) => e.className));
+    await expect.poll(costly).toEqual([]);
+    await toMap(page);
+    await word(page, "nappe").evaluate((b) => b.click());
+    await page.waitForTimeout(500);
+    expect(await costly()).toEqual([]);
+    // while the model is fetched again, the shades lie on the picture of the step
+    await page.evaluate(() => document.querySelector(".wil-canvas").dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
+    await expect(page.locator(".wil-still")).toBeVisible();
+    await expect(page.locator(".wil-shade.is-on").first()).toBeVisible();
+  });
 
   test("no errors on the way through", async ({ page }) => {
     const errors = [];
@@ -1688,6 +1770,34 @@ test.describe("3D Wilson cycle: the real model", () => {
     });
     test.skip(made === "skip", "this browser has no WebGL 2");
     expect(made).toEqual([true, null]);
+  });
+
+  test("prints the ground under the words that the page asks for", async ({ page }) => {
+    test.setTimeout(240000);
+    await engine(page);
+    const off = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2");
+      if (!gl) return "skip";
+      const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
+      const W = 160, H = 100, look = () => { const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+      // the mountains with their snow, without a word on them
+      scene.resize(W, H, 1); scene.time(7); scene.sun(12); scene.still(); scene.frame(0);
+      const bare = look();
+      // four fields: as it was, darker, under the first ceiling, under the second (the top row of the map is the top of the picture)
+      const map = new Uint8Array([255, 0, 0, 0, 148, 0, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0]);
+      scene.veil(map, 2, 2, true);
+      const now = look(), dark = [8, 10, 13], one = [94, 94, 98], two = [112, 112, 118];
+      let off = 0, bright = 0;
+      for (const [x0, y0, field] of [[0, 75, 0], [120, 75, 1], [0, 0, 2], [120, 0, 3]]) for (let y = y0; y < y0 + 25; y++) for (let x = x0; x < x0 + 40; x++) for (let k = 0; k < 3; k++) {
+        const i = (y * W + x) * 4 + k, was = bare[i], should = [was, dark[k] + (was - dark[k]) * 148 / 255, Math.min(was, one[k]), Math.min(was, two[k])][field];
+        off = Math.max(off, Math.abs(now[i] - should)); if (field > 1 && was > 130) bright++;
+      }
+      return { off, bright: bright > 200, error: gl.getError() };
+    });
+    test.skip(off === "skip", "this browser has no WebGL 2");
+    expect(off.off).toBeLessThanOrEqual(2);
+    expect(off.bright).toBe(true);
+    expect(off.error).toBe(0);
   });
 
   test("comes back after the browser has taken its drawing context", async ({ page }) => {

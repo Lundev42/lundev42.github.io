@@ -350,7 +350,10 @@ html.wil-held nav {
    Nothing behind a word is brighter than --wil-ceiling (darken: the darker of
    the two), so it can be read over snow at noon, and over the dark air the
    shades are not seen at all. wilson.js gives each its place: a box, and a
-   soft edge round it. */
+   soft edge round it.
+   These lie on the picture of the step only. The model comes over them, and
+   draws the same ground itself (veil in wilson-scene.js, with the same
+   colours): over a picture that moves, masks and blends like these are slow. */
 .wil-shade {
   position: absolute;
   left: 0;
@@ -372,6 +375,11 @@ html.wil-held nav {
 
 .is-in .wil-shade.is-on {
   opacity: 1;
+}
+
+.is-ready.is-drawn .wil-still,
+.is-ready.is-drawn .wil-shade {
+  visibility: hidden;
 }
 
 /* (everything a little darker first, so that only the very brightest meets the
