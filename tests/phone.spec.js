@@ -145,12 +145,12 @@ test.describe("Opening on a phone", () => {
 
   test("the North Sea drawing, which a phone never shows, is not fetched until the window is wider", async ({ page }) => {
     const got = [];
-    page.on("request", (r) => { if (/subsurface|zechstein/.test(r.url())) got.push(r.url()); });
+    page.on("request", (r) => { if (/subsurface|zechstein|scene-paint/.test(r.url())) got.push(r.url()); });
     await page.goto(INDEX, { waitUntil: "networkidle" });
     expect(got).toEqual([]);
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(page.locator(".geo-scene")).toBeVisible();
-    expect(got.length).toBeGreaterThanOrEqual(2);
+    expect(got.length).toBeGreaterThanOrEqual(3);
   });
 
   test("the mountains have a layer of their own on a phone, so that scrolling does not draw them again", async ({ page }) => {

@@ -345,23 +345,76 @@
      browser only has to stretch one little picture. It drifts a few pixels
      a second, so a dozen paintings a second are plenty. Where the pools lie,
      how big they are and their colours still come from the page's CSS.
+     In a wide window the picture has the ground the light falls on in it as
+     well: the page's colour and gradient and the section's own. Nothing can
+     be seen through it then, so the browser leaves out those two, each as
+     large as the window, in every frame. (The ground is painted once, at a
+     quarter of its size: at an eighth, the dots that soften the steps between
+     two dark colours would be large enough to be seen.)
      Without this script, and for readers who want less motion, the CSS's own
      pools are shown. */
   (function () {
     var box = document.querySelector("#bakgrunn > .aurora");
     var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!box || !calm || !window.IntersectionObserver || !window.ResizeObserver) return;
-    var canvas = document.createElement("canvas");
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    var SMALL = 8, EVERY = 80;
+    var SMALL = 8, GROUND = 4, EVERY = 80;
     // seconds one way, seconds into it at the start, the tilt, the colour
     // (as aurora-drift has them in index.html)
     var DRIFT = [[34, 0, 0, 1], [41, 14, -14, 3], [47, 6, 0, 2], [38, 22, 0, 1]];
     // where the drift has come to: across and down (in the pool's own widths
     // and heights) and its size, at the start, half way and at the end
     var PATH = [[0, 0, 1], [-0.06, 0.05, 1.1], [0.05, -0.04, 0.94]];
-    var pools = null, seen = false, timer = 0;
+    // (not where the computer's own colours take the place of the page's, as
+    // in Windows' high contrast)
+    var wide = window.matchMedia("(min-width: 769px) and (forced-colors: none)");
+    var canvas = null, ctx = null, light = null, soil = null, pools = null, ground = null, seen = false, timer = 0;
+
+    // the gradients in an element's background, the lowest first: where each
+    // begins and ends, in px down from the section's top, and its colours.
+    // null if they are not written as expected here
+    function gradients(el) {
+      var css = getComputedStyle(el), r = el.getBoundingClientRect(), y = r.top - box.getBoundingClientRect().top;
+      if (css.backgroundImage === "none") return [];
+      var sizes = css.backgroundSize.split(","), places = css.backgroundPosition.split(",");
+      var all = css.backgroundImage.split(/,\s*(?=linear-gradient)/).map(function (g, i) {
+        var stops = [], m, re = /((?:rgba?|oklab|color)\([^()]*\))\s+(-?[\d.]+)px/g;
+        while ((m = re.exec(g))) stops.push([m[1], +m[2]]);
+        // (one size for all of them is written once)
+        var size = parseFloat(sizes[i % sizes.length].trim().split(" ")[1]);
+        var place = parseFloat(places[i % places.length].trim().split(" ")[1]);
+        if (stops.length < 2 || isNaN(size) || isNaN(place)) return null;
+        var from = y + (r.height - size) * place / 100, up = /^linear-gradient\(to top/.test(g);
+        // (faded out: the colour before it, not black)
+        stops.forEach(function (s, q) {
+          if (q && /^rgba\(0, 0, 0, 0\)$/.test(s[0])) s[0] = stops[q - 1][0].replace(/[\d.]+\)$/, "0)");
+        });
+        return { top: from, size: size, start: up ? from + size : from, end: up ? from : from + size, stops: stops };
+      });
+      return all.indexOf(null) < 0 ? all.reverse() : null;
+    }
+    function groundNow() {
+      try {
+        var a = gradients(document.body), b = gradients(box.parentNode), all = a && b && a.concat(b);
+        (all || []).forEach(function (g) {
+          g.fill = ctx.createLinearGradient(0, g.start, 0, g.end);
+          g.stops.forEach(function (s) { g.fill.addColorStop(Math.min(1, s[1] / g.size), s[0]); });
+        });
+        return all;
+      } catch (e) { return null; } // (a browser that does not know these colours on a canvas)
+    }
+
+    // a canvas for the light, with the ground under it or see-through (which
+    // of the two is settled for good when a canvas is made)
+    function lay(whole) {
+      var was = canvas;
+      function other() { return document.createElement("canvas").getContext("2d"); }
+      canvas = document.createElement("canvas");
+      ctx = canvas.getContext("2d", { alpha: !whole });
+      light = whole ? other() : ctx;
+      soil = whole ? other() : null;
+      if (was) box.replaceChild(canvas, was); else box.appendChild(canvas);
+      return !!ctx;
+    }
 
     // ease-in-out, cubic-bezier(0.42, 0, 0.58, 1)
     function ease(x) {
@@ -376,8 +429,15 @@
     function measure() {
       var w = box.offsetWidth, h = box.offsetHeight;
       if (!w || !h) { pools = null; return; }
-      canvas.width = Math.ceil(w / SMALL);
-      canvas.height = Math.ceil(h / SMALL);
+      var had = !!ground;
+      ground = wide.matches ? groundNow() : null;
+      if (!!ground !== had) lay(!!ground);
+      light.canvas.width = Math.ceil(w / SMALL);
+      light.canvas.height = Math.ceil(h / SMALL);
+      if (ground) {
+        canvas.width = soil.canvas.width = Math.ceil(w / GROUND);
+        canvas.height = soil.canvas.height = Math.ceil(h / GROUND);
+      }
       var css = getComputedStyle(box);
       pools = Array.prototype.map.call(box.querySelectorAll("span"), function (el, i) {
         var d = DRIFT[i];
@@ -391,40 +451,76 @@
       });
     }
 
-    function paint() {
-      if (!pools) return;
-      var kx = canvas.width / box.offsetWidth, ky = canvas.height / box.offsetHeight;
+    // the light by itself
+    function shine() {
+      var g = light, w = g.canvas.width, h = g.canvas.height, kx = w / box.offsetWidth, ky = h / box.offsetHeight;
       var now = performance.now() / 1000;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "source-over";
+      g.clearRect(0, 0, w, h);
       pools.forEach(function (p) {
         var at = ((now + p.into) / p.time) % 2;
         if (at > 1) at = 2 - at;                      // there and back again
         var leg = at < 0.5 ? 0 : 1, k = ease(at * 2 - leg);
         var a = PATH[leg], b = PATH[leg + 1];
         var mix = function (i) { return a[i] + (b[i] - a[i]) * k; };
-        ctx.setTransform(kx, 0, 0, ky, 0, 0);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.turn);
-        ctx.translate(mix(0) * p.w, mix(1) * p.h);
-        ctx.scale(mix(2) * p.w / 2, mix(2) * p.h / 2);
-        var light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        light.addColorStop(0, p.colour);
-        light.addColorStop(1, p.gone);
-        ctx.fillStyle = light;
-        ctx.fillRect(-1, -1, 2, 2);
+        g.setTransform(kx, 0, 0, ky, 0, 0);
+        g.translate(p.x, p.y);
+        g.rotate(p.turn);
+        g.translate(mix(0) * p.w, mix(1) * p.h);
+        g.scale(mix(2) * p.w / 2, mix(2) * p.h / 2);
+        var pool = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        pool.addColorStop(0, p.colour);
+        pool.addColorStop(1, p.gone);
+        g.fillStyle = pool;
+        g.fillRect(-1, -1, 2, 2);
       });
       // fading out at the top and the foot, as the mask in the CSS does
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = "destination-in";
-      var fade = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "destination-in";
+      var fade = g.createLinearGradient(0, 0, 0, h);
       fade.addColorStop(0, "rgba(0, 0, 0, 0)");
       fade.addColorStop(0.14, "#000");
       fade.addColorStop(0.86, "#000");
       fade.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = fade;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      g.fillStyle = fade;
+      g.fillRect(0, 0, w, h);
+    }
+
+    // the ground by itself: the page's colour, and the gradients on it
+    function dig(colour) {
+      ground.colour = colour;
+      soil.setTransform(1, 0, 0, soil.canvas.height / box.offsetHeight, 0, 0);
+      soil.fillStyle = colour;
+      soil.fillRect(0, 0, soil.canvas.width, box.offsetHeight);
+      ground.forEach(function (g) {
+        soil.fillStyle = g.fill;
+        soil.fillRect(0, g.top, soil.canvas.width, g.size);
+      });
+    }
+
+    function paint() {
+      if (!pools) return;
+      shine();
+      if (!ground) return;
+      // (the page's colour as it is now: it eases over to a new theme's)
+      var colour = getComputedStyle(document.body).backgroundColor;
+      if (colour !== ground.colour) dig(colour);
+      ctx.drawImage(soil.canvas, 0, 0);
+      ctx.drawImage(light.canvas, 0, 0, canvas.width, canvas.height);
+    }
+
+    // in a new theme: at once, and on until the page's colour has come over
+    var over = 0;
+    function recolour() {
+      var going = performance.now() < over;
+      over = performance.now() + 400;
+      measure();
+      paint();
+      if (!going) requestAnimationFrame(function on() {
+        paint();
+        if (ground && performance.now() < over) requestAnimationFrame(on);
+      });
     }
 
     function run() {
@@ -438,16 +534,19 @@
       if (seen) timer = setInterval(function () { if (!document.hidden) paint(); }, EVERY);
     }
 
-    box.appendChild(canvas);
+    if (!lay(false)) { box.removeChild(canvas); return; }
     run();
-    new ResizeObserver(function () { if (!calm.matches) { measure(); paint(); } }).observe(box);
-    new MutationObserver(function () { if (!calm.matches) { measure(); paint(); } })
+    // (the page's own gradient lies at its foot: it moves with the page's height)
+    var sizes = new ResizeObserver(function () { if (!calm.matches) { measure(); paint(); } });
+    sizes.observe(box);
+    sizes.observe(document.body);
+    new MutationObserver(function () { if (!calm.matches) recolour(); })
       .observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     new IntersectionObserver(function (entries) {
       seen = entries[entries.length - 1].isIntersecting;
       run();
     }, { rootMargin: "100px 0px" }).observe(box);
-    if (calm.addEventListener) calm.addEventListener("change", run);
+    [calm, wide].forEach(function (m) { if (m.addEventListener) m.addEventListener("change", run); });
   })();
 
   /* ── Mountain names over the About picture ── */
@@ -1206,6 +1305,21 @@
       if (desktop.addEventListener) desktop.addEventListener("change", onChange);
       else if (desktop.addListener) desktop.addListener(onChange);
     }
+  })();
+
+  /* ── The mountains in About me (index page) ──
+     In a wide window they are made into one picture (scene-paint.js) while
+     the front photo still covers them (.from-top, theme-init.js). A reader
+     who scrolls before it is ready sees the drawing itself that long. (Not
+     at the first pixel of scrolling: what comes out from under the photo
+     first is the picture's foot, faded into the page's own colour.) */
+  (function () {
+    var section = document.getElementById("om-meg");
+    if (!section) return;
+    function show() { section.classList.add("land-drawn"); }
+    var wide = window.matchMedia && window.matchMedia("(min-width: 769px)").matches;
+    if (!wide || window.scrollY > 0) show();
+    else window.addEventListener("scroll", function () { setTimeout(show, 200); }, { once: true, passive: true });
   })();
 
   /* ── The North Sea drawing (index page): not on phones ──

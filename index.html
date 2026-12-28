@@ -508,7 +508,8 @@
        height does not depend on the scroll bar (its padding is in vw). */
     #om-meg > * { overflow-anchor: none; }
 
-    #om-meg .about-scene {
+    #om-meg .about-scene,
+    #om-meg .land-pic {
       position: absolute;
       z-index: -1;
       /* one pixel past the section's bottom edge (the section clips it):
@@ -527,6 +528,23 @@
       /* the sky image reaches far above the scene; the section clips it */
       overflow: visible;
       pointer-events: none;
+    }
+
+    /* The mountains are some 1500 shapes, which take a browser long to paint.
+       In a wide window they are painted once, into one picture (.land-pic,
+       assets/js/scene-paint.js), and the shapes stay hidden. Opened at its
+       top, the page begins without them: the front photo covers their place.
+       If the picture is needed before it is ready (site.js), or does not
+       come, the shapes themselves are shown. */
+    @media screen and (min-width: 769px) {
+      .from-top #om-meg .land { visibility: hidden; animation: land-there 1ms 3s forwards; }
+      #om-meg.land-drawn .land { visibility: visible; animation: none; }
+      #om-meg.land-painted .land { visibility: hidden; animation: none; }
+    }
+    @keyframes land-there { to { visibility: visible; } }
+    #om-meg .land-pic { visibility: hidden; }
+    @media screen and (min-width: 769px) {
+      #om-meg.land-painted .land-pic { visibility: visible; }
     }
 
     /* Devon: a golden evening sky with clouds, from the section's top edge
@@ -596,6 +614,13 @@
       pointer-events: none;
     }
 
+    /* (on a layer of its own there: a ridge line that is being drawn, with
+       its glow, does not have the sky and the mountains painted again behind
+       it in every frame) */
+    @media (min-width: 769px) {
+      #om-meg .about-peaks { will-change: transform; }
+    }
+
     #om-meg .peak-outline {
       fill: none;
       stroke: var(--accent);
@@ -606,13 +631,18 @@
       stroke-dasharray: 1;
       stroke-dashoffset: 1;
       opacity: 0;
+      /* (hidden too: a line that is only see-through is still laid over the
+         picture in every frame) */
+      visibility: hidden;
       filter: drop-shadow(0 0 4px var(--accent));
-      transition: stroke-dashoffset 0.9s var(--ease-out-quart), opacity 0.25s ease;
+      transition: stroke-dashoffset 0.9s var(--ease-out-quart), opacity 0.25s ease, visibility 0s 0.25s;
     }
 
     #om-meg .peak-outline.is-on {
       stroke-dashoffset: 0;
       opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
     }
 
     #om-meg { --peak-lead: 15px; }
@@ -904,7 +934,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #om-meg .peak-outline { transition: opacity 0.2s ease; }
+      #om-meg .peak-outline { transition: opacity 0.2s ease, visibility 0s 0.2s; }
       #om-meg .peak-group-name,
       #om-meg .peak-group-name::after,
       #om-meg .peak { transition: none; }
@@ -2294,7 +2324,8 @@
 
     /* the same light painted small by site.js, which spares the browser the
        mask and the four large pools in every frame: they only say where the
-       light is and how big */
+       light is and how big. (Not on paper: the picture has the page's ground
+       in it, which a printer leaves out.) */
     .aurora canvas {
       display: none;
       position: absolute;
@@ -2303,20 +2334,22 @@
       height: 100%;
     }
 
-    .aurora.is-painted {
-      -webkit-mask-image: none;
-      mask-image: none;
-    }
+    @media screen {
+      .aurora.is-painted {
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
 
-    .aurora.is-painted canvas {
-      display: block;
-      will-change: transform;
-    }
+      .aurora.is-painted canvas {
+        display: block;
+        will-change: transform;
+      }
 
-    .aurora.is-painted span {
-      visibility: hidden;
-      will-change: auto;
-      animation: none;
+      .aurora.is-painted span {
+        visibility: hidden;
+        will-change: auto;
+        animation: none;
+      }
     }
 
     @keyframes aurora-drift {
@@ -2664,6 +2697,37 @@
 
     .geo-scene text,
     .geo-basement text { font-family: inherit; }
+
+    /* the drawing as finished pictures (assets/js/scene-paint.js), which the
+       browser only has to move: the drawing itself then lies hidden under
+       them, all but its names */
+    .geo-pic { position: absolute; pointer-events: none; }
+    #kontakt > .geo-pic { z-index: -1; }
+    .is-waiting .geo-rock,
+    .is-waiting .geo-front,
+    .geo-basement.is-waiting,
+    .geo-rock.is-painted,
+    .geo-front.is-painted,
+    .geo-basement.is-painted .geo-deep { visibility: hidden; }
+    .is-painted .geo-labels,
+    .is-painted .geo-oil-labels { visibility: visible; }
+    /* (a hidden group with a mask, a blend or a layer of its own would still
+       be laid over the page, empty, as large as the drawing) */
+    .geo-rock.is-painted > g:not(.geo-labels),
+    .geo-rock.is-painted > g:not(.geo-labels) *,
+    .geo-front.is-painted > g:not(.geo-oil-labels),
+    .geo-front.is-painted > g:not(.geo-oil-labels) *,
+    .geo-basement.is-painted .geo-deep,
+    .geo-basement.is-painted .geo-deep * {
+      -webkit-mask: none;
+      mask: none;
+      clip-path: none;
+      filter: none;
+      mix-blend-mode: normal;
+      isolation: auto;
+      will-change: auto;
+      animation: none;
+    }
 
     .geo-u-nordland, .geo-p-nordland { --pc: var(--c-nordland); }
     .geo-u-hordaland, .geo-p-hordaland { --pc: var(--c-hordaland); }
@@ -6304,9 +6368,11 @@
   <!-- The North Sea drawing, for windows wider than a phone's: site.js adds
        its scripts there, so that phones don't fetch what they never show -->
   <link rel="preload" as="script" href="assets/js/zechstein.js" media="(min-width: 769px)">
+  <link rel="preload" as="script" href="assets/js/scene-paint.js" media="(min-width: 769px)">
   <link rel="preload" as="script" href="assets/js/subsurface.js" media="(min-width: 769px)">
   <template id="wide-scripts">
     <script src="assets/js/zechstein.js"></script>
+    <script src="assets/js/scene-paint.js"></script>
     <script src="assets/js/subsurface.js"></script>
   </template>
 

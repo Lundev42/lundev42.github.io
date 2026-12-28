@@ -8,6 +8,33 @@ const STARSTEER_URL = "/starsteer.html";
 const COP2025_URL = "/conocophillips-2025.html";
 const COP2024_URL = "/conocophillips-2024.html";
 
+// how far two screenshots (base64) lie apart, px by px (0 to 255, the channel
+// that differs most): on average, the share of px far apart, and the most
+// among px inside an even patch of the first picture
+const apart = (page, a, b) => page.evaluate(async (shots) => {
+  const D = [];
+  let W = 0;
+  for (const src of shots) {
+    const im = new Image();
+    im.src = "data:image/png;base64," + src;
+    await im.decode();
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    W = ctx.canvas.width = im.width;
+    ctx.canvas.height = im.height;
+    ctx.drawImage(im, 0, 0);
+    D.push(ctx.getImageData(0, 0, im.width, im.height).data);
+  }
+  const [p, q] = D, n = p.length / 4, same = (i, j) => p[4 * i] === p[4 * j] && p[4 * i + 1] === p[4 * j + 1] && p[4 * i + 2] === p[4 * j + 2];
+  let sum = 0, far = 0, even = 0, evenMost = 0;
+  for (let i = 0; i < n; i++) {
+    const d = Math.max(Math.abs(p[4 * i] - q[4 * i]), Math.abs(p[4 * i + 1] - q[4 * i + 1]), Math.abs(p[4 * i + 2] - q[4 * i + 2]));
+    sum += d;
+    if (d > 40) far++;
+    if (i >= W && i < n - W && same(i, i - 1) && same(i, i + 1) && same(i, i - W) && same(i, i + W)) { even++; evenMost = Math.max(evenMost, d); }
+  }
+  return { mean: sum / n, far: far / n, even: even / n, evenMost };
+}, [a, b]);
+
 // The front picture lies on "Om meg" and lifts off it as the page scrolls
 // (.front in index.html), so from the top of the page nothing in that section
 // can be seen or clicked. This goes to where it rests: the picture gone, the
@@ -748,6 +775,20 @@ test.describe("Colour theme picker", () => {
     await page.goto(PAGE_URL);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "quaternary");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  });
+});
+
+test.describe("The closed theme menu costs nothing", () => {
+  // its check mark once showed (to the browser) though the menu was closed,
+  // so the header's blur was worked out for the whole height of the menu
+  test("the check mark of the chosen theme is hidden with the menu, and shows in the open one", async ({ page }) => {
+    await page.goto(PAGE_URL);
+    const check = page.locator('.theme-option[aria-pressed="true"] .theme-check');
+    await expect(check).toHaveCount(1);
+    await expect(check).toHaveCSS("visibility", "hidden");
+    await page.locator("#theme-toggle, .theme-toggle").first().click();
+    await expect(check).toHaveCSS("visibility", "visible");
+    await expect(page.locator('.theme-option[aria-pressed="false"] .theme-check').first()).toHaveCSS("visibility", "hidden");
   });
 });
 
@@ -2179,6 +2220,121 @@ test.describe("About me mountain background", () => {
   }
 });
 
+// the owner, 2026-12-28: "it lags the most on the background i think, but also
+// some on the about me i think". The mountains are some 1500 shapes, and were
+// painted again from them for every frame while a mountain's name was pointed
+// at or opened.
+test.describe("The mountains in About me are one finished picture", () => {
+  const section = (page) => page.locator("#om-meg");
+  const land = (page) => page.locator("#om-meg .about-scene .land");
+  const pic = (page) => page.locator("#om-meg .land-pic");
+  // the same window with the picture, and with the shapes it was made from
+  async function both(page) {
+    const clip = await page.evaluate(() => { const r = document.querySelector("#om-meg .about-scene").getBoundingClientRect(); return { x: 0, y: Math.round(r.top), width: innerWidth, height: Math.floor(Math.min(innerHeight, r.bottom) - Math.round(r.top)) }; });
+    const picture = (await page.screenshot({ clip })).toString("base64");
+    await section(page).evaluate((el) => { el.classList.add("land-drawn"); el.classList.remove("land-painted"); });
+    await expect(land(page)).toHaveCSS("visibility", "visible");
+    await expect(pic(page)).toHaveCSS("visibility", "hidden");
+    await page.waitForTimeout(300);
+    const shapes = (await page.screenshot({ clip })).toString("base64");
+    await section(page).evaluate((el) => el.classList.add("land-painted"));
+    return apart(page, shapes, picture);
+  }
+
+  test("ready behind the front photo, in the screen's own px, with every colour of the shapes; and made again for another theme and another window", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+    await page.goto(PAGE_URL);
+    await expect(section(page)).toHaveClass(/land-painted/);
+    await expect(land(page)).toHaveCSS("visibility", "hidden");
+    await expect(pic(page)).toHaveAttribute("aria-hidden", "true");
+    const size = () => page.evaluate(() => {
+      const c = document.querySelector("#om-meg .land-pic"), r = c.getBoundingClientRect(), p = document.querySelector("#om-meg .about-scene").getBoundingClientRect();
+      return { px: [c.width - r.width, c.height - r.height].map(Math.abs), off: [r.left - p.left, r.top - p.top, r.width - p.width, r.height - p.height].map(Math.abs) };
+    });
+    const fits = async () => { const r = await size(); return Math.max(...r.px) < 1 && Math.max(...r.off) < 0.02; };
+    expect(await fits(), JSON.stringify(await size())).toBe(true);
+    await toAbout(page);
+    await page.addStyleTag({ content: "#om-meg .tap-hint, #om-meg .tap-hint * { animation: none !important; }" });
+    await page.waitForTimeout(400);
+    // the owner, 2026-12-22: "keep the mountains as they are dont edit them"
+    let r = await both(page);
+    expect(r.even, JSON.stringify(r)).toBeGreaterThan(0.2);
+    expect(r.evenMost, JSON.stringify(r)).toBeLessThanOrEqual(1);
+    expect(r.mean, JSON.stringify(r)).toBeLessThan(0.15);
+    // in another theme: the old picture's colours would be far off
+    const colour = () => pic(page).evaluate((c) => Array.from(c.getContext("2d").getImageData(Math.round(c.width * 0.3), Math.round(c.height * 0.8), 1, 1).data).join());
+    const was = await colour();
+    await page.evaluate(() => { document.documentElement.setAttribute("data-theme", "quaternary"); document.documentElement.setAttribute("data-mode", "light"); });
+    await expect.poll(colour).not.toBe(was);
+    await page.waitForTimeout(500);
+    r = await both(page);
+    expect(r.evenMost, JSON.stringify(r)).toBeLessThanOrEqual(1);
+    expect(r.mean, JSON.stringify(r)).toBeLessThan(0.15);
+    // in another window
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect.poll(fits).toBe(true);
+    await expect(section(page)).toHaveClass(/land-painted/);
+    // made narrow and wide again it has the same picture still (a red dot
+    // put on it stays); if the theme has changed meanwhile, a new one
+    await pic(page).evaluate((c) => { const g = c.getContext("2d"); g.fillStyle = "#f00"; g.fillRect(0, 0, 3, 3); });
+    const dot = () => pic(page).evaluate((c) => Array.from(c.getContext("2d").getImageData(1, 1, 1, 1).data).join() === "255,0,0,255");
+    for (const theme of ["quaternary", "hadean"]) {
+      await page.setViewportSize({ width: 700, height: 800 });
+      await expect(land(page)).toHaveCSS("visibility", "visible");
+      await expect(pic(page)).toHaveCSS("visibility", "hidden");
+      if (theme === "hadean") await page.evaluate(() => { document.documentElement.setAttribute("data-theme", "hadean"); document.documentElement.setAttribute("data-mode", "dark"); });
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await expect(land(page)).toHaveCSS("visibility", "hidden");
+      await expect.poll(fits).toBe(true);
+      if (theme === "quaternary") await page.waitForTimeout(500);
+      expect(await dot()).toBe(theme === "quaternary");
+    }
+  });
+
+  test("a name pointed at has its ridge line drawn on a layer of its own, and a line that is not shown is hidden", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await expect(page.locator("#om-meg .about-peaks")).toHaveCSS("will-change", "transform");
+    await expect(page.locator("#om-meg .peak-outline").first()).toHaveCSS("visibility", "hidden");
+    await toAbout(page);
+    await page.locator("#om-meg .scene-caption").click();
+    const name = page.locator("#om-meg .peak-group-name").first();
+    await expect(name).toBeVisible();
+    await name.hover();
+    const line = page.locator(`#om-meg .peak-outline[data-group="${await page.locator("#om-meg .peak-group").first().getAttribute("data-group")}"]`);
+    await expect(line).toHaveCSS("visibility", "visible");
+    await expect(line).toHaveCSS("opacity", "1");
+    await page.mouse.move(400, 120);
+    await expect(line).toHaveCSS("visibility", "hidden");
+  });
+
+  test("the shapes themselves show where there is no such picture: in a narrow window, without its script, and further down a page that is not ready", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PAGE_URL);
+    await expect(land(page)).toHaveCSS("visibility", "visible");
+    await expect(pic(page)).toHaveCount(0);
+    // (as when the script does not come: the page opens without the shapes,
+    // under the front photo, and has them as soon as the reader scrolls)
+    await page.route("**/scene-paint.js", (route) => route.abort());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    await expect(section(page)).not.toHaveClass(/land-painted/);
+    await expect(land(page)).toHaveCSS("visibility", "hidden");
+    await page.mouse.move(700, 400);
+    await page.mouse.wheel(0, 200);
+    await expect(land(page)).toHaveCSS("visibility", "visible");
+    // opened at About me it has them from the start
+    await page.goto("about:blank");
+    await page.goto(PAGE_URL + "#om-meg");
+    await expect(land(page)).toHaveCSS("visibility", "visible");
+    // and nobody waits for them for long, scrolling or not
+    await page.goto("about:blank");
+    await page.goto(PAGE_URL);
+    await expect(land(page)).toHaveCSS("visibility", "visible", { timeout: 6000 });
+  });
+});
+
 test.describe("The page's atmosphere", () => {
   // the owner: "I want the entire website to have a more vibrant feel, to
   // like you are in like an atmosphere type thing, that all the sections
@@ -3185,22 +3341,55 @@ test.describe("Norway map and northern-lights glow in Bakgrunn", () => {
       await expect(span).toHaveCSS("animation-name", "none");
     }
     await page.locator("#bakgrunn").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "instant" }));
+    // (the ground under it is the same all the way across, so what differs
+    // within a row is light)
     const read = () => canvas.evaluate((c) => {
-      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, row = (y) => { let m = 0; for (let x = 0; x < c.width; x++) m = Math.max(m, d[(y * c.width + x) * 4 + 3]); return m; };
-      let sum = 0; for (let i = 3; i < d.length; i += 4) sum += d[i] * (i % 997);
-      return { small: c.width * 7 < c.parentNode.offsetWidth, top: row(0), foot: row(c.height - 1), most: Math.max(...Array.from({ length: c.height }, (_, y) => row(y))), sum };
+      const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height).data;
+      const row = (y) => { const lo = [255, 255, 255], hi = [0, 0, 0]; for (let x = 0; x < c.width; x++) for (let k = 0; k < 3; k++) { const v = d[(y * c.width + x) * 4 + k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } return Math.max(...hi.map((v, k) => v - lo[k])); };
+      let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * (i % 997);
+      return { small: c.width * 3 < c.parentNode.offsetWidth, solid: !g.getContextAttributes().alpha, top: row(0), foot: row(c.height - 1), most: Math.max(...Array.from({ length: c.height }, (_, y) => row(y))), sum };
     });
     const first = await read();
     expect(first.small).toBe(true);
-    expect(first.most).toBeGreaterThan(30);
+    expect(first.most).toBeGreaterThan(25);
     // no light is cut off at the section's edges
-    expect(first.top).toBeLessThan(6);
-    expect(first.foot).toBeLessThan(6);
+    expect(first.top).toBeLessThan(4);
+    expect(first.foot).toBeLessThan(4);
     await expect.poll(async () => (await read()).sum).not.toBe(first.sum);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(aurora).not.toHaveClass(/is-painted/);
     await expect(canvas).toBeHidden();
     await expect(aurora.locator("span").first()).toBeVisible();
+  });
+
+  test("in a wide window that picture has the page's own ground in it, so that nothing behind it has to be drawn; in a narrow one it is see-through", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE_URL);
+    const canvas = page.locator("#bakgrunn > .aurora canvas");
+    const solid = () => canvas.evaluate((c) => !c.getContext("2d").getContextAttributes().alpha);
+    expect(await solid()).toBe(true);
+    // the page without it, where no light falls: along the section's top and
+    // its foot, a few px in from the window's side
+    await page.addStyleTag({ content: ".geo-scene, .geo-scene *, .ocean, .geo-basement, .geo-basement *, .geo-pic { visibility: hidden !important; } .no-light .aurora { visibility: hidden !important; }" });
+    for (const theme of ["devonian", "quaternary"]) {
+      await page.evaluate((t) => { document.documentElement.setAttribute("data-theme", t); document.documentElement.setAttribute("data-mode", t === "quaternary" ? "light" : "dark"); }, theme);
+      for (const end of ["top", "bottom"]) {
+        const y = await page.locator("#bakgrunn").evaluate((el, e) => { window.scrollTo({ top: el.getBoundingClientRect()[e] + scrollY - 450, behavior: "instant" }); return Math.round(el.getBoundingClientRect()[e]); }, end);
+        const clip = { x: 0, y: end === "top" ? y + 1 : y - 61, width: 24, height: 60 };
+        await page.waitForTimeout(700);
+        const with_ = (await page.screenshot({ clip })).toString("base64");
+        await page.evaluate(() => document.body.classList.add("no-light"));
+        const without = (await page.screenshot({ clip })).toString("base64");
+        await page.evaluate(() => document.body.classList.remove("no-light"));
+        const r = await apart(page, without, with_);
+        expect(r.mean, `${theme}, ${end}: ${JSON.stringify(r)}`).toBeLessThan(2);
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(solid).toBe(false);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(solid).toBe(true);
+    await expect(canvas).toHaveCount(1);
   });
 
   test("each colour theme has its own glow colours", async ({ page }) => {
@@ -3534,6 +3723,126 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.waitForFunction(() => document.querySelector(".geo-rock .geo-labels text") !== null);
     await page.waitForTimeout(600); // the redraw after the fonts load settles
   }
+
+  // With motion the drawing is shown as finished pictures (scene-paint.js),
+  // and what moves then moves in them. With data-live the drawing itself,
+  // hidden under them, is kept in step: there a test can read where things are.
+  const inStep = (page) => page.evaluate(() => document.querySelector(".geo-scene").setAttribute("data-live", ""));
+  async function pictures(page) {
+    for (const svg of [".geo-front", ".geo-rock"]) await expect(page.locator(`.geo-scene ${svg}`)).toHaveClass(/is-painted/, { timeout: 20000 });
+    await expect(page.locator("#kontakt .geo-basement")).toHaveClass(/is-painted/);
+  }
+  // the drawing by itself, as in a browser that cannot make the pictures
+  const withoutPictures = (page) => page.route("**/scene-paint.js", (route) => route.abort());
+
+  // the owner, 2026-12-28: "the site is still also lagging, find out why ...
+  // i think the well drilling is causing some lag", and about the sea and the
+  // boat: "can it not be like a forever video instead of being drawn in frame
+  // by frame each time?" Every frame was painted anew from thousands of
+  // shapes; now each part is painted once and the pictures are moved.
+  test("what moves in the drawing moves as finished pictures: while it does, nothing of the drawing itself is painted again", async ({ page }) => {
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    await pictures(page);
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
+    const r = await page.evaluate(async () => {
+      const cs = (e) => getComputedStyle(e), scene = document.querySelector(".geo-scene");
+      const name = (e) => (e.getAttribute("class") || e.tagName);
+      const hidden = Array.from(document.querySelectorAll(".geo-rock > g:not(.geo-labels), .geo-front > g:not(.geo-oil-labels), #kontakt .geo-basement .geo-deep"));
+      const all = hidden.concat(...hidden.map((g) => Array.from(g.querySelectorAll("*"))));
+      // the pictures that move, as they are now
+      const live = Array.from(scene.querySelectorAll(".geo-pic")).filter((c) => !c.getContext("2d").getContextAttributes().willReadFrequently);
+      const sum = () => live.map((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 40) s = (s * 31 + d[i] + d[i + 3]) % 1000003; return s; });
+      let changes = 0;
+      const o = new MutationObserver((l) => { changes += l.length; });
+      for (const svg of scene.querySelectorAll("svg")) o.observe(svg, { subtree: true, childList: true, attributes: true, characterData: true });
+      changes = 0;
+      const a = sum();
+      await new Promise((ok) => setTimeout(ok, 900));
+      changes += o.takeRecords().length;
+      const b = sum();
+      return {
+        showing: all.filter((e) => cs(e).visibility !== "hidden").map(name).slice(0, 5),
+        // (an empty group with one of these would still be laid over the page)
+        costly: all.filter((e) => { const c = cs(e); return c.maskImage !== "none" || (c.mask && !/^none/.test(c.mask)) || c.clipPath !== "none" || c.filter !== "none" || c.mixBlendMode !== "normal" || c.willChange !== "auto" || c.animationName !== "none"; }).map(name).slice(0, 5),
+        names: cs(document.querySelector(".geo-rock .geo-labels text")).visibility,
+        still: scene.querySelectorAll(".geo-pic").length - live.length, live: live.length,
+        changes, moved: a.filter((v, i) => v !== b[i]).length,
+      };
+    });
+    const where = JSON.stringify(r);
+    expect(r.showing, where).toEqual([]);
+    expect(r.costly, where).toEqual([]);
+    expect(r.names, where).toBe("visible");
+    expect(r.still, where).toBeGreaterThan(2);
+    expect(r.live, where).toBe(4);
+    expect(r.changes, where).toBe(0);
+    // (the sea and the boat, at least: the well and the oil may stand still)
+    expect(r.moved, where).toBeGreaterThanOrEqual(2);
+  });
+
+  test("the pictures look like the drawing they are made from, and are made again for another theme, another language and another window", async ({ page }) => {
+    await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    await page.addStyleTag({ content: ".aurora { visibility: hidden !important; }" });
+    const first = page.locator("#bakgrunn .timeline-entry:first-child");
+    const compare = async (what) => {
+      await pictures(page);
+      await first.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(700);
+      // time stands still, for the pictures and the drawing alike (the flame
+      // is left out: it burns on by itself)
+      await page.evaluate(() => document.querySelector(".geo-scene").setAttribute("data-live", "hold"));
+      await page.waitForTimeout(200);
+      const flame = await page.evaluate(() => { const r = document.querySelector(".geo-flare-light").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+      const cover = await page.evaluateHandle(([x, y, w, h]) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;z-index:9999;background:#000;left:${x}px;top:${y}px;width:${w}px;height:${h}px`; document.body.append(d); return d; }, flame);
+      const a = (await page.screenshot()).toString("base64");
+      await page.evaluate(() => {
+        window.painted = Array.from(document.querySelectorAll(".geo-rock, .geo-front, .geo-basement"));
+        painted.forEach((el) => el.classList.remove("is-painted"));
+        document.querySelectorAll(".geo-pic").forEach((c) => { c.style.visibility = "hidden"; });
+      });
+      await page.waitForTimeout(300);
+      const b = (await page.screenshot()).toString("base64");
+      await page.evaluate(() => {
+        painted.forEach((el) => el.classList.add("is-painted"));
+        document.querySelectorAll(".geo-pic").forEach((c) => { c.style.visibility = ""; });
+        document.querySelector(".geo-scene").removeAttribute("data-live");
+      });
+      await cover.evaluate((d) => d.remove());
+      const r = await apart(page, b, a);
+      expect(r.mean, `${what}: ${JSON.stringify(r)}`).toBeLessThan(1.2);
+      expect(r.far, `${what}: ${JSON.stringify(r)}`).toBeLessThan(0.002);
+    };
+    await compare("as it opens");
+    // (which pictures are shown now: made anew, they are other canvases)
+    const now = () => page.evaluate(() => { const c = document.querySelector(".geo-scene .geo-pic"); if (c && !c.id) c.id = "made-" + performance.now(); return c && document.querySelector(".geo-rock.is-painted") ? c.id : null; });
+    const anew = async (was) => { await expect.poll(async () => { const id = await now(); return id !== null && id !== was; }, { timeout: 20000 }).toBe(true); };
+    let was = await now();
+    await page.evaluate(() => document.querySelector('[data-theme-value="quaternary"]').click());
+    await anew(was);
+    await compare("in the light theme");
+    was = await now();
+    await page.evaluate(() => document.querySelector(".lang-toggle").click());
+    await anew(was);
+    await expect(page.locator(".geo-scene text.geo-label", { hasText: "Limestone" })).toBeVisible();
+    await compare("in English");
+    was = await now();
+    await page.setViewportSize({ width: 1180, height: 800 });
+    await anew(was);
+    await compare("in a narrower window");
+  });
+
+  test("where the pictures cannot be made the drawing itself is shown, and moves", async ({ page }) => {
+    await withoutPictures(page);
+    await openScene(page, { width: 1440, calm: false });
+    await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(page.locator(".geo-front .geo-rig").first()).toHaveCSS("visibility", "visible");
+    await expect(page.locator(".geo-pic")).toHaveCount(0);
+    const line = () => page.evaluate(() => document.querySelector("#geo-sea-line").getAttribute("d"));
+    const was = await line();
+    await expect.poll(line).not.toBe(was);
+    expect(await page.evaluate(() => document.querySelector(".geo-flame").getAnimations().filter((a) => a.playState === "running").length)).toBeGreaterThan(0);
+  });
 
   test("the seabed runs through the first Read more button and the platform stands right of the text", async ({ page }) => {
     for (const width of [1024, 1440, 1920]) {
@@ -3900,6 +4209,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.goto(PAGE_URL);
     const scene = page.locator(".geo-scene");
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
+    await inStep(page);
     await page.waitForTimeout(600);
     const state = () => page.evaluate(() => {
       const bit = document.querySelector(".geo-bit .geo-bit-wheel").getBoundingClientRect();
@@ -3983,6 +4293,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     await page.waitForFunction(() => document.querySelectorAll(".geo-pipe").length === 4);
+    await inStep(page);
     await page.waitForTimeout(600);
     // the tools, from the bit up, as in the owner's picture: a motor, a
     // stabilizer and a reamer (no tubular, no fishing tool); each a good
@@ -4111,6 +4422,8 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
 
   test("a red and yellow supply boat, drawn after the reference, floats beside the platform with its bow towards it, rocking on the water from bow to stern, and the flare burns", async ({ page }) => {
     await openScene(page, { width: 1440, calm: false });
+    await inStep(page);
+    await pictures(page);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
     const r = await readBoat(page);
@@ -4120,7 +4433,6 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
       const text = await res.text();
       return {
         ok: res.ok, svg: /<svg[\s>]/.test(text), href: img.getAttribute("href"), t: img.getAttribute("transform"),
-        flame: document.querySelector(".geo-flame").getAnimations().filter((a) => a.playState === "running").length,
       };
     });
     const where = JSON.stringify([r, look]);
@@ -4150,7 +4462,10 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     expect(share.red, JSON.stringify(share)).toBeGreaterThan(0.1);
     expect(share.yellow, JSON.stringify(share)).toBeGreaterThan(0.03);
     // the flame flickers
-    expect(look.flame, where).toBeGreaterThan(0);
+    const fire = await page.evaluate(() => { const b = document.querySelector(".geo-flame").getBoundingClientRect(); return { x: Math.floor(b.left) - 3, y: Math.floor(b.top) - 3, width: Math.ceil(b.width) + 6, height: Math.ceil(b.height) + 6 }; });
+    const burning = new Set();
+    for (let k = 0; k < 4; k++) { burning.add((await page.screenshot({ clip: fire })).toString("base64")); await page.waitForTimeout(170); }
+    expect(burning.size, JSON.stringify(fire)).toBeGreaterThan(1);
     // the boat rocks on the water: its bow and its stern rise and fall at
     // different times, not the whole boat up and down at once; it tilts a
     // few degrees at most, and all the while it lies in the water
@@ -4205,11 +4520,12 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
 
   test("small waves run along the line from left to right, as big left of the platform as right of it, and the rows of the far sea drift the same way", async ({ page }) => {
     await openScene(page, { width: 1440, calm: false });
+    await inStep(page);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect(page.locator(".geo-scene")).toHaveClass(/is-visible/);
     const read = () => page.evaluate(() => ({
       line: document.querySelector("#geo-sea-line").getAttribute("d").replace(/^M/, "").split("L").map((p) => p.trim().split(",").map(Number)),
-      // (the browser moves the rows: how far each has drifted now)
+      // (how far each row has drifted now)
       rows: Array.from(document.querySelectorAll(".geo-front .geo-swell")).map((el) => new DOMMatrix(getComputedStyle(el).transform).e),
     }));
     const a = await read();
@@ -4249,7 +4565,9 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   // for fps and make it smooth". What held it back were effects the browser
   // had to work out again for every frame: a blur in the mountains' drawing,
   // masks as large as the whole North Sea drawing and light blended with it.
+  // (the drawing itself, where it is shown; the pictures have none of these)
   test("nothing on the way down the page has the browser put a whole drawing together again for every frame", async ({ page }) => {
+    await withoutPictures(page);
     await openScene(page, { width: 1440, theme: "devonian", calm: false });
     const r = await page.evaluate(() => {
       const cs = (e) => getComputedStyle(e), scene = document.querySelector(".geo-scene"), H = scene.getBoundingClientRect().height;
@@ -4270,6 +4588,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
   });
 
   test("nothing under a mask is drawn on a layer of its own, so its mask can never be missing for a frame (the owner saw the rocks' lines flash right across the page while scrolling)", async ({ page }) => {
+    await withoutPictures(page);
     await openScene(page, { width: 1440, theme: "devonian", calm: false });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("DOM.getDocument", { depth: -1 });
@@ -4348,6 +4667,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     // with motion, the flare's light flickers
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openScene(page, { width: 1440, theme: "devonian", calm: false });
+    await inStep(page);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const seen = new Set();
     for (let i = 0; i < 8; i++) { seen.add(await page.evaluate(() => document.querySelector(".geo-flare-light").style.opacity)); await page.waitForTimeout(120); }
@@ -5115,6 +5435,7 @@ test.describe("North Sea cross-section under Jobberfaring", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE_URL);
     await page.waitForFunction(() => document.querySelectorAll(".geo-fish").length > 0);
+    await inStep(page);
     await page.waitForTimeout(600);
     await page.locator("#bakgrunn .timeline-entry:first-child").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     const read = () => page.evaluate(() => {

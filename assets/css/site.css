@@ -650,8 +650,10 @@ nav ul a.nav-active::after {
   visibility: hidden;
 }
 
+/* (inherit, not visible: in the closed menu it is hidden too, else the
+   header's blur is worked out for all of the menu's height as well) */
 .theme-option[aria-pressed="true"] .theme-check {
-  visibility: visible;
+  visibility: inherit;
 }
 
 /* ── Hamburger menu button (mobile) ── */

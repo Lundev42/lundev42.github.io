@@ -67,6 +67,7 @@
   /* ── helpers ── */
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r1(v) { return Math.round(v * 10) / 10; }
+  function r2(v) { return Math.round(v * 100) / 100; }
   function rng(seed) { // mulberry32: the same drawing on every visit
     var a = seed >>> 0;
     return function () {
@@ -544,6 +545,8 @@
     if (sig === lastSig && built) return;
     lastSig = sig;
     scene.hidden = false;
+    clearTimeout(paintSoon);
+    if (paint) paint.stop();
     stopLife();
     // a redrawn well stays drilled as far as it was (as a share of its length)
     var drillShare = built && built.total ? clamp(drillLen / built.total, 0, 1) : 0;
@@ -2879,14 +2882,15 @@
       lineEl: frontSvg.querySelector("#geo-sea-line"), waterEl: frontSvg.querySelector("#geo-water"),
       aboveEl: frontSvg.querySelector(".geo-cut-above"), belowEl: frontSvg.querySelector(".geo-cut-below"),
       calmBot: calmBot,
-      rows: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-swell, .geo-swell-b")).map(function (el) {
-        var o2 = rowList[+el.getAttribute("data-q")];
-        return { el: el, L: o2.L, speed: o2.speed, bob: o2.bob, ph: o2.ph, tr: "" };
+      // (each row, where it is now, and its drawings: itself, and any copy of
+      // it in the waves' band)
+      rows: rowList.map(function (rw, q) {
+        return { els: Array.prototype.slice.call(frontSvg.querySelectorAll('.geo-swell[data-q="' + q + '"], .geo-swell-b[data-q="' + q + '"]')), L: rw.L, speed: rw.speed, bob: rw.bob, ph: rw.ph, dx: 0, dy: 0 };
       }),
-      rowAt: -Infinity,
-      poses: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ship-pose")),
-      spots: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-spot")).map(function (el) { return { el: el, x: parseFloat(el.getAttribute("cx")) }; }),
-      halo: frontSvg.querySelector(".geo-halo"), flare: frontSvg.querySelector(".geo-flare-light"),
+      rowAt: -Infinity, moved: false,
+      poses: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-ship-pose")), pose: [xb, by, bp],
+      spots: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-spot")).map(function (el) { return { el: el, x: parseFloat(el.getAttribute("cx")), y: SURFY }; }),
+      halo: frontSvg.querySelector(".geo-halo"), flare: frontSvg.querySelector(".geo-flare-light"), br: 1, fl: 0.9,
       bx: xb, by: by, bp: bp, hullX: boat.hull.map(function (hu) { return xb + hu; }),
       H: H, W: W, u: u, s: s,
       t: 0, heave: 0, hv: 0, pitch: 0, pv: 0
@@ -2894,6 +2898,11 @@
 
     built = {
       W: W, H: H, s: s, u: u, xp: xp, xw: xw, xc: xCrest, S: S, SURFY: SURFY,
+      // (for scene-paint.js: where the parts of the sea lie, and how far
+      // down each row of the far sea shows over the next)
+      zones: { left: Math.max(0, rowX0), rowX0: rowX0, x0: sxs[0], x1: sxs[sxs.length - 1], yHor: yHor, calmTop: calmTop, calmBot: calmBot, seaA: seaA, seaA2: seaA2, floor: Math.min(H, Math.ceil(floorMax) + 14) },
+      rows: rowList.map(function (rw, q) { return { L: rw.L, bob: rw.bob, low: rowBand[q].low }; }),
+      drill: drill, life: function () { return life; },
       pts: pts, cum: cum, total: total, shoes: shoes, pointAt: pointAt, lengthAtY: lengthAtY, ySea: ySea,
       docTop: docOffset(scene).y,
       yEkLen: lengthAtY(at(tops[EK], xCrest + 4) - 2), bitSz: bitSz,
@@ -2907,11 +2916,12 @@
       chips: (function () {
         var fr = frontSvg.querySelectorAll(".geo-chips:not(.is-back) .geo-chip"), bk = frontSvg.querySelectorAll(".geo-chips.is-back .geo-chip"), o = [];
         for (var q = 0; q < Math.max(fr.length, bk.length); q++) {
-          if (fr[q]) o.push({ el: fr[q], t: 1, life: 0 });
-          if (bk[q]) o.push({ el: bk[q], t: 1, life: 0 });
+          if (fr[q]) o.push({ el: fr[q], back: false, on: false, t: 1, life: 0 });
+          if (bk[q]) o.push({ el: bk[q], back: true, on: false, t: 1, life: 0 });
         }
         return o;
       })(),
+      chipKinds: UNITS.reduce(function (all, un, q) { return all.concat([0, 1, 2].map(function (tone) { return chipClass(q, tone); })); }, []),
       dps: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp, .geo-dp-edge")),
       dpTube: Array.prototype.slice.call(frontSvg.querySelectorAll(".geo-dp-wall, .geo-dp-bore")),
       bitSize: frontSvg.querySelector(".geo-bit-size"),
@@ -2929,6 +2939,7 @@
     makeLife();
     seaFrame(0);
     watchScene();
+    repaint(300);
   }
 
   /* ── the platform, drawn a little in 3D: each module is a box seen from
@@ -3275,27 +3286,16 @@
     if (!still) sea.t += dt;
     var t = sea.t, w = sea.waves;
     w.t = still ? 0 : t;
-    // the line, its water, and the cuts above and below it
-    var pts = [];
-    for (k = 0; k < n; k++) {
-      sea.ys[k] = sea.base + waveAt(w, sea.xs[k], sea.env[k]);
-      pts.push(r1(sea.xs[k]) + "," + r1(sea.ys[k]));
-    }
-    var line = pts.join(" L");
-    sea.lineEl.setAttribute("d", "M" + line);
-    // (the water's band: from the line down a little past the still water's top)
-    sea.waterEl.setAttribute("d", "M" + line + " L" + r1(sea.xs[n - 1]) + "," + r1(sea.calmBot + 2) + " L" + r1(sea.xs[0]) + "," + r1(sea.calmBot + 2) + "Z");
-    sea.aboveEl.setAttribute("d", "M-20,-20 L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + ",-20Z");
-    sea.belowEl.setAttribute("d", "M-20," + (sea.H + 20) + " L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + "," + (sea.H + 20) + "Z");
+    // the line
+    for (k = 0; k < n; k++) sea.ys[k] = sea.base + waveAt(w, sea.xs[k], sea.env[k]);
     // the far sea's rows drift to the right and rise and fall: about 30
-    // times a second (every other frame), as they move only slowly and each
-    // move draws the far sea again
-    if (still || !(t - sea.rowAt < 1 / 36)) {
+    // times a second (every other frame), as they move only slowly
+    sea.moved = still || !(t - sea.rowAt < 1 / 36);
+    if (sea.moved) {
       sea.rowAt = t;
       sea.rows.forEach(function (rw) {
-        var dx = still ? 0 : (rw.speed * t) % rw.L, dy = still ? 0 : rw.bob * Math.sin(t * 0.7 - rw.ph);
-        var tr = "translate(" + (Math.round(dx * 10) / 10) + " " + (Math.round(dy * 100) / 100) + ")";
-        if (tr !== rw.tr) { rw.tr = tr; rw.el.setAttribute("transform", tr); }
+        rw.dx = still ? 0 : (rw.speed * t) % rw.L;
+        rw.dy = still ? 0 : rw.bob * Math.sin(t * 0.7 - rw.ph);
       });
     }
 
@@ -3326,16 +3326,39 @@
       }
     } else if (!sea.posed) { sea.heave = hT; sea.pitch = pT; }
     sea.posed = true;
-    var pose = "translate(" + r1(sea.bx) + " " + (Math.round((sea.by + sea.heave) * 100) / 100) + ") rotate(" + (Math.round((sea.bp + sea.pitch) * 100) / 100) + ")";
-    sea.poses.forEach(function (el) { el.setAttribute("transform", pose); });
+    sea.pose = [sea.bx, sea.by + sea.heave, sea.bp + sea.pitch];
 
     // the bright patches under the floodlights ride the water
-    sea.spots.forEach(function (sp) { sp.el.setAttribute("cy", r1(sea.base + waveAt(w, sp.x))); });
+    sea.spots.forEach(function (sp) { sp.y = sea.base + waveAt(w, sp.x); });
     // the light: the flare's flickers, the rest breathes slowly
-    var fl = still ? 0.9 : 0.84 + 0.1 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 15.3 + 2);
-    var br = still ? 1 : 0.93 + 0.07 * Math.sin(t * 0.7);
-    if (sea.flare) sea.flare.style.opacity = r1(fl * 100) / 100;
-    if (sea.halo) sea.halo.style.opacity = r1(br * 100) / 100;
+    sea.fl = still ? 0.9 : 0.84 + 0.1 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 15.3 + 2);
+    sea.br = still ? 1 : 0.93 + 0.07 * Math.sin(t * 0.7);
+    if (drawn()) writeSea();
+  }
+  // the sea as it now is, set in the SVG
+  function writeSea() {
+    var sea = built && built.sea, pts = [], k, n;
+    if (!sea) return;
+    n = sea.xs.length;
+    for (k = 0; k < n; k++) pts.push(r1(sea.xs[k]) + "," + r1(sea.ys[k]));
+    // the line, its water, and the cuts above and below it
+    var line = pts.join(" L");
+    sea.lineEl.setAttribute("d", "M" + line);
+    // (the water's band: from the line down a little past the still water's top)
+    sea.waterEl.setAttribute("d", "M" + line + " L" + r1(sea.xs[n - 1]) + "," + r1(sea.calmBot + 2) + " L" + r1(sea.xs[0]) + "," + r1(sea.calmBot + 2) + "Z");
+    sea.aboveEl.setAttribute("d", "M-20,-20 L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + ",-20Z");
+    sea.belowEl.setAttribute("d", "M-20," + (sea.H + 20) + " L-20," + r1(sea.base) + " L" + line + " L" + (sea.W + 28) + "," + (sea.H + 20) + "Z");
+    sea.rows.forEach(function (rw) {
+      var tr = "translate(" + r1(rw.dx) + " " + r2(rw.dy) + ")";
+      if (tr === rw.tr) return;
+      rw.tr = tr;
+      rw.els.forEach(function (el) { el.setAttribute("transform", tr); });
+    });
+    var pose = "translate(" + r1(sea.pose[0]) + " " + r2(sea.pose[1]) + ") rotate(" + r2(sea.pose[2]) + ")";
+    sea.poses.forEach(function (el) { el.setAttribute("transform", pose); });
+    sea.spots.forEach(function (sp) { sp.el.setAttribute("cy", r1(sp.y)); });
+    if (sea.flare) sea.flare.style.opacity = r1(sea.fl * 100) / 100;
+    if (sea.halo) sea.halo.style.opacity = r1(sea.br * 100) / 100;
   }
 
   /* ── the drilling: one continuous drill down to the reservoir. As the
@@ -3351,7 +3374,12 @@
   var drillGoalLen = 0;      // how far the reader has brought it (never less)
   var drillV = 0;            // how fast the bit goes down now (px a second)
   var drillSz = 0;           // how big the bit and its tools are drawn now
-  var drillMoving = false, oilShown = false, coneTurn = 0, chipOwed = 0;
+  var drillMoving = false, oilShown = false, chipOwed = 0;
+  // the well as it is to be seen: how far it is drilled, the bit (where it
+  // is and its turn, its size, its shaking, how far its cones have turned),
+  // the tools behind it, the pipe above them; state as drillState, and seen
+  // counts every change
+  var drill = { len: 0, at: null, sz: 0, shake: [0, 0, 0], turn: 0, dirs: CONES.map(function (c) { return c.dir; }), parts: [], pipe: 0, pipeW: [0, 0], state: 0, done: false, oil: false, seen: 0 };
   var HIDE = 70;             // it waits this far under the window's foot
   // it gathers speed and slows to a new pace gently (ACC, px/s²); out of
   // sight under the window it comes to rest at BRAKE, and at the end of the
@@ -3367,14 +3395,10 @@
   function showDrill(len, dt) {
     var b = built;
     if (!b) return;
-    b.holes.forEach(function (h) {
-      var from = parseFloat(h.getAttribute("data-from")), to = parseFloat(h.getAttribute("data-to"));
-      h.style.strokeDashoffset = r1(to - from + 2 - clamp(len - from, 0, to - from));
-    });
     var sec = 1;
     b.pipes.forEach(function (p, k) {
       var at = parseFloat(p.getAttribute("data-at"));
-      if (k === 0 || len >= at - 0.5) p.classList.add("is-set");
+      if ((k === 0 || len >= at - 0.5) && !p.classList.contains("is-set")) p.classList.add("is-set");
       if (len > at + 0.5 && k < 3) sec = k + 1;
     });
     var pnt = b.pointAt(Math.max(len, 0.01));
@@ -3384,33 +3408,52 @@
     drillSz = dt > 0 && drillSz > 0 ? drillSz + (szT - drillSz) * (1 - Math.exp(-dt / 0.3)) : szT;
     var sz = Math.round(drillSz * 1000) / 1000;
     bitAt = pnt;
-    b.bit.setAttribute("transform", "translate(" + r1(pnt[0]) + " " + r1(pnt[1]) + ") rotate(" + r1(pnt[2]) + ")");
-    b.bitSize.setAttribute("transform", "scale(" + sz + ")");
+    var d = drill;
+    d.len = len; d.sz = sz; d.at = pnt; d.state = drillState; d.done = drillState === 2; d.seen++;
     // the tools behind it, each where it has got to along the well, and the
     // drill pipe down to the top of them
-    b.bhaParts.forEach(function (el) {
-      var l = len - parseFloat(el.getAttribute("data-off")) * sz;
-      if (l <= 0) { el.style.display = "none"; return; }
-      var q = b.pointAt(l);
-      el.style.display = "";
-      el.setAttribute("transform", "translate(" + r1(q[0]) + " " + r1(q[1]) + ") rotate(" + r1(q[2]) + ") scale(" + sz + ")");
+    d.parts = BHA.parts.map(function (pt) {
+      var l = len - pt.off * sz, q = b.pointAt(Math.max(l, 0.01));
+      return { on: l > 0, x: q[0], y: q[1], r: q[2] };
     });
-    var dpL = Math.max(0, len - (BHA.top - 0.6) * sz);
-    b.dps.forEach(function (el, q) {
-      el.style.strokeDasharray = r1(dpL) + " " + r1(b.total + 20);
-      el.style.strokeWidth = r1((BHA.pipeW + (q ? 0 : 0.9)) * sz * 100) / 100;
-    });
-    b.dpTube.forEach(function (el) { el.style.strokeDasharray = r1(dpL) + " " + r1(b.total + 20); });
+    d.pipe = Math.max(0, len - (BHA.top - 0.6) * sz);
+    d.pipeW = [0.9, 0].map(function (edge) { return r2((BHA.pipeW + edge) * sz); });
     // the cones turn, and the bit shakes a little, while it cuts: faster
     // the faster it goes, slowing to a stop with it
     var pace = dt > 0 ? smooth(drillV / 45) : 0;
+    d.shake = [0, 0, 0];
     if (pace > 0.01) {
-      coneTurn = (coneTurn + dt * 420 * pace) % 360;
-      b.wheels.forEach(function (w, q) { w.setAttribute("transform", "rotate(" + r1(coneTurn * CONES[q].dir) + ")"); });
+      d.turn = (d.turn + dt * 420 * pace) % 360;
       var t = performance.now() / 1000;
-      b.bitShake.setAttribute("transform", "translate(" + r1(Math.sin(t * 41) * 0.25 * pace) + " " + r1(Math.sin(t * 53) * 0.2 * pace) + ") rotate(" + r1(Math.sin(t * 23) * 1.2 * pace) + ")");
-    } else if (b.bitShake.hasAttribute("transform")) b.bitShake.removeAttribute("transform");
+      d.shake = [Math.sin(t * 41) * 0.25 * pace, Math.sin(t * 53) * 0.2 * pace, Math.sin(t * 23) * 1.2 * pace];
+    }
+    if (drawn() || d.done) writeDrill();
     if (len >= b.yEkLen && !oilShown) { oilShown = true; scene.classList.add("is-oil"); }
+    d.oil = oilShown;
+  }
+  // the well as it now is, set in the SVG
+  function writeDrill() {
+    var b = built, d = drill;
+    if (!b || !d.at) return;
+    b.holes.forEach(function (h) {
+      var from = parseFloat(h.getAttribute("data-from")), to = parseFloat(h.getAttribute("data-to"));
+      h.style.strokeDashoffset = r1(to - from + 2 - clamp(d.len - from, 0, to - from));
+    });
+    b.bit.setAttribute("transform", "translate(" + r1(d.at[0]) + " " + r1(d.at[1]) + ") rotate(" + r1(d.at[2]) + ")");
+    b.bitSize.setAttribute("transform", "scale(" + d.sz + ")");
+    b.bhaParts.forEach(function (el, q) {
+      var p = d.parts[q];
+      el.style.display = p.on ? "" : "none";
+      if (p.on) el.setAttribute("transform", "translate(" + r1(p.x) + " " + r1(p.y) + ") rotate(" + r1(p.r) + ") scale(" + d.sz + ")");
+    });
+    b.dps.forEach(function (el, q) {
+      el.style.strokeDasharray = r1(d.pipe) + " " + r1(b.total + 20);
+      el.style.strokeWidth = d.pipeW[q];
+    });
+    b.dpTube.forEach(function (el) { el.style.strokeDasharray = r1(d.pipe) + " " + r1(b.total + 20); });
+    b.wheels.forEach(function (w, q) { w.setAttribute("transform", "rotate(" + r1(d.turn * CONES[q].dir) + ")"); });
+    if (d.shake[0] || d.shake[1] || d.shake[2]) b.bitShake.setAttribute("transform", "translate(" + r1(d.shake[0]) + " " + r1(d.shake[1]) + ") rotate(" + r1(d.shake[2]) + ")");
+    else b.bitShake.removeAttribute("transform");
   }
 
   // how far down the reader has brought the well: to HIDE under the foot
@@ -3474,6 +3517,7 @@
   // the bit goes on down and leaves them behind it, a spray out to both
   // sides of it and its tools.
   var bitAt = [0, 0, 0];     // where the bit is now: x, y and its turn
+  function chipClass(unit, tone) { return "geo-chip geo-p-" + UNITS[unit].id + ["", " is-lt", " is-dk"][tone]; }
   function spawnChip(b) {
     var c = null, q;
     for (q = 0; q < b.chips.length; q++) {
@@ -3495,16 +3539,24 @@
     c.a = R() * 360; c.va = (R() - 0.5) * 900;
     c.t = 0; c.life = 0.5 + R() * 0.4;
     var un = b.unitAt(bitAt[1], bitAt[0]), tone = R();
-    c.el.setAttribute("class", "geo-chip geo-p-" + UNITS[clamp(un, 0, NU - 1)].id + (tone < 0.28 ? " is-lt" : tone < 0.56 ? " is-dk" : ""));
-    c.el.style.display = "";
+    c.cls = chipClass(clamp(un, 0, NU - 1), tone < 0.28 ? 1 : tone < 0.56 ? 2 : 0);
+    c.on = true;
     drawChip(c);
   }
   var chipNext = 0;
   function drawChip(c) {
     var f = c.t / c.life, ca = Math.cos(c.an), sa = Math.sin(c.an);
-    var x = c.ox + c.x * ca - c.y * sa, y = c.oy + c.x * sa + c.y * ca;
-    c.el.setAttribute("transform", "translate(" + r1(x) + " " + r1(y) + ") rotate(" + Math.round(c.a) + ") scale(" + Math.round(c.r * 100) / 100 + ")");
-    c.el.style.opacity = f < 0.4 ? 1 : Math.max(0, 1 - (f - 0.4) / 0.6).toFixed(2);
+    // (where it is, its turn, its size, and how much of it is left to see)
+    c.pose = [c.ox + c.x * ca - c.y * sa, c.oy + c.x * sa + c.y * ca, c.a, c.r, f < 0.4 ? 1 : Math.max(0, 1 - (f - 0.4) / 0.6)];
+    drill.seen++;
+    if (drawn()) writeChip(c);
+  }
+  function writeChip(c) {
+    c.el.style.display = c.on ? "" : "none";
+    if (!c.on) return;
+    c.el.setAttribute("class", c.cls);
+    c.el.setAttribute("transform", "translate(" + r1(c.pose[0]) + " " + r1(c.pose[1]) + ") rotate(" + Math.round(c.pose[2]) + ") scale(" + r2(c.pose[3]) + ")");
+    c.el.style.opacity = c.pose[4].toFixed(2);
   }
   // the chips fly on: out to the side, slowing until they stop out there,
   // and back up the hole, slowing to the pace of the mud that carries them
@@ -3515,7 +3567,7 @@
       var c = b.chips[q];
       if (c.t >= c.life) continue;
       c.t += dt;
-      if (c.t >= c.life) { c.el.style.display = "none"; continue; }
+      if (c.t >= c.life) { c.on = false; drill.seen++; if (drawn()) writeChip(c); continue; }
       c.x += c.vx * dt;
       if (Math.abs(c.x) > c.wall) { c.x = c.x < 0 ? -c.wall : c.wall; c.vx = 0; }
       c.vx *= Math.exp(-dt * 4);
@@ -3606,7 +3658,7 @@
         addFish(rg, "cod", frontG, lc, rg.r - rg.l, "low");
       }
     });
-    fish.forEach(function (f) { f.el.classList.toggle("is-back", f.el.parentNode === backG); });
+    fish.forEach(function (f) { f.back = f.el.parentNode === backG; f.el.classList.toggle("is-back", f.back); });
 
     // crabs walk on stretches of seabed clear of the legs and the label
     var stretches = [];
@@ -3678,13 +3730,10 @@
         f.phase += dt * (5 + v * 0.35) * (f.kind === "cod" ? 0.7 : 1);
       }
       var bob = Math.sin(t * 1.3 + f.bob) * 1.1;
-      var botNow = b.water.bottom(f.x);
-      var y = Math.min(f.y + bob, botNow);
-      var pitch = clamp((f.ty - f.y) * 0.8, -10, 10);
-      var wag = Math.sin(f.phase) * (f.kind === "cod" ? 13 : 17);
-      f.el.setAttribute("transform", "translate(" + r1(f.x) + " " + r1(y) + ")");
-      f.turnEl.setAttribute("transform", "scale(" + (Math.round(f.sx * 100) / 100 || 0.01) + " 1) rotate(" + r1(pitch + wag * 0.12) + ")");
-      f.tail.setAttribute("transform", "rotate(" + r1(wag) + " " + f.tailX + " 0)");
+      f.wag = Math.sin(f.phase) * (f.kind === "cod" ? 13 : 17);
+      f.rot = clamp((f.ty - f.y) * 0.8, -10, 10) + f.wag * 0.12;
+      f.px = f.x;
+      f.py = Math.min(f.y + bob, b.water.bottom(f.x));
     });
     L.crabs.forEach(function (c) {
       if (dt > 0) {
@@ -3700,25 +3749,83 @@
         }
       }
       var walking = c.state === "walk";
-      var gy = b.seabedAt(c.x);
-      var lift = walking ? Math.abs(Math.sin(c.gait)) * 0.45 : 0;
-      c.el.setAttribute("transform", "translate(" + r1(c.x) + " " + r1(gy - 4.4 - lift) + ")");
-      c.legs.forEach(function (leg, q) {
+      c.px = c.x;
+      c.py = b.seabedAt(c.x) - 4.4 - (walking ? Math.abs(Math.sin(c.gait)) * 0.45 : 0);
+      // (how far each leg is swung, and its right claw lifted)
+      c.la = c.legs.map(function (leg, q) {
         var side = q < 3 ? -1 : 1;
-        var a = walking ? Math.sin(c.gait + (q % 3) * 2.1 + (side < 0 ? 0 : Math.PI)) * 16 : 0;
-        leg.setAttribute("transform", "rotate(" + r1(a * side * 0.6) + " " + (side * 3) + " 0.6)");
+        return walking ? Math.sin(c.gait + (q % 3) * 2.1 + (side < 0 ? 0 : Math.PI)) * 16 * side * 0.6 : 0;
       });
-      var wv = c.wave >= 0 ? Math.sin(Math.PI * c.wave) * -28 : 0;
-      c.claw.setAttribute("transform", "rotate(" + r1(wv) + " 3.8 -1.2)");
+      c.wv = c.wave >= 0 ? Math.sin(Math.PI * c.wave) * -28 : 0;
+    });
+    if (drawn()) writeLife();
+  }
+  // the fish and the crabs as they now are, set in the SVG
+  function writeLife() {
+    if (!life) return;
+    life.fish.forEach(function (f) {
+      f.el.setAttribute("transform", "translate(" + r1(f.px) + " " + r1(f.py) + ")");
+      f.turnEl.setAttribute("transform", "scale(" + (r2(f.sx) || 0.01) + " 1) rotate(" + r1(f.rot) + ")");
+      f.tail.setAttribute("transform", "rotate(" + r1(f.wag) + " " + f.tailX + " 0)");
+    });
+    life.crabs.forEach(function (c) {
+      c.el.setAttribute("transform", "translate(" + r1(c.px) + " " + r1(c.py) + ")");
+      c.legs.forEach(function (leg, q) { leg.setAttribute("transform", "rotate(" + r1(c.la[q]) + " " + (q < 3 ? -3 : 3) + " 0.6)"); });
+      c.claw.setAttribute("transform", "rotate(" + r1(c.wv) + " 3.8 -1.2)");
     });
   }
 
+  /* ── what is seen: the drawing as finished pictures (scene-paint.js),
+       which are only moved from frame to frame. The SVG lies hidden under
+       them, and nothing is set in it then. While they are being made, a
+       second or so, it is hidden too if the reader is further up the page
+       (is-waiting: the browser paints ahead of the reader, for nothing here),
+       and else it is seen itself, holding still. Where they cannot be made
+       it is seen, and moves itself. With data-live on the scene both are
+       kept in step, and with data-live="hold" time stands still: for the
+       tests, which compare the two ── */
+  var paint = window.GeoPaint ? window.GeoPaint(scene, kSvg) : null;
+  var paintSoon = 0;
+  function drawn() { return !paint || !paint.on; }
+  function writeAll() {
+    writeSea();
+    writeLife();
+    writeDrill();
+    if (built) built.chips.forEach(writeChip);
+  }
+  // make them, once the page has settled
+  function repaint(ms) {
+    clearTimeout(paintSoon);
+    if (!paint || paint.failed) return;
+    if (paint.on || paint.making) { paint.stop(); writeAll(); }
+    if (!built || !built.sea || calm.matches) return;
+    wait(!visible && scene.getBoundingClientRect().top > 1.2 * window.innerHeight);
+    paintSoon = setTimeout(function () {
+      if (!built || !built.sea || calm.matches) return;
+      paint.make(built, function () { wait(false); lastT = 0; ensureRunning(); }, function () { repaint(1000); });
+    }, ms);
+  }
+  function wait(so) {
+    scene.classList.toggle("is-waiting", so);
+    if (kSvg) kSvg.classList.toggle("is-waiting", so);
+  }
+
+  // no more than about 60 times a second, also on a screen that shows more:
+  // the sea is slow, and the scrolling gets the rest
+  var EVERY = 9.5;
   function frame(now) {
     if (!running) return;
+    if (lastT && now - lastT < EVERY) { requestAnimationFrame(frame); return; }
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
     lastT = now;
-    var busy = stepDrill(dt);
-    if (visible) { stepChips(dt); if (seaSeen) { drawLife(dt); seaFrame(dt); } }
+    if (paint && paint.making) { requestAnimationFrame(frame); return; }
+    if (scene.getAttribute("data-live") === "hold") dt = 0;
+    var seen = drill.seen, busy = stepDrill(dt), wet = visible && seaSeen;
+    if (visible) { stepChips(dt); if (wet) { drawLife(dt); seaFrame(dt); } }
+    if (visible && paint && paint.on) {
+      paint.frame({ sea: wet, rows: wet && built.sea.moved, well: drill.seen !== seen });
+      if (scene.hasAttribute("data-live")) writeAll();
+    }
     if (visible || busy) requestAnimationFrame(frame);
     else { running = false; lastT = 0; }
   }
@@ -3748,6 +3855,7 @@
         visible = e.isIntersecting;
         // (the flame and the boat move only while they can be seen)
         scene.classList.toggle("is-visible", visible);
+        if (visible) wait(false);
         if (visible) ensureRunning();
       });
     }, { rootMargin: "120px 0px" });
@@ -3765,6 +3873,8 @@
   }
 
   function clear() {
+    clearTimeout(paintSoon);
+    if (paint) paint.stop();
     stopLife();
     built = null;
     lastSig = "";
@@ -3789,8 +3899,10 @@
   window.addEventListener("load", later);
   if (window.ResizeObserver) new ResizeObserver(later).observe(we);
   new MutationObserver(function (ms) {
-    ms.forEach(function (mu) { if (mu.attributeName === "lang") later(); });
-  }).observe(root, { attributes: true, attributeFilter: ["lang"] });
+    ms.forEach(function (mu) { if (mu.attributeName === "lang") later(); else repaint(60); });
+  }).observe(root, { attributes: true, attributeFilter: ["lang", "data-theme", "data-mode"] });
+  // (a window moved to a screen with finer or coarser dots)
+  window.addEventListener("resize", function () { if (paint && paint.on && paint.ratio !== (window.devicePixelRatio || 1)) repaint(300); });
   function onMedia() { later(); }
   // back on this page from another one, which the browser kept just as it
   // was: the well is drilled anew as the reader scrolls down

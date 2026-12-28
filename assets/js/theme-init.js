@@ -19,6 +19,11 @@
   // go straight to it instead of gliding down from the top. site.js lifts
   // this once the page has loaded, so in-page links glide again.
   if (location.hash) root.classList.add("arriving");
+  // Opened anew at its top, the front page's photo covers About me, whose
+  // mountains can wait until they are one picture (scene-paint.js). Not when
+  // the browser may go back to where the reader was (reloading, going back).
+  var how = window.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+  if (!location.hash && how && how.type === "navigate") root.classList.add("from-top");
 
   var MODES = { hadean: "dark", cambrian: "dark", devonian: "dark", cretaceous: "dark", quaternary: "light" };
   var OLD = { dark: "cretaceous", light: "quaternary", white: "quaternary", green: "cambrian", purple: "hadean", natural: "devonian" };
