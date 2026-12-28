@@ -1125,6 +1125,23 @@ html.wil-held nav {
   color: var(--text-heading);
 }
 
+/* the way back to the model, where it would not start */
+.wil-again {
+  display: block;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-heading);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
 /* while the film runs, a tap on it is for the film */
 .is-rolling .wil-open::after {
   content: none;

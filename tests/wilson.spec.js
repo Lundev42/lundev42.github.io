@@ -962,7 +962,7 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await open(page);
     expect(await wil(page, "tier")).toBe("low");
     expect(await wil(page, "made")).toBe(1);
-    await page.evaluate(() => { const at = localStorage.getItem("wilson-fineness").split(" "); localStorage.setItem("wilson-fineness", at[0] + " " + (at[1] - 8 * 864e5)); });
+    await page.evaluate(() => { const at = localStorage.getItem("wilson-detail").split(" "); localStorage.setItem("wilson-detail", at[0] + " " + (at[1] - 8 * 864e5)); });
     await open(page);
     expect(await wil(page, "made")).toBe(2);
   });
@@ -1424,13 +1424,16 @@ test.describe("3D Wilson cycle: on a phone", () => {
 test.describe("3D Wilson cycle: without the model", () => {
   const film = (page) => page.locator(".wil-film");
   // the box plays the film instead, as on a phone, and the line under it says why
-  const isFilm = async (page) => {
+  const FAILED = "Modellen ville ikke starte på denne maskinen, så her er den som video.", NO3D = "Nettleseren viser ikke 3D akkurat nå, så her er modellen som video.";
+  const isFilm = async (page, why = FAILED) => {
     await expect(page.locator("#wilson")).not.toHaveClass(/is-live/);
     await expect(page.locator("#wilson")).toHaveClass(/is-film/);
     await expect(page.locator(".wil-room")).toBeHidden();
     await expect(page.locator(".wil-open")).toBeVisible();
     await expect(page.locator(".wil-open")).toHaveText("Se videoen", { useInnerText: true });
-    await expect(page.locator(".wil-how")).toHaveText(/^Modellen ville ikke starte på denne maskinen, så her er den som video\./, { useInnerText: true });
+    expect((await page.locator(".wil-how").innerText()).startsWith(why)).toBe(true);
+    // where the browser says no to all 3D, trying again would do nothing
+    await expect(page.locator(".wil-again")).toBeVisible({ visible: why === FAILED });
     await expect(page.locator(".wil-pictures img").first()).toBeVisible();
     await expect(page.locator(".wil-nogl:visible")).toHaveCount(0);
     // the steps can be read under it
@@ -1453,7 +1456,7 @@ test.describe("3D Wilson cycle: without the model", () => {
     await page.addInitScript(() => { delete window.WebGL2RenderingContext; });
     await greyFilm(page);
     await visit(page, [1280, 720]);
-    await isFilm(page);
+    await isFilm(page, NO3D);
     await plays(page);
   });
 
@@ -1461,7 +1464,7 @@ test.describe("3D Wilson cycle: without the model", () => {
     await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === "webgl2" ? null : get.call(this, kind, o); }; });
     await greyFilm(page);
     await visit(page, [1440, 900]);
-    await isFilm(page);
+    await isFilm(page, NO3D);
     await plays(page);
     // back and forward in the history while it plays: nothing opens or closes
     await page.evaluate(() => { history.pushState(null, "", "#tidsskala"); history.back(); });
@@ -1497,6 +1500,69 @@ test.describe("3D Wilson cycle: without the model", () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test("after a failure the reader can try the model once more, and gets the lightest one", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      window.__cost = () => (window.__wil.made === 1 ? NaN : 4);
+      // (the stand-in draws flat; the page asks its canvas if there is 3D at all)
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === "webgl2" && this.className === "wil-canvas" ? {} : get.call(this, kind, o); };
+    });
+    await greyFilm(page);
+    await visit(page, [1440, 900]);
+    await page.locator(".wil-open").click();
+    await expect(page.locator(".wil-how")).toBeFocused();
+    await isFilm(page);
+    // (also while the film runs, and with the keyboard)
+    await plays(page);
+    await page.locator(".wil-how").focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".wil-again")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".wil-room")).toHaveClass(/is-ready/);
+    expect(await wil(page, "made")).toBe(2);
+    expect(await wil(page, "tier")).toBe("low");
+    await expect(film(page)).toBeHidden();
+    await page.keyboard.press("Escape");
+    await shut(page);
+    // the box is the model's again
+    await expect(page.locator("#wilson")).toHaveClass(/is-live/);
+    await expect(page.locator("#wilson")).not.toHaveClass(/is-film/);
+    await expect(page.locator(".wil-open")).toBeFocused();
+    await expect(page.locator(".wil-open")).toHaveText("Åpne modellen", { useInnerText: true });
+    await expect(page.locator(".wil-open")).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(page.locator(".wil-how")).toHaveText(/^I modellen kan du/, { useInnerText: true });
+    await page.locator(".wil-open").click();
+    await expect(page.locator(".wil-room")).toHaveClass(/is-ready/);
+    await expect(film(page)).toBeHidden();
+    expect(await wil(page, "made")).toBe(2);
+    expect(errors).toEqual([]);
+  });
+
+  test("a model that fails twice: the film again, and a word about it when the browser has turned 3D off", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__cost = () => NaN;
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === "webgl2" && window.__refuses ? null : get.call(this, kind, o); };
+    });
+    await greyFilm(page);
+    await visit(page, [390, 844]);
+    await page.locator(".wil-open").click();
+    await isFilm(page);
+    await page.locator(".wil-again").click();
+    await expect.poll(() => wil(page, "made")).toBe(2);
+    await expect(page.locator("#wilson")).toHaveClass(/is-film/);
+    await isFilm(page);
+    await plays(page);
+    await page.evaluate(() => { window.__refuses = true; });
+    await page.locator(".wil-again").click();
+    await expect(page.locator(".wil-how")).toBeFocused();
+    await isFilm(page, NO3D);
+    expect(await wil(page, "made")).toBe(2);
+    await plays(page);
+  });
 
   test("on paper the steps are a list", async ({ page }) => {
     await visit(page, [1024, 800]);
@@ -1539,7 +1605,7 @@ test.describe("3D Wilson cycle: the real model", () => {
   const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
   const start = async (page) => {
     // (small and coarse, as it may be drawn without a graphics card)
-    await page.addInitScript(() => { localStorage.setItem("wilson", "known"); localStorage.setItem("wilson-fineness", "2 " + Date.now()); });
+    await page.addInitScript(() => { localStorage.setItem("wilson", "known"); localStorage.setItem("wilson-detail", "2 " + Date.now()); });
     await page.setViewportSize({ width: 640, height: 400 });
     await page.goto(PAGE);
     const can = await page.evaluate(() => { const c = document.createElement("canvas").getContext("webgl2"); if (!c) return false; c.getExtension("WEBGL_lose_context")?.loseContext(); return true; });
@@ -1571,6 +1637,57 @@ test.describe("3D Wilson cycle: the real model", () => {
     await page.waitForTimeout(3500);
     expect(apart(pictures[2], await look(page))).toBeGreaterThan(4);
     expect(errors).toEqual([]);
+  });
+
+  // the engine alone, on a page without the rest
+  const engine = async (page) => {
+    await page.goto("/404.html");
+    await page.addScriptTag({ url: "/assets/js/wilson-scene.js" });
+  };
+
+  /* Chrome on Windows (152 and later) refuses a program that looks up v[i] in
+     a vector when i is a variable, if one of the vectors comes from a block of
+     uniforms and another does not. The first drawing with it takes the whole
+     graphics process down: a white window, and no model. (An array is fine.) */
+  test("no program looks up a number in a vector by a variable", async ({ page }) => {
+    await engine(page);
+    const texts = await page.evaluate(async () => {
+      const texts = [], data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer();
+      // a graphics card that takes every program, and then says that none of them works
+      const says = { shaderSource: (s, t) => { texts.push(t); }, getExtension: () => gl, isContextLost: () => false, getProgramParameter: (p, what) => what === "COMPLETION_STATUS_KHR", getAttachedShaders: () => [] };
+      const gl = new Proxy({}, { get: (_, k) => says[k] || (/^[A-Z0-9_]+$/.test(k) ? k : () => ({})) });
+      await window.WilsonScene.create({ getContext: () => gl, addEventListener() {} }, { data, tier: "low" });
+      return texts;
+    });
+    expect(texts.length).toBeGreaterThan(40);
+    const found = new Set();
+    for (const text of texts) {
+      const code = text.replace(/\/\/.*/g, "");
+      for (const at of code.matchAll(/([\w)\]]+)\s*\[([^\[\]]+)\]/g)) {
+        if (/^\s*\d+\s*$/.test(at[2])) continue;
+        // where the name was last declared before this: as a list, or as something else
+        const said = /^[a-zA-Z_]\w*$/.test(at[1]) && [...code.slice(0, at.index).matchAll(new RegExp(`\\b(?:float|u?int|bool|[biu]?vec[234]|mat[234])\\s+(?:[^;{}]*,\\s*)?${at[1]}\\b\\s*(\\[?)`, "g"))].pop();
+        const declares = new RegExp(`(?:float|int|vec[234]|mat[234])\\s+$`).test(code.slice(0, at.index));
+        if (!declares && !(said && said[1])) found.add(at[0]);
+      }
+    }
+    expect([...found]).toEqual([]);
+  });
+
+  test("a drawing surface that is taken away while the model is made ready, and given back at once, is not taken for a model", async ({ page }) => {
+    test.setTimeout(240000);
+    await engine(page);
+    const made = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2"), lose = gl && gl.getExtension("WEBGL_lose_context");
+      if (!lose) return "skip";
+      canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setTimeout(() => lose.restoreContext(), 0); });
+      const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer();
+      let lost = 0;
+      const scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told: () => { if (!lost++) lose.loseContext(); } });
+      return [lost > 0, scene];
+    });
+    test.skip(made === "skip", "this browser has no WebGL 2");
+    expect(made).toEqual([true, null]);
   });
 
   test("comes back after the browser has taken its drawing context", async ({ page }) => {

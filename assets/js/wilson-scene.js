@@ -234,6 +234,10 @@ uniform sampler2D uNoise, uBump, uWave, uShape, uSkin, uSpread, uKindA, uKindB, 
 uniform int uSeam;           // the column of the shape texture where X = 0 on the left plate
 #define RAW (soft(4.5, 1.0, uEdge.z) * (1.0 - uSea.y))        // 1: the sea has only just opened
 float ramp(float a, float b, float x) { return clamp((x - a) / (b - a), 0.0, 1.0); }
+// One number out of four, by its place. Never v[i] on a vector when i is a variable: for that Chrome on Windows (152 and later) writes a helper of its
+// own, and writes it twice when one of the vectors comes from the shared numbers and another does not. Direct3D then refuses the program, and the first
+// drawing with it shuts the whole graphics process down. (An array, v[4], is fine.) tests/wilson.spec.js looks for it.
+float pick(vec4 v, int i) { return i < 2 ? (i < 1 ? v.x : v.y) : (i < 3 ? v.z : v.w); }
 float soft(float a, float b, float x) { float k = ramp(a, b, x); return k * k * (3.0 - 2.0 * k); }
 // a height is kept in three bytes
 vec3 packed(float y) {
@@ -345,9 +349,9 @@ float cones(vec2 w) {
     e = vec2(e.x * t.x - e.y * t.y, e.x * t.y + e.y * t.x);
     float h = heap(e, i % 3); int old = OLDFIRE(i);
     // The top sinks in one piece into the emptied chamber, along a crack that runs all round it, and leaves a caldera
-    if (old >= 0 && uOld[old] > 0.0) {
-      float hole = heap(e, 3 + old * 2); sunk = soft(0.04, 0.22, h - hole) * soft(0.0, 0.5, uOld[old]);
-      h = mix(max(min(hole, h + 0.4 * uOld[old]), h - uOld[old]), heap(e, 4 + old * 2), uOld.z);
+    if (old >= 0 && pick(uOld, old) > 0.0) {
+      float hole = heap(e, 3 + old * 2), down = pick(uOld, old); sunk = soft(0.04, 0.22, h - hole) * soft(0.0, 0.5, down);
+      h = mix(max(min(hole, h + 0.4 * down), h - down), heap(e, 4 + old * 2), uOld.z);
     }
     y = max(y, c.z * h);
   }
@@ -402,8 +406,8 @@ float shoulder(Rift r, float d) { return r.sunk.w * exp(-max(d - r.c.w, 0.0) / 1
 vec2 moved(Rift r, float d) {
   vec2 y = vec2(mix(r.mid, r.low, clamp(d / r.was.x, 0.0, 1.0)), 0.0);
   for (int i = 0; i < 4; i++) {
-    float u = r.c[i] - d;
-    if (u < r.h[i]) y = vec2(i == 3 ? shoulder(r, d) : r.sunk[i] + r.lean[i] * u * (u > 0.0 ? r.e[i] : 1.0), u > 0.0 ? slide(u * r.e[i], r.sunk[i]) : 0.0);
+    float u = pick(r.c, i) - d, e = pick(r.e, i), low = pick(r.sunk, i);
+    if (u < pick(r.h, i)) y = vec2(i == 3 ? shoulder(r, d) : low + pick(r.lean, i) * u * (u > 0.0 ? e : 1.0), u > 0.0 ? slide(u * e, low) : 0.0);
   }
   return y;
 }
@@ -411,7 +415,7 @@ float ground(Rift r, float d) { vec2 y = moved(r, d); return y.x - y.y; }
 // the same without the steps between the blocks, n: the distance now
 float smoothed(Rift r, float d, float n) {
   vec4 u = r.h * r.e, m = vec4(r.sunk.xyz - 0.5 * r.lean.xyz * (r.was.yzw - r.was.xyz), shoulder(r, d)); float y = r.mid, last = y;
-  for (int i = 0; i < 4; i++) { float at = r.now[i] - 0.5 * u[i], none = soft(at - 1.0, at + 1.0, 0.0); y += (m[i] - last) * (soft(at - 1.0, at + 1.0, n) - none) / (1.0 - none); last = m[i]; }
+  for (int i = 0; i < 4; i++) { float at = pick(r.now, i) - 0.5 * pick(u, i), none = soft(at - 1.0, at + 1.0, 0.0), next = pick(m, i); y += (next - last) * (soft(at - 1.0, at + 1.0, n) - none) / (1.0 - none); last = next; }
   return y;
 }
 // The room over the sunken side of a block fills with sand as fast as it opens, level from the fault to where the block comes out of it,
@@ -419,9 +423,9 @@ float smoothed(Rift r, float d, float n) {
 float filled(Rift r, float d, float z, float b) {
   if (d > r.c.w) return -9.0;
   float y = mix(HILL + r.mid - 0.35 * (1.0 - soft(0.0, 0.5, r.e.y)), -0.5 + lows(z), soft(0.0, 1.0, r.e.x)), edge = r.c.x - r.h.x * soft(0.5, 0.05, r.e.x), near = soft(edge - 0.15, edge, d), top = r.sunk.x;
-  for (int i = 0; i < 3; i++) if (d > r.c[i]) {
-    float out_ = (r.was[i + 1] - r.was[i]) * mix(1.0, 0.35 + 0.25 * soft(0.3, 1.5, min(FRONT - z, z - BACK)), soft(0.0, 0.16, r.h[i + 1]));
-    y = HILL + r.sunk[i] - r.lean[i] * out_ - 0.35 * (1.0 - soft(0.0, 0.5, r.e[i + 1])); near = soft(1.2 * out_, 0.0, d - r.c[i]); top = r.sunk[i];
+  for (int i = 0; i < 3; i++) if (d > pick(r.c, i)) {
+    float out_ = (pick(r.was, i + 1) - pick(r.was, i)) * mix(1.0, 0.35 + 0.25 * soft(0.3, 1.5, min(FRONT - z, z - BACK)), soft(0.0, 0.16, pick(r.h, i + 1)));
+    top = pick(r.sunk, i); y = HILL + top - pick(r.lean, i) * out_ - 0.35 * (1.0 - soft(0.0, 0.5, pick(r.e, i + 1))); near = soft(1.2 * out_, 0.0, d - pick(r.c, i));
     if (i < 2) y = max(y, min(uSea.x + 0.012, -0.375));          // (no ponds)
   }
   return y - near * max(y - b - top + 0.03, 0.0);
@@ -447,7 +451,7 @@ float riftY(Rift k, float side, float d, float z, float b, float r, out float yo
   // Level lakes at the foot of the great faults, with a low bank at the block's crest. When the sea comes they are full of sand
   if (n > k.c.z && n < k.c.w) {
     int i = (side < 0.0 ? 0 : 2) + (z < (side < 0.0 ? 0.0 : -3.9) ? 1 : 0);
-    float w = max(HILL + rowOf(side, 2, uLakeRows[i]).z - 0.08 - 0.3 * soft(0.75, 0.25, k.e.w), uAge.y > 0.1 ? uSea.x + 0.012 : -9.0), bank = 0.15 * (k.was.w - k.was.z); f = mix(f, min(f, w - 0.08), soft(2.4, 1.7, abs(z - vec4(${LAKES.map((l) => l[1])})[i])));
+    float w = max(HILL + rowOf(side, 2, pick(uLakeRows, i)).z - 0.08 - 0.3 * soft(0.75, 0.25, k.e.w), uAge.y > 0.1 ? uSea.x + 0.012 : -9.0), bank = 0.15 * (k.was.w - k.was.z); f = mix(f, min(f, w - 0.08), soft(2.4, 1.7, abs(z - pick(vec4(${LAKES.map((l) => l[1])}), i))));
     if (w > max(f, y)) { pooled = n < k.c.z + bank || w - max(f, y) < 0.09 * textureLod(uNoise, vec2(d * 0.5, z * 0.3), 2.0).r - 0.02 ? 0.0 : 1.0; f = w + 0.01 - 0.01 * pooled; }
   }
   young = max(f - y, 0.0);
@@ -504,17 +508,18 @@ vec4 crests(float side, float z, vec4 h) {
   at.z = max(at.z, at.y + 0.16); at.w = max(at.w, at.z + 0.24);
   return at + vec4(h.x, h.x + h.y, h.x + h.y + h.z, STRETCH);
 }
+// how high the next block hangs: from the one behind it, u down the fault between them, and then across its own top, wide_ wide
+float hung(float from, float u, float lean, float own, float wide_) { return from - slide(u, from) + lean * u + own * wide_; }
 Rift half_(float side, float z) {
   Rift r; r.h = heaves(side, z); r.c = crests(side, z, r.h); r.e = slips(side);
   // (with no fault between them two blocks are one)
   vec3 own = (side < 0.0 ? vec3(${LEANS[0]}) : vec3(${LEANS[1]})) * (1.0 + 0.25 * sin(z * vec3(0.93, 0.71, 0.55) + side * vec3(0.8, -0.9, 0.7) + vec3(3.2, 4.3, 5.1))) * r.e.yzw;
-  r.lean = vec4(0.0); for (int i = 2; i >= 0; i--) r.lean[i] = mix(r.lean[i + 1], own[i], soft(0.0, 0.2, r.h[i + 1]));
+  r.lean.w = 0.0; r.lean.z = own.z * soft(0.0, 0.2, r.h.w); r.lean.y = mix(r.lean.z, own.y, soft(0.0, 0.2, r.h.z)); r.lean.x = mix(r.lean.y, own.x, soft(0.0, 0.2, r.h.y));
   // the high shoulder first, then down, fault by fault: a block hangs on the one behind it
   r.sunk.w = (0.18 + 0.10 * sin(z * 0.55 + side * 0.7 + 5.1)) * (0.35 + 0.65 * soft(0.0, 0.26, r.h.w)) * r.e.w;
-  for (int i = 3; i > 0; i--) {
-    float u = r.h[i] * r.e[i];
-    r.sunk[i - 1] = r.sunk[i] - slide(u, r.sunk[i]) + r.lean[i] * u + r.lean[i - 1] * (r.c[i] - r.h[i] - r.c[i - 1]);
-  }
+  r.sunk.z = hung(r.sunk.w, r.h.w * r.e.w, r.lean.w, r.lean.z, r.c.w - r.h.w - r.c.z);
+  r.sunk.y = hung(r.sunk.z, r.h.z * r.e.z, r.lean.z, r.lean.y, r.c.z - r.h.z - r.c.y);
+  r.sunk.x = hung(r.sunk.y, r.h.y * r.e.y, r.lean.y, r.lean.x, r.c.y - r.h.y - r.c.x);
   float u = r.h.x * r.e.x; r.low = r.sunk.x - slide(u, r.sunk.x) + r.lean.x * u;
   placeFaults(r); return r;
 }
@@ -675,12 +680,12 @@ const F_SKIN = HEAD + PLACE + `
 out vec4 o;
 vec2 close2(vec2 s) { return s / (1.0 + abs(s)) * 0.5 + 0.5; }                               // a slope, any size, into 0..1
 float row(int j) { return texelFetch(uGrid, ivec2(j, 4), 0).x; }
+float far_(float side, int i) { return away(side, abs(texelFetch(uGrid, ivec2(i, 3), 0).x)); }
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy), size = textureSize(uShape, 0) - 1;
   int right = at.x > uSeam ? 1 : 0, first = right * (uSeam + 1), last = right == 1 ? size.x : uSeam;
   ivec3 i = clamp(at.x + ivec3(-1, 0, 1), first, last), j = clamp(at.y + ivec3(-1, 0, 1), 0, size.y);
-  float side = right == 1 ? 1.0 : -1.0; vec3 d;
-  for (int k = 0; k < 3; k++) d[k] = away(side, abs(texelFetch(uGrid, ivec2(i[k] - right, 3), 0).x));
+  float side = right == 1 ? 1.0 : -1.0; vec3 d = vec3(far_(side, i.x - right), far_(side, i.y - right), far_(side, i.z - right));
   float z = row(at.y), za = row(j.x), zb = row(j.z), now = float(at.y), run = plateX(side, d.z, z, now) - plateX(side, d.x, z, now);
   float sx = (height(ivec2(i.z, at.y)) - height(ivec2(i.x, at.y))) / (abs(run) < 0.0008 ? 9.0 : run);
   float sz = (height(ivec2(at.x, j.z)) - height(ivec2(at.x, j.x)) - sx * (plateX(side, d.y, zb, float(j.z)) - plateX(side, d.y, za, float(j.x)))) / (zb - za);
@@ -725,7 +730,7 @@ float swell(float u) { return 1.0 + 1.9 * uLoad.z * soft(-5.6, 0.6, u); }
 // The four great thrusts, as they cut the old land: steep near the ground, then flat along one common sole that dips gently in under the mountains.
 // (Their places are found backwards: from where each comes out at the ground, with bending and slips undone.) The last is the main central thrust, which goes deepest.
 const vec4 CUTS = vec4(-4.48, -3.06, -1.31, 0.55), RAMPS = vec4(1.0, 1.0, 1.0, 1.6);
-float fault(int i, float u) { float d = u - CUTS[i]; return d < 0.0 ? 0.1 - 1.05 * d : 0.1 - RAMPS[i] * (1.0 - exp(-0.99 * d / RAMPS[i])) - 0.06 * d; }
+float fault(int i, float u) { float d = u - pick(CUTS, i), r = pick(RAMPS, i); return d < 0.0 ? 0.1 - 1.05 * d : 0.1 - r * (1.0 - exp(-0.99 * d / r)) - 0.06 * d; }
 // the back thrust on the other side, along the right plate; it comes out at the ground at X = 4.6, for the plate is bent down there
 float backfault(float r) { float d = 4.2 - r; return d < 0.0 ? 0.15 - 1.1 * d : 0.15 - 1.0 * (1.0 - exp(-d)) - 0.08 * d; }
 // the foot of the beds on the old land (its surface: shelf() in 12), the foot of the crust
@@ -740,18 +745,18 @@ const carrying = (each) => `Carried carried(vec2 q, float z${each && ", inout fl
   // near the core all of it has been folded once more: no thrust and no bed there runs straight
   q.x += soft(-3.2, 0.4, q.x) * soft(0.2, 0.9, uPush[3]) * (0.10 * sin(q.y * 4.6 + 1.3 * sin(q.x * 1.1 + z)) + 0.035 * sin(q.y * 11.0 + 2.0 * q.x));
   for (int i = 0; i < 4; i++) {
-    float f = fault(i, q.x), h = q.y - f, d = q.x - CUTS[i];
+    float f = fault(i, q.x), h = q.y - f, d = q.x - pick(CUTS, i), push = pick(uPush, i);
     ${each}
     // close to a thrust the beds are dragged along or held back
-    if (h <= 0.0) { q.x += 0.25 * uPush[i] * exp(h / 0.07); q.y = fault(i, q.x) + h; break; }
+    if (h <= 0.0) { q.x += 0.25 * push * exp(h / 0.07); q.y = fault(i, q.x) + h; break; }
     if (i == 0) { thick = swell(q.x); h /= thick; }
-    q.x += uPush[i] * (1.0 - 0.25 * exp(-h / 0.07)); q.y = fault(i, q.x) + h; c.slice = i + 1;
+    q.x += push * (1.0 - 0.25 * exp(-h / 0.07)); q.y = fault(i, q.x) + h; c.slice = i + 1;
   }
   if (c.slice > 0) {
     // the slices are folded, each in its own way, and their folds lean forward; those of the crystalline core lie down
-    int i = c.slice - 1; float w = 5.0 - z, tilt = vec4(1.05, 0.70, 0.95, 0.46)[i], tight = vec4(4.6, 5.6, 6.6, 8.4)[i], h = q.y - fault(i, q.x);
+    int i = c.slice - 1; float w = 5.0 - z, tilt = pick(vec4(1.05, 0.70, 0.95, 0.46), i), tight = pick(vec4(4.6, 5.6, 6.6, 8.4), i), h = q.y - fault(i, q.x);
     vec2 e = vec2(-cos(tilt), sin(tilt)); float b = (q.x * e.y - q.y * e.x) * tight + 0.22 * w + 0.35 * sin(0.7 * w);
-    q -= e * vec4(0.07, 0.25, 0.12, 0.22)[i] * soft(0.02, 0.45, h) * soft(0.0, 0.4, uPush[i]) * (sin(b + vec4(0.4, 1.5, 0.9, 0.0)[i]) + 0.35 * sin(b * 2.3 + 1.7 * float(i)));
+    q -= e * pick(vec4(0.07, 0.25, 0.12, 0.22), i) * soft(0.02, 0.45, h) * soft(0.0, 0.4, pick(uPush, i)) * (sin(b + pick(vec4(0.4, 1.5, 0.9, 0.0), i)) + 0.35 * sin(b * 2.3 + 1.7 * float(i)));
   }
   c.from = q;
   return c;
@@ -871,10 +876,10 @@ void main() {
   // the one, now the other while the model turns, and flicker. So four places in it are asked, and further down each of them decides for itself whether
   // it carries snow or shows its rock; the pixel gets the mean of the four. Close by, where they would all be the same, one is enough.
   vec2 gx = dFdx(uv), gy = dFdy(uv); float much = max(length(gx * uSize.xy), length(gy * uSize.xy)), crack = 0.0;
-  vec3 n0 = vec3(0.0), form = n0; vec4 steeps;
+  vec3 n0 = vec3(0.0), form = n0; vec4 steeps = vec4(0.0);
   if (much > 0.5) for (int i = 0; i < 4; i++) {
     vec3 f = upright(textureLod(uSkin, uv + gx * SPOTS[i].x + gy * SPOTS[i].y, log2(max(much * 0.4, 1.0))).xy);
-    n0 += f; steeps[i] = 1.0 - f.y;
+    n0 += f; steeps = vec4(steeps.yzw, 1.0 - f.y);
   } else { n0 = upright(textureLod(uSkin, uv, 0.0).xy); steeps = vec4(1.0 - n0.y); }
   n0 = normalize(n0);
   float steep = dot(steeps, vec4(0.25));
@@ -1003,7 +1008,7 @@ void main() {
     if (old >= 0) in_ *= 1.0 - uOld.z * soft(0.50, 0.38, k);        // silt and grass on the floor, dark rock in the ring round it
     ash = max(ash, in_); high = max(high, (1.0 - k) * in_);
     if (old == 0) tarn = uOld.w * soft(0.50, 0.46, k) * soft(0.0010, 0.0002, steep);        // the lake in a caldera: the only quite level ground there
-    glow += #ff5a1c * min(uTip[i].w, 1.0) * (old < 0 ? 1.0 : 1.0 - uOld[old]) * (exp(-k * k * 330.0) * 9.0 * (0.8 + 0.35 * sin(uCam.w * 1.3 + float(i) * 2.0)) + 0.10 * exp(-k * k * 38.0));
+    glow += #ff5a1c * min(uTip[i].w, 1.0) * (old < 0 ? 1.0 : 1.0 - pick(uOld, old)) * (exp(-k * k * 330.0) * 9.0 * (0.8 + 0.35 * sin(uCam.w * 1.3 + float(i) * 2.0)) + 0.10 * exp(-k * k * 38.0));
   }
   ash *= soft(0.05, 0.0, wet);
   c = mix(c, mix(#2c2725, #5b4d45, fine * 0.7 + crack * 0.5), ash); rough = mix(rough, 0.8, ash);
@@ -1368,17 +1373,17 @@ Rock rooted(float n, float y, float b, float even, float thick) {
   Rock r; r.crack = 0.0; int j = 0;                    // which block: 0 the middle, 4 the stiff land outside
   for (int i = 0; i < 4; i++) {
     // (the innermost fault grows up from the deep; before that the piece in the middle hangs together with the blocks beside it)
-    float gone = now[i] - was[i] - open_, u = max(now[i] - n, 0.0), deep = max(HILL + 0.90 + sunk[i], 0.2), k = exp(-2.0 * u / deep), lean = i < 3 ? tilt[i] : 0.0;
-    float over = y - (mix(b, HILL, soft(0.0, 0.45, u - gone)) + sunk[i] - deep * (1.0 - k) + lean * u) + (i == 0 ? 2.0 * soft(0.1, 0.0, gone) : 0.0), wide = max(length(dy - (2.0 * k - lean) * dn), 1e-5), in_ = u > 0.0 ? soft(0.5, -0.5, over / wide) : 1.0;
+    float at = pick(now, i), low = pick(sunk, i), gone = at - pick(was, i) - open_, u = max(at - n, 0.0), deep = max(HILL + 0.90 + low, 0.2), k = exp(-2.0 * u / deep), lean = i < 3 ? pick(tilt, i) : 0.0;
+    float over = y - (mix(b, HILL, soft(0.0, 0.45, u - gone)) + low - deep * (1.0 - k) + lean * u) + (i == 0 ? 2.0 * soft(0.1, 0.0, gone) : 0.0), wide = max(length(dy - (2.0 * k - lean) * dn), 1e-5), in_ = u > 0.0 ? soft(0.5, -0.5, over / wide) : 1.0;
     open_ += gone; if (in_ > 0.5) j = i + 1;
     r.crack = max(r.crack * (1.0 - in_), step(1e-4, u) * soft(1.7, 0.5, abs(over) / wide) * soft(0.0, 0.08, gone) * soft(0.0, 0.35, n + max(gone - u, 0.0)));
   }
-  float m = j > 0 ? n - now[j - 1] + was[j - 1] : n;
-  r.from = vec2(m, y - (j == 0 ? mix(mid, tilt.w, clamp(m / was.x, 0.0, 1.0)) : j == 4 ? sunk.w * exp(-max(m - was.w, 0.0) / 1.1) : sunk[j - 1] - tilt[j - 1] * (m - was[j - 1])));
+  int h = max(j - 1, 0); float before = pick(was, h), leans = pick(tilt, h), m = j > 0 ? n - pick(now, h) + before : n;          // (h: the block this one hangs on)
+  r.from = vec2(m, y - (j == 0 ? mix(mid, tilt.w, clamp(m / was.x, 0.0, 1.0)) : j == 4 ? sunk.w * exp(-max(m - was.w, 0.0) / 1.1) : pick(sunk, h) - leans * (m - before)));
   float up = r.from.y - b;
   r.young = soft(-0.5, 0.5, up / px);
   // the wedge of sand on its sunken side: its beds fan out towards the fault
-  float full = j == 0 ? 0.22 : j == 4 ? 0.0 : HILL - b + tilt[j - 1] / max(come[j], 0.01) * (m - was[j - 1] - 0.35 * (was[j] - was[j - 1])), part = up / max(full, 0.01);
+  float full = j == 0 ? 0.22 : j == 4 ? 0.0 : HILL - b + leans / max(pick(come, j), 0.01) * (m - before - 0.35 * (pick(was, j) - before)), part = up / max(full, 0.01);
   r.wedge = j < 4 ? soft(1.02, 0.98, part) : 0.0;
   r.bed = mix(vR.w, part * 6.0, step(0.5, r.wedge));
   r.cover = soft(-0.5, 0.5, (r.from.y - 0.45 * b + 0.03) / px) * (1.0 - r.young);
@@ -1472,7 +1477,7 @@ vec3 molasse(float x, vec2 at, float near, float grit) {
 `;
 // What lies under the seam: the left plate, cut into slices by the great thrusts.
 const CUTTHRUSTS = `
-${carrying(`line = max(line, drawn_(h * thick, vec2(d < 0.0 ? 1.05 : 0.06 + 0.99 * (1.0 - (0.1 - 0.06 * d - f) / RAMPS[i]), 1.0), i == 3 ? 2.1 : 1.7) * soft(0.0, 0.1, uPush[i]) * soft(5.6 - 0.4 * float(i), 3.4, d));`)}
+${carrying(`line = max(line, drawn_(h * thick, vec2(d < 0.0 ? 1.05 : 0.06 + 0.99 * (1.0 - (0.1 - 0.06 * d - f) / pick(RAMPS, i)), 1.0), i == 3 ? 2.1 : 1.7) * soft(0.0, 0.1, push) * soft(5.6 - 0.4 * float(i), 3.4, d));`)}
 
 // The left plate's rock at the place where it lay before the collision: the blocks that the rift left there, and the beds on them (see CUTRIFT). They go
 // down into the trench and come up again in the innermost slice, until heat has turned them into gneiss.
@@ -1678,9 +1683,8 @@ vec3 signs(vec3 c, vec3 p, float band, bool sea, float up, float along) {
   }
   for (int i = sea ? 2 : 0; i < (sea ? 4 : 2); i++) {
     vec4 D = uDart[i]; vec2 q = sea ? vec2((along - D.x) * D.y, up) : vec2((p.x - D.x) * D.z, p.y - D.y);
-    if (D.w <= 0.0 || sea && band < 2.5 || abs(q.x) > 0.8 || abs(q.y) > 0.4) continue;
-    float out_ = dart(q, 1.0);
-    c = mix(c, #efeadf, 0.78 * D.w * soft(0.6, -0.6, out_ / max(fwidth(out_), 1e-5)));      // (a little of the rock shows through)
+    float out_ = dart(q, 1.0), thin = max(fwidth(out_), 1e-5);          // (in a loop with "continue" or "break" Chrome on Windows makes every fwidth 0)
+    if (D.w > 0.0 && (!sea || band > 2.5) && abs(q.x) < 0.8 && abs(q.y) < 0.4) c = mix(c, #efeadf, 0.78 * D.w * soft(0.6, -0.6, out_ / thin));      // (a little of the rock shows through)
   }
   return c;
 }
@@ -2569,6 +2573,10 @@ async function create(canvas, options) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
   const float = gl && gl.getExtension("EXT_color_buffer_float");                   // room for light brighter than white
   if (!gl || !(float || gl.getExtension("EXT_color_buffer_half_float")) || typeof DecompressionStream === "undefined") return null;
+  // The browser can take the drawing surface away at any time, and may give it back a second later. By then all that was made here is gone, so it never counts again.
+  let taken = false;
+  canvas.addEventListener("webglcontextlost", () => { taken = true; }, { once: true });
+  const gone = () => taken || gl.isContextLost();
   const tier = TIERS[options.tier] || TIERS.high, still = !!options.reduced;
   // One value for a whole triangle (the colours of the houses) comes from its last corner here and from its first in Direct3D, where turning them round costs a program more.
   const turned = gl.getExtension("WEBGL_provoking_vertex");
@@ -2601,16 +2609,17 @@ async function create(canvas, options) {
   };
   let sound = true;
   for (const p of made) {
-    while (together && !gl.isContextLost() && !gl.getProgramParameter(p.id, together.COMPLETION_STATUS_KHR)) await new Promise((go) => setTimeout(go, 15));
+    while (together && !gone() && !gl.getProgramParameter(p.id, together.COMPLETION_STATUS_KHR)) await new Promise((go) => setTimeout(go, 15));
     await breathe();
+    if (gone()) return null;
     if (!gl.getProgramParameter(p.id, gl.LINK_STATUS)) {
-      if (window.console && !gl.isContextLost()) console.error("The 3D scene could not start: " + gl.getProgramInfoLog(p.id) + gl.getAttachedShaders(p.id).map((s) => gl.getShaderInfoLog(s) || "").join("\n"));
+      if (window.console) console.error("The 3D scene could not start: " + gl.getProgramInfoLog(p.id) + gl.getAttachedShaders(p.id).map((s) => gl.getShaderInfoLog(s) || "").join("\n"));
       sound = false; continue;
     }
     const n = gl.getProgramParameter(p.id, gl.ACTIVE_UNIFORMS), frame = gl.getUniformBlockIndex(p.id, "Frame");
     gl.useProgram(p.id);
     for (let i = 0; i < n; i++) {
-      const name = gl.getActiveUniform(p.id, i).name, at = gl.getUniformLocation(p.id, name);
+      const { name } = gl.getActiveUniform(p.id, i) || {}, at = name && gl.getUniformLocation(p.id, name);
       if (at) { p.at[name] = at; if (MAPS.includes(name)) gl.uniform1i(at, MAPS.indexOf(name)); }
     }
     if (frame !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.id, frame, 0);
@@ -3143,7 +3152,7 @@ async function create(canvas, options) {
   let shapeDue = false, skinDue = false;
   const ready = new Float64Array(2).fill(NaN), moment = [0, 0], shaded = new Float32Array(25).fill(NaN), shadeNow = new Float32Array(25), GONE = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT];
   function frame(now) {
-    if (gl.isContextLost()) return false;
+    if (gone()) return false;
     // a new size empties the canvas, so it waits for the picture that fills it again
     if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
     const W = canvas.width, H = canvas.height, t = time, narrow = smooth(1.45, 0.95, free[0] / free[1]);
@@ -3331,7 +3340,7 @@ async function create(canvas, options) {
         most = Math.max(most, ms < 60 ? Math.min(ms, await run(4)) : ms);
       }
       ready[0] = NaN;
-      return gl.isContextLost() ? NaN : most;
+      return gone() ? NaN : most;
     },
     // ends every easing and flight at once, for still pictures
     still() { hour = NaN; flying = false; flown = 1; eyeWas[0] = NaN; },
@@ -3352,7 +3361,7 @@ async function create(canvas, options) {
   async function caughtUp(quick) {
     const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now();
     gl.flush();
-    do await (quick ? tick() : breathe()); while (mark && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < 20000);
+    do await (quick ? tick() : breathe()); while (mark && !gone() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < 20000);
     gl.deleteSync(mark);
   }
   // A card makes a program ready the first time it draws with it, and that takes a while. So all of them draw now, on a picture of two by two points, and not
@@ -3369,7 +3378,7 @@ async function create(canvas, options) {
   }
   alone = needed = null; ready[0] = NaN;
   time = 0; hour = clock = NaN;
-  return gl.isContextLost() ? null : scene;
+  return gone() ? null : scene;
 }
 
 window.WilsonScene = { create };

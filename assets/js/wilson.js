@@ -141,7 +141,7 @@
     if (!entries[entries.length - 1].isIntersecting) return;
     io.disconnect();
     if (calm.matches) showPicture(QUIET);
-    if (live && !canDraw()) flatten();
+    if (live && !canDraw()) flatten(".wil-no3d");
   }, { rootMargin: "50% 0px 50% 0px" }).observe(pictures);
 
   // the reader is taken to a note that tells what went wrong
@@ -158,12 +158,21 @@
      sign says how far the film has come; when the film fills the screen, the
      browser writes the same words on it. The steps can be read under the box.
      (A tablet opens the model, like a computer. Where the model will not
-     start, the box plays the film too, and the line under it says why.) */
+     start, the box plays the film too. The line under it says why, and there
+     the reader can try the model once more.) */
   function showsFilm() {
     return window.matchMedia("(any-pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
   }
 
-  function makeCinema(instead) {
+  var cinema = null;                       // turns the box into one for the film, and back
+
+  // why: the line under the film that tells what happened to the model (none on a phone)
+  function showFilm(why) {
+    cinema = cinema || makeCinema();
+    cinema(true, why);
+  }
+
+  function makeCinema() {
     var film = one(".wil-film");
     var name = sign.querySelector("strong"), when = sign.querySelector("span");
     var read = one(".wil-read"), note = one(".wil-nofilm"), does = Array.prototype.slice.call(opener.children, 1);
@@ -171,16 +180,6 @@
     var hours = film.getAttribute("data-clock").split(" ").map(function (p) { return p.split(":").map(Number); });
     var village = starts.length - 1, at = -1;
     var tracks = {}, words = null;
-
-    wil.classList.add("is-film");
-    all(".wil-of-model").forEach(function (el) { el.hidden = true; });
-    all(".wil-of-film").forEach(function (el) { el.hidden = false; });
-    if (instead) {
-      one(".wil-how .wil-of-film").hidden = true;
-      one(".wil-instead").hidden = false;
-    }
-    opener.removeAttribute("aria-haspopup");
-    read.open = false;
 
     function nameOf(i) { return i < village ? listed[i].querySelector("h3") : one(".wil-list [data-place='village'] h4"); }
     function whenOf(i) { return i < village ? listed[i].querySelector(".wil-when") : null; }
@@ -272,6 +271,7 @@
     }
 
     opener.addEventListener("click", function () {
+      if (live) return;                    // (it opens the model)
       if (film.hidden) start();
       else if (film.paused) play();
       else film.pause();
@@ -291,12 +291,25 @@
       read.open = true;
       leadTo(note, "center");
     });
+
+    return function (on, why) {
+      if (!film.hidden) stop();
+      wil.classList.toggle("is-film", on);
+      all(".wil-of-model").forEach(function (el) { el.hidden = on; });
+      all(".wil-of-film").forEach(function (el) { el.hidden = !on; });
+      if (why) one(".wil-how .wil-of-film").hidden = true;
+      [".wil-instead", ".wil-no3d"].forEach(function (sel) { one(sel).hidden = sel !== why; });
+      if (on) opener.removeAttribute("aria-haspopup");
+      else opener.setAttribute("aria-haspopup", "dialog");
+      read.open = !on;
+      note.hidden = true;
+    };
   }
 
-  if (showsFilm()) { makeCinema(); return; }
+  if (showsFilm()) { showFilm(); return; }
 
   var live = !!(window.WebGL2RenderingContext && window.ResizeObserver && window.fetch && room.showModal);
-  if (!live) { makeCinema(true); return; }
+  if (!live) { showFilm(".wil-no3d"); return; }
   wil.classList.add("is-live");
 
   function canDraw() {
@@ -309,12 +322,28 @@
   }
 
   // No model after all: the box plays the film of it, as on a phone.
-  function flatten() {
+  function flatten(why) {
     live = false;
     wil.classList.remove("is-live");
-    makeCinema(true);
+    showFilm(why);
     runPictures();
   }
+
+  // ... and the reader wants to try the model once more. (After two failures
+  // in a row a browser may say no to all 3D for a while.)
+  one(".wil-again").addEventListener("click", function () {
+    if (!canDraw()) {
+      flatten(".wil-no3d");
+      leadTo(one(".wil-how"), "nearest");
+      return;
+    }
+    cinema(false);
+    live = true;
+    wil.classList.add("is-live");
+    losses = 0;
+    newCanvas();
+    openModel();
+  });
 
   var bar = one(".wil-bar"), foot = one(".wil-foot"), text = one(".wil-text"), said = one(".wil-said"), hint = one(".wil-hint");
   var line = one(".wil-line"), rail = one(".wil-rail"), fill = one(".wil-rail-fill"), knob = one(".wil-knob"), stops = all(".wil-stop");
@@ -640,22 +669,25 @@
   var making = null;                       // the model that is on its way: one at a time, they would share the canvas
 
   // How finely the model is built. A computer that could not keep up the last
-  // time gets a coarser one for a week (see weigh and judge).
+  // time, or would not start it, gets a coarser one for a week (see weigh and
+  // judge). (Under its first name, wilson-fineness, this is wrong for many:
+  // then Chrome on Windows would not start the model, however coarse it was.)
   var TIERS = ["high", "mid", "low"], WEEK = 6048e5, weak = 0, tooSlow = 0;
   try {
-    var noted = (localStorage.getItem("wilson-fineness") || "").split(" ");   // how much coarser, and since when
+    var noted = (localStorage.getItem("wilson-detail") || "").split(" ");   // how much coarser, and since when
     if (Date.now() - noted[1] < WEEK) weak = clamp(Number(noted[0]) || 0, 0, 2);
   } catch (e) { /* storage unavailable */ }
   function strength() {
     var small = window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 8) < 4;
     return TIERS[Math.max(small ? 1 : 0, weak)];
   }
-  // a coarser one from now on, also when the page is opened again
-  function coarser() {
+  // a coarser one from now on, also when the page is opened again; the
+  // coarsest there is when it would not start
+  function coarser(failed) {
     var i = TIERS.indexOf(strength());
     if (i > 1) return false;
-    weak = i + 1;
-    try { localStorage.setItem("wilson-fineness", weak + " " + Date.now()); } catch (e) { /* storage unavailable */ }
+    weak = failed ? 2 : i + 1;
+    try { localStorage.setItem("wilson-detail", weak + " " + Date.now()); } catch (e) { /* storage unavailable */ }
     return true;
   }
 
@@ -682,10 +714,10 @@
 
   // a model that has been weighed
   function build() {
-    // The graphics card would not have it: a coarser one the next time. (Where
-    // nothing can be drawn at all, that is not the model's fault.)
+    // The graphics card would not have it: as light as it can be the next time.
+    // (Where nothing can be drawn at all, that is not the model's fault.)
     function refused() {
-      if (canvas.getContext("webgl2")) coarser();
+      if (canvas.getContext("webgl2")) coarser(true);
       throw new Error("the drawing did not start");
     }
     got.scene = 0.1;
@@ -749,11 +781,11 @@
   function giveUp(err) {
     if (window.console) console.warn("The 3D model could not be shown, so there is a film of it instead.", err);
     scene = null;
-    function cinema() { flatten(); leadTo(one(".wil-how"), "nearest"); }
-    if (!isOpen) { cinema(); return; }
+    function instead() { flatten(".wil-instead"); leadTo(one(".wil-how"), "nearest"); }
+    if (!isOpen) { instead(); return; }
     live = false;
     closeModel();
-    (function wait() { if (isOpen) setTimeout(wait, 50); else cinema(); })();
+    (function wait() { if (isOpen) setTimeout(wait, 50); else instead(); })();
   }
 
   /* The browser can take the drawing context away: Safari does, from a page in
