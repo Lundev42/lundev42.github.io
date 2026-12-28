@@ -1412,3 +1412,15 @@ a.term[aria-expanded="true"] {
     hyphens: auto;
   }
 }
+
+/* ── The text stands in the middle of the page ──
+   Its lines still start at the left. The parts that are narrower than the
+   page stand in the middle with it; the cards and photos fill the width. */
+.page-inner > :is(.prose, .toc, .thesis-banner, .tldr, .callout, .steps, .detail-list, .share-compare, .pullquote, .thesis-fig, .table-block, .origin) {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-inner > .back-link {
+  margin-left: max(0px, (100% - 720px) / 2);
+}

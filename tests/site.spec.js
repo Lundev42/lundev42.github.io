@@ -5427,3 +5427,30 @@ test.describe("The owner's sketches beside Jobberfaring", () => {
     }
   });
 });
+
+test.describe("Bacheloroppgave and Geologi: the text in the middle of the page", () => {
+  for (const page_ of ["bacheloroppgave.html", "geologi.html"]) {
+    for (const width of [390, 1000, 1440, 1920]) {
+      test(`${page_} at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 810 });
+        await page.goto(page_);
+        const off = await page.evaluate(() => {
+          const middle = document.documentElement.clientWidth / 2;
+          return [...document.querySelectorAll(".page-inner > :not(.back-link)")]
+            .map((el) => ({ el: el.className, box: el.getBoundingClientRect() }))
+            .filter(({ box }) => box.width && Math.abs((box.left + box.right) / 2 - middle) > 1)
+            .map(({ el }) => el);
+        });
+        expect(off).toEqual([]);
+        const lefts = await page.evaluate(() =>
+          [".back-link", ".prose", ".geo-timeline h3"]
+            .map((s) => document.querySelector(s))
+            .filter(Boolean)
+            .map((el) => el.getBoundingClientRect().left));
+        // Norway's story only lines up where there is room beside the text
+        const same = width >= 1200 || width < 769 ? lefts : lefts.slice(0, 2);
+        for (const left of same) expect(Math.abs(left - lefts[0])).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+});

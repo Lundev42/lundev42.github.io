@@ -1,5 +1,17 @@
 /* Styles for geologi.html (the "What is geology?" introduction). Loaded after subpage.css. */
 
+/* ── The text stands in the middle of the page ──
+   Its lines still start at the left. The wide parts (the rock types, the
+   Wilson box, Norway's story) fill the page's full width. */
+.page-inner > :is(.prose, .toc, .wil-list) {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-inner > .back-link {
+  margin-left: max(0px, (100% - 720px) / 2);
+}
+
 /* ── The three rock types: a cut sample of each over its text, granite,
    sandstone and gneiss (drawn by tools/rock-swatches.py) ── */
 .rock-types {
@@ -93,7 +105,8 @@
   color: var(--text-muted);
 }
 
-/* ── Norway's story: a ruled table, the ages in the left column ── */
+/* ── Norway's story: a ruled table, the ages in the left column, as wide as
+   the space beside the centred text, so that the two line up ── */
 .geo-timeline {
   list-style: none;
   margin-top: 40px;
@@ -101,7 +114,7 @@
 
 .geo-timeline li {
   display: grid;
-  grid-template-columns: 196px minmax(0, 720px);
+  grid-template-columns: 190px minmax(0, 720px);
   padding: 20px 0 22px;
   border-top: 1px solid var(--rule);
 }

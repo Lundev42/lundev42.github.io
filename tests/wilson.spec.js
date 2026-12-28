@@ -172,8 +172,8 @@ test.describe("3D Wilson cycle: the box in the page", () => {
         const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
         return { frame: box(".wil-frame"), picture: box(".wil-pictures"), step: box(".wil-sign-step"), button: box(".wil-open"), text: box("#wilson .prose") };
       });
-      // the box begins where the text begins, and the sign and the button do not meet
-      expect(Math.abs(b.frame.l - b.text.l)).toBeLessThanOrEqual(1);
+      // the box and the text share the same middle, and the sign and the button do not meet
+      expect(Math.abs((b.frame.l + b.frame.r) - (b.text.l + b.text.r)) / 2).toBeLessThanOrEqual(1);
       expect(b.button.h).toBeGreaterThanOrEqual(44);
       expect(b.button.r).toBeLessThanOrEqual(b.frame.r);
       expect(b.step.r <= b.button.l || b.step.b <= b.button.t).toBe(true);
