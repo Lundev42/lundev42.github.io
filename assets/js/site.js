@@ -834,7 +834,7 @@
           it.ideal = it.sx + (parseFloat(nudge) || 0) * it.w;
           it.x = it.sx;
           it.y = it.sy - lead;       // bottom of the name
-          var inside = it.sx > 4 && it.sx < box.width - 4;
+          var inside = it.w > 0 && it.sx > 4 && it.sx < box.width - 4;   // (no width: not shown)
           li.classList.toggle("is-placed", inside);
           if (inside) { items.push(it); all.push(it); }
         });

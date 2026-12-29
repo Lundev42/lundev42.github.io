@@ -3780,6 +3780,25 @@
 
     }
 
+    /* An upright phone has room for one mountain only, and the owner wants
+       it to be Tre Cime, in the middle (2026-12-28). The middle of the
+       picture lies left of them, 0.2276 of its height: the box reaches twice
+       as far out on the left, so its middle, and with it the picture and the
+       ridge lines, moves that much left and still fills the section. Wider
+       screens keep the picture as it is. */
+    @media (max-width: 600px) {
+      #om-meg .about-scene,
+      #om-meg .about-peaks {
+        --to-tre-cime: calc(var(--scene-h) * 0.2276);
+        left: calc(-2 * var(--to-tre-cime));
+        width: calc(100% + 2 * var(--to-tre-cime));
+      }
+      /* only an edge of Cinque Torri shows there: its name would lie over
+         Tre Cime (site.js leaves out a group that is not shown) */
+      .js #om-meg .peak-group:not([data-group="trecime"]) { display: none; }
+    }
+
+
     /* On a phone the course tables are set a little tighter, so that all
        three columns fit (the last one was cut off in Norwegian) */
     @media (max-width: 480px) {

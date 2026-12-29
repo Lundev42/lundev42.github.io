@@ -161,6 +161,57 @@ test.describe("Opening on a phone", () => {
   });
 });
 
+test.describe("Tre Cime in About me", () => {
+  // the middle of the three towers' tops from the middle of the window, and
+  // how far the picture reaches past the section's sides
+  const look = (page) => page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const svg = document.querySelector("#om-meg .about-peaks"), m = svg.getScreenCTM();
+    const x = (n) => m.a * n + m.e, part = box("#om-meg"), pic = box("#om-meg .about-scene"), lines = box("#om-meg .about-peaks");
+    return {
+      off: (x(125.3) + x(745.4)) / 2 - innerWidth / 2, left: x(-2553) - part.left, right: x(2697) - part.right,
+      pic: [pic.left, pic.width], lines: [lines.left, lines.width], part: [part.left, part.width],
+      sideways: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+
+  for (const [width, height] of [[320, 568], [360, 740], [390, 664], [430, 932], [600, 900]]) {
+    test(`stands in the middle on an upright phone, ${width}x${height}, and is the only name`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(INDEX);
+      const r = await look(page);
+      expect(Math.abs(r.off)).toBeLessThanOrEqual(6);
+      expect(r.left).toBeLessThanOrEqual(0);
+      expect(r.right).toBeGreaterThanOrEqual(0);
+      expect(r.lines).toEqual(r.pic);
+      expect(r.sideways).toBeLessThanOrEqual(0);
+      await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector("#om-meg .scene-caption")).click(); });
+      await expect(page.locator("#om-meg .peak-group-name.is-placed")).toHaveCount(1);
+      await expect(page.locator('#om-meg .peak-group[data-group="trecime"] .peak-group-name')).toHaveClass(/is-placed/);
+    });
+  }
+
+  for (const [width, height] of [[667, 375], [844, 390], [768, 1024], [820, 1180], [1440, 900]]) {
+    test(`the picture keeps its place on wider screens, ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(INDEX);
+      const r = await look(page);
+      expect(r.pic).toEqual(r.part);
+      expect(r.lines).toEqual(r.part);
+      // as far past the section on both sides: the picture's own middle
+      expect(Math.abs(r.left + r.right)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test("turning the phone brings the other names back", async ({ page }) => {
+    await page.goto(INDEX);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator("#om-meg .peak-group-name.is-placed")).toHaveCount(3);
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect(page.locator("#om-meg .peak-group-name.is-placed")).toHaveCount(1);
+  });
+});
+
 test.describe("Menus on a phone", () => {
   for (const [width, height] of [[390, 664], [375, 553], [320, 568], [844, 390]]) {
     test(`"Om meg" lands with its heading just under the menu bar (${width}x${height})`, async ({ page }) => {
