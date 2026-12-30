@@ -993,6 +993,37 @@ html.wil-held nav {
   visibility: hidden;
 }
 
+/* the layers of the old continent: a name in each, and brackets for what they
+   are together */
+.wil-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+  color: #fff;
+}
+
+.wil-brace {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  max-width: none;
+  overflow: visible;
+  fill: none;
+  stroke: rgb(255 255 255 / 0.86);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+/* (a dark edge on each side of the line, over bright rock) */
+.wil-brace path:first-child {
+  stroke: rgb(var(--wil-ground) / 0.4);
+  stroke-width: 3.2;
+}
+
 /* the places are buttons: a larger word with a thin line under it, and 44 px
    to hit */
 .wil-place .wil-dot {

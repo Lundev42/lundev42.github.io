@@ -1650,7 +1650,7 @@
   });
 
   function measureNames() {
-    names.forEach(function (n) { n.w = n.word.offsetWidth; n.h = n.word.offsetHeight; });
+    names.concat(layers).forEach(function (n) { n.w = n.word.offsetWidth; n.h = n.word.offsetHeight; });
     namesMeasured = true;
     namesPlaced = "";
   }
@@ -1779,6 +1779,96 @@
         n.el.style.visibility = o > 0.02 ? "visible" : "hidden";
         n.shown = o || 0.001;              // (hidden, but still in its place)
       }
+    });
+    return drawLayers(k) || moving;
+  }
+
+  /* ── The layers of the old continent ──
+     Each name stands in its own layer, on the side of the block. To the right
+     of them are two brackets, for what the layers are together: the crust, and
+     the lithosphere. The engine says where the layers are (scene.section), so
+     a bracket always reaches just as far as what it stands for. They stand in
+     the free air beside the block, or on its side where there is no room. */
+  var layers = all(".wil-layer").map(function (el) {
+    return { el: el, id: el.getAttribute("data-name"), word: el.querySelector(".wil-word"), brace: el.querySelectorAll("path"), w: 0, h: 0, fit: -1, shown: 0 };
+  });
+  var layer = {};
+  layers.forEach(function (n) { layer[n.id] = n; });
+  var cut = { x: [], y: [], on: 0, parts: 0, corner: 0, end: 0, within: 0 };
+  var REACH = 11;                          // how far the point of a bracket stands out
+
+  // may n be here? Not over the text or a button, and not half out of the window
+  function isFree(box) {
+    return box[0] > 6 && box[1] > 6 && box[2] < size.w - 6 && box[3] < size.h - 6 && !taken.some(function (b) { return meet(box, b); });
+  }
+
+  // a bracket from the origin to (x, y), its point to the right
+  function braceTo(x, y) {
+    var r = Math.min(12, y / 4), half = REACH / 2;
+    function p(out, down) { return (out + x * down / y).toFixed(1) + "," + down.toFixed(1); }
+    return "M" + p(0, 0) + "C" + p(half * 0.8, 0) + " " + p(half, r * 0.4) + " " + p(half, r) + "L" + p(half, y / 2 - r) +
+      "C" + p(half, y / 2 - r * 0.4) + " " + p(half * 1.2, y / 2) + " " + p(REACH, y / 2) + "C" + p(half * 1.2, y / 2) + " " + p(half, y / 2 + r * 0.4) + " " + p(half, y / 2 + r) +
+      "L" + p(half, y - r) + "C" + p(half, y - r * 0.4) + " " + p(half * 0.8, y) + " " + p(0, y);
+  }
+
+  // the word n between the upper sides of two layers, its middle x px from the block's corner
+  function onLayer(n, x, from, to) {
+    scene.section(x, cut);
+    var midX = (cut.x[from] + cut.x[to]) / 2, midY = (cut.y[from] + cut.y[to]) / 2, high = cut.y[to] - cut.y[from];
+    if (n.id === "asthenosphere") { midX = cut.x[to]; midY = cut.y[to]; high *= 2; }     // (this one has no lower side: it goes over into the dark)
+    n.x = midX - n.w / 2;
+    n.y = midY + n.h / 2;
+    n.fits = high > (n.fit > 0.5 ? 17 : 20) && isFree([n.x - 4, n.y - n.h, n.x + n.w + 4, n.y]);
+  }
+
+  // the bracket of n over the layers down to the upper side of number to, x px from the corner, and its word
+  function bracket(n, x, to) {
+    scene.section(x, cut);
+    n.x = cut.x[0];
+    n.y = cut.y[0];
+    var dx = cut.x[to] - n.x, dy = cut.y[to] - n.y, out = dx / 2 + REACH + 7;
+    n.fits = dy > n.h && isFree([n.x + Math.min(dx, 0), n.y, n.x + out + n.w, n.y + dy]);
+    if (n.fits) {
+      var d = braceTo(dx, dy);
+      if (d !== n.path) { n.path = d; n.brace.forEach(function (p) { p.setAttribute("d", d); }); }
+    }
+    n.out = out;
+    n.foot = dy / 2 + n.h / 2;
+  }
+
+  function drawLayers(k) {
+    scene.section(0, cut);
+    var on = namesOn ? cut.on : 0, parts = namesOn ? cut.parts : 0, moving = false;
+    if (on > 0.01) {
+      var crust = layer.crust, whole = layer.lithosphere;
+      var second = REACH + 7 + crust.w + 13, wide = second + REACH + 7 + whole.w;
+      // where the inner bracket stands, from the corner: in the air if there is room, or on the side of the block
+      var first = Math.min(cut.end - cut.corner + 9, size.w - 16 - wide - cut.corner);
+      first += (Math.min(first, -8 - wide) - first) * cut.within;
+      var last = Math.min(first, 9) - 18;                           // where the names end
+      onLayer(layer.uppercrust, last - layer.uppercrust.w / 2, 0, 1);
+      onLayer(layer.lowercrust, last - layer.lowercrust.w / 2, 1, 2);
+      onLayer(layer.mantle, last - layer.mantle.w / 2, 2, 3);
+      onLayer(layer.asthenosphere, last - layer.asthenosphere.w / 2, 3, 4);
+      layer.uppercrust.fits = layer.lowercrust.fits = layer.uppercrust.fits && layer.lowercrust.fits;
+      bracket(crust, first, 2);
+      bracket(whole, first + second, 3);
+    }
+    layers.forEach(function (n) {
+      var now = /^(upper|lower)/.test(n.id) ? parts : on;
+      if (now <= 0.01) {
+        if (n.shown !== 0) { n.el.style.visibility = "hidden"; n.el.style.opacity = "0"; n.shown = 0; n.fit = -1; }
+        return;
+      }
+      n.fit = n.fit < 0 ? +n.fits : n.fit + (n.fits - n.fit) * k;
+      if (Math.abs(n.fits - n.fit) > 0.02) moving = true;
+      put(n, "elAt", n.el, "translate3d(" + n.x.toFixed(1) + "px," + n.y.toFixed(1) + "px,0)");
+      if (n.brace.length) put(n, "wordAt", n.word, "translate3d(" + n.out.toFixed(1) + "px," + n.foot.toFixed(1) + "px,0)");
+      var o = Math.round(now * n.fit * 100) / 100;
+      if (o === n.shown) return;
+      n.el.style.opacity = o;
+      n.el.style.visibility = o > 0.02 ? "visible" : "hidden";
+      n.shown = o || 0.001;
     });
     return moving;
   }

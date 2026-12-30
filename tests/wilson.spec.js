@@ -51,9 +51,17 @@ const STAND_IN = `(function () {
         var places = ${JSON.stringify(PLACES)}, i = places.indexOf(id), room = log.insets || [56, 0, 260, 0];
         var free = h - room[0] - room[2], wide = w - room[3];
         if (i >= 0) { out.x = room[3] + wide * (0.2 + 0.1 * i); out.y = room[0] + free * (0.92 - 0.12 * i); out.on = t > 6.7 && performance.now() - (log.flown || 0) >= (window.__flight || 0) ? 1 : 0; return out; }
-        var at = { crust: 0, mantle: 0, asthenosphere: 0, riftvalley: 1, faults: 1, ridge: 3, shelf: 3, trench: 4, slab: 4, arc: 4 }[id];
-        var k = { mantle: 1, asthenosphere: 2, faults: 1, shelf: 1, slab: 1, arc: 2 }[id] || 0;
+        var at = { riftvalley: 1, faults: 1, ridge: 3, shelf: 3, trench: 4, slab: 4, arc: 4 }[id];
+        var k = { faults: 1, shelf: 1, slab: 1, arc: 2 }[id] || 0;
         out.x = room[3] + wide * (0.3 + 0.2 * k); out.y = room[0] + free * (0.6 + 0.12 * k); out.on = at !== undefined && Math.abs(t - at) < 0.4 ? 1 : 0;
+        return out;
+      },
+      // the old continent's layers, seen straight from the front: a side that ends at four fifths of the free width
+      section: function (x, out) {
+        var room = log.insets || [56, 0, 260, 0], free = h - room[0] - room[2], end = room[3] + (w - room[3] - room[1]) * 0.8;
+        log.layers = [0.36, 0.5, 0.64, 0.8, 0.88].map(function (k) { return room[0] + free * k; });
+        out.corner = out.end = end; out.within = 0; out.on = Math.max(0, Math.min(1, (0.55 - t) / 0.2)); out.parts = Math.max(0, Math.min(1, (0.35 - t) / 0.2));
+        log.layers.forEach(function (y, i) { out.x[i] = end + x; out.y[i] = y; });
         return out;
       },
       destroy: function () { log.gone++; }
@@ -800,14 +808,99 @@ test.describe("3D Wilson cycle: the opened model", () => {
 
   test("the names can be hidden and shown", async ({ page }) => {
     await open(page);
-    const name = page.locator('.wil-name[data-name="crust"] .wil-word'), toggle = page.locator(".wil-toggle");
+    const name = page.locator('.wil-layer[data-name="crust"] .wil-word'), bracket = page.locator('.wil-layer[data-name="lithosphere"] .wil-brace'), toggle = page.locator(".wil-toggle");
+    const seen = (el) => el.evaluate((e) => getComputedStyle(e).visibility === "visible" && Number(getComputedStyle(e.closest(".wil-layer")).opacity) > 0.9);
     await expect(name).toBeVisible();
+    expect(await seen(bracket)).toBe(true);
     await expect(toggle).toHaveText("Skjul navn", { useInnerText: true });
     await toggle.click();
     await expect(name).toBeHidden();
+    expect(await seen(bracket)).toBe(false);
     await expect(toggle).toHaveText("Vis navn", { useInnerText: true });
     await toggle.click();
     await expect(name).toBeVisible();
+    expect(await seen(bracket)).toBe(true);
+  });
+
+  // the names of the old continent's layers and the two brackets, as they are seen
+  const layersOf = (page) => page.evaluate(() => [...document.querySelectorAll(".wil-layer")].filter((e) => getComputedStyle(e).visibility === "visible" && Number(getComputedStyle(e).opacity) > 0.02).map((e) => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+    const line = e.querySelector(".wil-brace path");
+    return { id: e.dataset.name, word: box(e.querySelector(".wil-word")), bracket: line && box(line) };
+  }));
+  // (the block glides to its place when the words have got their font)
+  const atRest = async (page) => { let was = ""; await expect.poll(async () => { const now = JSON.stringify(await layersOf(page)), same = now === was; was = now; return same; }, { intervals: [250] }).toBe(true); };
+  const cross = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0.5;
+
+  for (const [w, h] of [[1440, 900], [1280, 620], [1920, 1080], [1100, 700], [900, 560], [820, 1180]]) {
+    for (const lang of ["nb", "en"]) {
+      test(`the old continent (${w}x${h}, ${lang}): each name in its layer, and each bracket as high as what it stands for`, async ({ page }) => {
+        await page.addInitScript((l) => localStorage.setItem("lang", l), lang);
+        await open(page, [w, h]);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(async () => (await layersOf(page)).length).toBe(6);
+        await atRest(page);
+        const all = await layersOf(page), y = await wil(page, "layers"), of = (id) => all.find((n) => n.id === id), mid = (b) => (b.t + b.b) / 2;
+        for (const [id, from, to] of [["uppercrust", 0, 1], ["lowercrust", 1, 2], ["mantle", 2, 3]]) {
+          expect(Math.abs(mid(of(id).word) - (y[from] + y[to]) / 2), id).toBeLessThan(2);
+          expect(of(id).bracket, id).toBe(null);
+        }
+        expect(mid(of("asthenosphere").word)).toBeGreaterThan(y[3]);
+        for (const [id, foot] of [["crust", 2], ["lithosphere", 3]]) {
+          const n = of(id);
+          expect(Math.abs(n.bracket.t - y[0]), id).toBeLessThan(2);
+          expect(Math.abs(n.bracket.b - y[foot]), id).toBeLessThan(2);
+          expect(Math.abs(mid(n.word) - mid(n.bracket)), id).toBeLessThan(2);    // (its name at its point)
+          expect(n.word.l - n.bracket.r, id).toBeGreaterThan(2);
+          expect(n.word.l - n.bracket.r, id).toBeLessThan(14);
+        }
+        // from the left: the two kinds of crust, the crust, the lithosphere
+        for (const id of ["uppercrust", "lowercrust", "mantle"]) expect(of(id).word.r, id).toBeLessThan(of("crust").bracket.l);
+        expect(of("crust").word.r).toBeLessThan(of("lithosphere").bracket.l);
+        // nothing lies on anything else
+        const boxes = all.flatMap((n) => (n.bracket ? [n.word, n.bracket] : [n.word]).map((b) => ({ ...b, id: n.id })));
+        for (let i = 0; i < boxes.length; i++) for (let k = i + 1; k < boxes.length; k++) expect(cross(boxes[i], boxes[k]), `${boxes[i].id} / ${boxes[k].id}`).toBe(false);
+        const others = await page.evaluate(() => [".wil-room .wil-step.is-on", ".wil-sun", ".wil-close", ".wil-toggle", ".wil-foot"].map((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, sel }; }));
+        for (const b of boxes) {
+          for (const o of others) expect(cross(b, o), `${b.id} / ${o.sel}`).toBe(false);
+          expect(b.l >= 0 && b.t >= 0 && b.r <= w && b.b <= h, b.id).toBe(true);
+        }
+      });
+    }
+  }
+
+  test("the names of the layers go before the continent has cracked, first the two kinds of crust", async ({ page }) => {
+    await open(page);
+    await expect.poll(async () => (await layersOf(page)).length).toBe(6);
+    await page.evaluate(() => {
+      window.__seen = new Set();
+      (function look() { window.__seen.add([...document.querySelectorAll(".wil-layer")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.dataset.name).join(" ")); requestAnimationFrame(look); })();
+    });
+    await stop(page, 1).click();
+    await settled(page, 1);
+    expect(await layersOf(page)).toEqual([]);
+    const seen = await page.evaluate(() => [...window.__seen]);
+    expect(seen).toEqual(["uppercrust lowercrust mantle asthenosphere crust lithosphere", "mantle asthenosphere crust lithosphere", ""]);
+    await stop(page, 0).click();
+    await settled(page, 0);
+    await expect.poll(async () => (await layersOf(page)).length).toBe(6);
+  });
+
+  test("where there is no room the names of the layers stay away, and never lie on each other", async ({ page }) => {
+    await open(page);
+    for (const [w, h] of [[1000, 420], [640, 400], [560, 700], [360, 640], [320, 480]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(600);
+      await atRest(page);
+      const all = await layersOf(page), boxes = all.flatMap((n) => (n.bracket ? [n.word, n.bracket] : [n.word]).map((b) => ({ ...b, id: n.id })));
+      const y = await wil(page, "layers");
+      for (let i = 0; i < boxes.length; i++) {
+        for (let k = i + 1; k < boxes.length; k++) expect(cross(boxes[i], { ...boxes[k], t: boxes[k].t + 4, b: boxes[k].b - 4 }), `${w}x${h}: ${boxes[i].id} / ${boxes[k].id}`).toBe(false);
+        expect(boxes[i].l >= 0 && boxes[i].r <= w, `${w}x${h}: ${boxes[i].id}`).toBe(true);
+      }
+      // a bracket that is seen is right
+      for (const n of all) if (n.bracket) expect(Math.abs(n.bracket.b - y[n.id === "crust" ? 2 : 3]), `${w}x${h}: ${n.id}`).toBeLessThan(2);
+    }
   });
 
   test("the places of the map open, go on to the next one and close", async ({ page }) => {
@@ -1798,6 +1891,45 @@ test.describe("3D Wilson cycle: the real model", () => {
     expect(off.off).toBeLessThanOrEqual(2);
     expect(off.bright).toBe(true);
     expect(off.error).toBe(0);
+  });
+
+  test("the layers of the old continent are where it says they are, from every side", async ({ page }) => {
+    test.setTimeout(240000);
+    await engine(page);
+    const views = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2");
+      if (!gl) return "skip";
+      const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
+      const W = 960, H = 600, p = new Uint8Array(W * H * 4), cut = { x: [], y: [] }, views = [];
+      scene.resize(W, H, 1); scene.insets(0, 0, 80, 0); scene.time(0); scene.sun(12);
+      for (const yaw of [0, 0.6, 1.2, -1]) {
+        scene.orbit(yaw, 0); scene.still(); scene.frame(0);
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);
+        scene.section(-30, cut);
+        // red, and how much more of it than green, between two heights right down through the layers there
+        const look = (from, to) => {
+          let red = 0, more = 0, n = 0;
+          for (let y = Math.round(from); y <= to; y++) for (let k = -3; k <= 3; k++) {
+            const i = ((H - 1 - y) * W + Math.round(cut.x[0] + (cut.x[3] - cut.x[0]) * (y - cut.y[0]) / (cut.y[3] - cut.y[0])) + k) * 4;
+            red += p[i]; more += p[i] - p[i + 1]; n++;
+          }
+          return { red: red / n, more: more / n };
+        };
+        const y = cut.y;
+        views.push({ yaw, on: cut.on, parts: cut.parts, rising: y.every((v, i) => !i || v > y[i - 1] + 5), lighter: look(y[0] + 8, y[1] - 8).red / look(y[1] + 8, y[2] - 8).red,
+          moho: look(y[2] - 9, y[2] - 3).more - look(y[2] + 3, y[2] + 9).more, foot: look(y[3] + 3, y[3] + 9).more - look(y[3] - 9, y[3] - 3).more });
+      }
+      scene.orbit(0, 0); scene.time(1); scene.still(); scene.frame(0);
+      return { views, later: scene.section(0, cut).on };
+    });
+    test.skip(views === "skip", "this browser has no WebGL 2");
+    for (const v of views.views) {
+      expect([v.on, v.parts, v.rising], `turned by ${v.yaw}`).toEqual([1, 1, true]);
+      expect(v.lighter, `turned by ${v.yaw}: the upper crust is lighter`).toBeGreaterThan(1.1);
+      expect(v.moho, `turned by ${v.yaw}: brown crust over green mantle`).toBeGreaterThan(5);
+      expect(v.foot, `turned by ${v.yaw}: green mantle over red`).toBeGreaterThan(8);
+    }
+    expect(views.later).toBe(0);
   });
 
   test("comes back after the browser has taken its drawing context", async ({ page }) => {

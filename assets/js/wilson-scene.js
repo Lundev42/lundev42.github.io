@@ -3258,11 +3258,12 @@ async function create(canvas, options) {
   /* ── Places of the names ── */
   // when a name shows: [from, to], fading over 0.2 at each end
   const SHOWN = {
-    crust: [-1, 0.45], mantle: [-1, 0.45], asthenosphere: [-1, 0.45], riftvalley: [0.75, 1.3], faults: [0.75, 1.3], thinned: [0.75, 1.3], melt: [0.75, 1.35],
+    crustparts: [-1, 0.08], layers: [-1, 0.25], riftvalley: [0.75, 1.3], faults: [0.75, 1.3], thinned: [0.75, 1.3], melt: [0.75, 1.35],
     caldera: [1.5, 2.6],
     newcrust: [1.7, 2.4], islands: [2.85, 4.4], ridge: [2.6, 3.4], shelf: [2.6, 3.4], trench: [3.7, 4.6], slab: [3.75, 5.2], arc: [3.8, 5.2],
     chamber: [3.85, 5.2], dikes: [3.85, 5.2], wedge: [4.6, 5.4], suture2: [5.85, 6.4], root: [5.85, 6.4], pluton: [5.85, 6.4], foreland: [5.9, 6.4],
   };
+  const shows = (id, t) => smooth(SHOWN[id][0] - 0.2, SHOWN[id][0], t) * (1 - smooth(SHOWN[id][1], SHOWN[id][1] + 0.2, t));
   function at(x, y, z) { point[0] = x; point[1] = y; point[2] = z; }
   // a point of the sea floor: a = distance from the left coast now, down: how far under its surface
   function seabed(a, z, down) {
@@ -3271,11 +3272,8 @@ async function create(canvas, options) {
   }
   function peak(k) { const h = isle(k); seabed(island[0], island[1], -h); }
   function locate(id) {
-    const p = range.places[id], out = plateX(-1, away(-1, 4.2), FRONT);
+    const p = range.places[id];
     switch (id) {
-      case "crust": return at(out, -1.1, FRONT);
-      case "mantle": return at(out, -2.65, FRONT);
-      case "asthenosphere": return at(out, -3.95, FRONT);
       case "riftvalley": return at(plateX(-1, 0, 0.4), -0.42, 0.4);
       case "faults": return at(plateX(1, 2.42, FRONT), 0.18, FRONT);
       case "thinned": return at(plateX(1, 1.50, FRONT), -0.92, FRONT);
@@ -3310,6 +3308,41 @@ async function create(canvas, options) {
       worst = Math.min(worst, 1 - smooth(0.0, 0.08, lookNew(range, x, z) - y));
     }
     return worst;
+  }
+
+  /* The layers of the old continent, for the names and the brackets beside them. They lie flat all the way round the block, so they are the same on every
+     side of it. The names stand at the right end of the side that is seen to the right on the screen, for beside that there is only air; if that side is seen
+     very much from the end, on the one to the left of it. While they change sides they fade. */
+  const LAYERS = [0.27, -0.95, -2, -3.35, -3.95];          // the surface, the lower crust, the Moho, the foot of the stiff mantle, and well down in the hot one
+  const ring = [[0, 0], [0, 0], [0, 0], [0, 0]], ringAt = [0, 0, 0, 0], AMID = -1.6;
+  const acrossOf = (p, y) => VP[0] * p[0] + VP[4] * y + VP[8] * p[1] + VP[12], depthOf = (p, y) => VP[3] * p[0] + VP[7] * y + VP[11] * p[1] + VP[15];
+  // Where the layers are on the screen, x (px) to the right of the right end of that side: beside it as at the end itself, to the left of it (x < 0) where they
+  // are seen there. out.x, out.y: the upper side of each layer, straight down through them all; out.corner: where the side ends, out.end: where the block does,
+  // out.within: 1 when there is so much of the next side to the right of it that brackets do not belong there.
+  function section(x, out) {
+    out.on = out.parts = 0;
+    if (time > 0.5) return out;
+    ring[0][0] = ring[3][0] = S.right; ring[1][0] = ring[2][0] = S.left; ring[0][1] = ring[1][1] = FRONT; ring[2][1] = ring[3][1] = BACK;
+    for (let k = 0; k < 4; k++) {
+      const w = depthOf(ring[k], AMID);
+      if (w < 0.3) return out;           // (behind the eye)
+      ringAt[k] = (acrossOf(ring[k], AMID) / w + 1) * 0.5 * cssW;
+    }
+    let k = ringAt.indexOf(Math.max(...ringAt));
+    const end = out.end = ringAt[k], first = end - ringAt[(k + 1) % 4], share = first / (end - Math.min(...ringAt)), past = share < 0.33;
+    if (past) k = (k + 1) % 4;
+    const corner = out.corner = ringAt[k], beside = Math.max(x, 0), goal = corner + x - beside;
+    out.within = past ? smooth(12, 60, first) : 0;
+    out.on = (past ? 1 - smooth(0.29, 0.325, share) : smooth(0.335, 0.37, share)) * shows("layers", time);
+    out.parts = out.on * shows("crustparts", time);
+    for (let n = 0; n < 2 && goal < ringAt[(k + 1) % 4] && ringAt[(k + 2) % 4] < ringAt[(k + 1) % 4]; n++) k = (k + 1) % 4;          // round the next corner
+    const a = ring[k], b = ring[(k + 1) % 4], X = goal / cssW * 2 - 1, n = acrossOf(a, AMID), w = depthOf(a, AMID);
+    const s = clamp((X * w - n) / (acrossOf(b, AMID) - n - X * (depthOf(b, AMID) - w)), 0, 1);
+    for (let i = 0; i < LAYERS.length; i++) {
+      at(mix(a[0], b[0], s), LAYERS[i], mix(a[1], b[1], s)); project(point);
+      out.x[i] = (seen[0] + 1) * 0.5 * cssW + beside; out.y[i] = (1 - seen[1]) * 0.5 * cssH;
+    }
+    return out;
   }
 
   function fit() {
@@ -3361,7 +3394,7 @@ async function create(canvas, options) {
     still() { hour = NaN; flying = false; flown = 1; eyeWas[0] = NaN; },
     frame,
     anchor(id, out) {
-      const span = SHOWN[id], t = time, on = span ? smooth(span[0] - 0.2, span[0], t) * (1 - smooth(span[1], span[1] + 0.2, t)) : range.places[id] ? smooth(6.65, 6.95, t) : 0;
+      const span = SHOWN[id], t = time, on = span ? shows(id, t) : range.places[id] ? smooth(6.65, 6.95, t) : 0;
       out.on = 0;
       if (on <= 0) return out;
       locate(id);
@@ -3370,6 +3403,7 @@ async function create(canvas, options) {
       out.on = Math.abs(seen[0]) > 1.05 || Math.abs(seen[1]) > 1.05 ? 0 : span ? on : on * clear(point);
       return out;
     },
+    section,
     destroy() { const l = gl.getExtension("WEBGL_lose_context"); if (l) l.loseContext(); },
   };
   // until the card has done all that it was asked for. quick: asks for it all the time
