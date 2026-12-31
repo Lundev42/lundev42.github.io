@@ -51,8 +51,8 @@ const STAND_IN = `(function () {
         var places = ${JSON.stringify(PLACES)}, i = places.indexOf(id), room = log.insets || [56, 0, 260, 0];
         var free = h - room[0] - room[2], wide = w - room[3];
         if (i >= 0) { out.x = room[3] + wide * (0.2 + 0.1 * i); out.y = room[0] + free * (0.92 - 0.12 * i); out.on = t > 6.7 && performance.now() - (log.flown || 0) >= (window.__flight || 0) ? 1 : 0; return out; }
-        var at = { riftvalley: 1, faults: 1, ridge: 3, shelf: 3, trench: 4, slab: 4, arc: 4 }[id];
-        var k = { faults: 1, shelf: 1, slab: 1, arc: 2 }[id] || 0;
+        var at = { riftvalley: 1, faults: 1, neck: 2, baremantle: 2, ridge: 3, shelf: 3, trench: 4, slab: 4, arc: 4 }[id];
+        var k = { faults: 1, baremantle: 1, shelf: 1, slab: 1, arc: 2 }[id] || 0;
         out.x = room[3] + wide * (0.3 + 0.2 * k); out.y = room[0] + free * (0.6 + 0.12 * k); out.on = at !== undefined && Math.abs(t - at) < 0.4 ? 1 : 0;
         return out;
       },
@@ -820,6 +820,32 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await toggle.click();
     await expect(name).toBeVisible();
     expect(await seen(bracket)).toBe(true);
+  });
+
+  test("a name stands over its spot, but two of the narrow sea under theirs, where they hide nothing", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    const at = (id) => page.locator(`.wil-name[data-name="${id}"]`).evaluate((e) => {
+      const dot = e.querySelector(".wil-dot").getBoundingClientRect(), word = e.querySelector(".wil-word").getBoundingClientRect(), y = (dot.top + dot.bottom) / 2;
+      return { down: Math.round(word.top - y), up: Math.round(y - word.bottom), side: Math.round((word.left + word.right) / 2 - (dot.left + dot.right) / 2) };
+    });
+    await hurry(page, 2);
+    await settled(page, 2);
+    await expect(page.locator('.wil-name[data-name="neck"] .wil-word')).toBeVisible();
+    await expect(page.locator('.wil-name[data-name="baremantle"] .wil-word')).toBeVisible();
+    await expect.poll(async () => (await at("neck")).down).toBe(20);
+    await expect.poll(async () => (await at("baremantle")).down).toBe(40);
+    expect((await at("neck")).side).toBeLessThan(0);
+    expect((await at("baremantle")).side).toBeGreaterThan(0);
+    await hurry(page, 3);
+    await settled(page, 3);
+    await expect(page.locator('.wil-name[data-name="ridge"] .wil-word')).toBeVisible();
+    await expect.poll(async () => (await at("ridge")).up).toBeGreaterThan(20);
+  });
+
+  test("the words of the page do not name what the model does not show", async ({ page }) => {
+    const html = await (await page.request.get(PAGE)).text();
+    expect(html).not.toMatch(/[ck]aldera/i);
   });
 
   // the names of the old continent's layers and the two brackets, as they are seen
@@ -1930,6 +1956,32 @@ test.describe("3D Wilson cycle: the real model", () => {
       expect(v.foot, `turned by ${v.yaw}: green mantle over red`).toBeGreaterThan(8);
     }
     expect(views.later).toBe(0);
+  });
+
+  test("each step has its own names, and the page has a word for all of them", async ({ page }) => {
+    test.setTimeout(240000);
+    await page.goto(PAGE);
+    const words = await page.locator(".wil-name:not(.wil-place)").evaluateAll((els) => els.map((e) => e.dataset.name));
+    await engine(page);
+    const seen = await page.evaluate(async (words) => {
+      const canvas = document.createElement("canvas");
+      if (!canvas.getContext("webgl2")) return "skip";
+      const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
+      scene.resize(320, 200, 1); scene.insets(0, 0, 0, 0); scene.sun(12);
+      return [2, 3, 4, 5].map((t) => {
+        scene.time(t); scene.still(); scene.frame(0);
+        return words.map((id) => { const at = { on: 0 }; scene.anchor(id, at); return { id, on: at.on, x: at.x, y: at.y }; }).filter((n) => n.on > 0.99).sort((a, b) => a.x - b.x);
+      });
+    }, words);
+    test.skip(seen === "skip", "this browser has no WebGL 2");
+    const [narrow, wide, sinks, closes] = seen.map((s) => s.map((n) => n.id));
+    // the narrow sea, from left to right: the crust thins, the new floor, bare mantle and the blocks of the other side
+    expect(narrow).toEqual(["neck", "newcrust", "baremantle", "blocks"]);
+    expect([...wide].sort()).toEqual(["islands", "ridge", "sediment", "shelf"]);
+    // the ridge is still at work when the floor begins to sink, and gone when the ocean closes; then an island is welded on
+    expect([...sinks].sort()).toEqual(["arc", "chamber", "dikes", "islands", "ridge", "slab", "trench"]);
+    expect([...closes].sort()).toEqual(["arc", "chamber", "dikes", "slab", "terrane", "trench", "wedge"]);
+    for (const s of seen) for (const n of s) expect(n.x > 0 && n.x < 320 && n.y > 0 && n.y < 200, n.id).toBe(true);
   });
 
   test("comes back after the browser has taken its drawing context", async ({ page }) => {

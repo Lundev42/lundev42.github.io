@@ -1623,6 +1623,11 @@
     this.word = el.querySelector(".wil-word");
     this.lead = el.querySelector(".wil-lead");
     this.isPlace = el.classList.contains("wil-place");
+    // a few stand best under their spot, to one side of it (which one, and how
+    // many px under it): above it they would hide what they are about
+    var below = (el.getAttribute("data-below") || "").split(" ");
+    this.below = { left: -1, right: 1 }[below[0]] || 0;
+    this.deep = Number(below[1]) || 0;
     // a place's word is a button: its touch area reaches this far outside the letters
     this.pad = this.isPlace ? 8 : 0;
     this.air = this.isPlace ? 11 : 0;
@@ -1667,14 +1672,15 @@
   // that no word hops to and fro.
   function stand(n, i) {
     var s = SPOTS[i], beside = s.up === 0, more = n.to && n.to.spot !== i ? 6 : 0;
-    var up = s.up * (size.w < 769 ? 1 : 1.25);
+    var up = s.up * (size.w < 769 ? 1 : 1.25), own = n.below && s.up === -26 && s.lean === n.below;
+    if (own) up = -n.deep;
     var x = n.at.x + (beside ? (s.lean > 0 ? 9 : -9 - n.w) : s.lean === 0 ? -n.w / 2 : s.lean > 0 ? -12 : 12 - n.w);
     var kept = clamp(x, 10, Math.max(10, size.w - 10 - n.w));
     // the word's foot, seen from the spot
     var foot = beside ? n.h / 2 : up > 0 ? n.pad - up : n.h - up - n.pad;
     var box = [kept - 4, n.at.y + foot - n.h - 1, kept + n.w + 4, n.at.y + foot + 1];
     var ink = [box[0] + n.pad - more, box[1] + n.air - more / 2, box[2] - n.pad + more, box[3] - n.air + more / 2];
-    var cost = beside && n.isPlace ? (s.lean < 0 ? 1.1 : 0.8) : s.cost;
+    var cost = beside && n.isPlace ? (s.lean < 0 ? 1.1 : 0.8) : own ? 0 : s.cost;
     // pushed in from the edge of the window
     cost += beside ? 70 * Math.min(1, Math.abs(kept - x) / 6) : n.at.x < kept + 3 || n.at.x > kept + n.w - 3 ? 40 : Math.abs(kept - x) / 30;
     cost += 50 * clamp((8 - ink[1] - more / 2) / 6, 0, 1);
