@@ -155,11 +155,12 @@ const OLDFIRE = [COASTFIRE.length, COASTFIRE.length + 2];      // the two on the
 const LASTPUFF = [COASTFIRE.length + 1, COASTFIRE.length + 5];      // two in the valley that smoke hard while the continent breaks
 
 // The islands of the open sea: distance from their coast (left plate: below 0), Z, radius, height, map, born when, turned by, how green, and
-// where it is welded on in the end, X as in the finished mountains (see 13).
+// where it is welded on in the end, X as in the finished mountains (see 13; the pile that grows before the coast pushes it further in).
 const ISLES = [
-  [-4.10, 2.95, 0.84, 1.10, 7, 2.70, 0.4, 0.20, 1.12], [-2.50, 0.45, 0.94, 1.15, 9, 2.42, 2.2, 0.90, 0.60], [-3.35, 1.85, 0.62, 0.82, 8, 2.55, 4.0, 0.85, 1.20],
-  [-1.60, -1.90, 0.92, 1.05, 10, 2.26, 1.0, 1, 1.00], [2.45, 0.20, 0.78, 1.05, 8, 2.46, 0.9, 1, 1.02],
+  [-4.10, 2.95, 0.84, 1.10, 7, 2.70, 0.4, 0.20, 1.02], [-2.50, 0.45, 0.94, 1.15, 9, 2.42, 2.2, 0.90, 0.62], [-3.35, 1.85, 0.62, 0.82, 8, 2.55, 4.0, 0.85, 1.08],
+  [-1.60, -1.90, 0.92, 1.05, 10, 2.26, 1.0, 1, 1.02], [2.45, 0.20, 0.78, 1.05, 8, 2.46, 0.9, 1, 0.88],
 ];
+const ISLES_BACK = ISLES.map((_, k) => k).sort((a, b) => ISLES[a][1] - ISLES[b][1]), ISLES_FRONT = [...ISLES_BACK].reverse();      // their feet are see-through: the farthest is drawn first
 
 // What lies under the volcanoes: X from the vent, height, half width, half height, shape (0 a chamber, 1 a lens along the Moho or the
 // deep crust, 2 a sill in steps, 3 a saucer, 4 a laccolith), when it fills (0..1 of MELTING), how hot it is at its best, when it
@@ -277,6 +278,12 @@ const MARGINS = [
 ];
 const LAVA = [0.99, 1.24];           // from where on lava lies on the mantle, and where the new crust is as thick as everywhere
 const CRUSTED = 0.33;                // the crust of the sea floor
+// The mud that has come since (post-rift). Its clock is the root of how far the ridge has got from the coast: the floor sinks by the same root. It starts when the ridge is `from` away (t 2.2).
+// falls: how much comes down far out, how much more at the coast, how fast that ends, for one unit of the clock. bed: how long a bed takes, first: the number of the first one (as in later(), 32).
+// cold: how much of the clock goes on when the ridge is dead (the floor goes on sinking, see COOL).
+// spread: how soon, going out, the rock sinks under it as much as it is thick: near the coast the sea bed rises (the continental rise), farther out it stays where it was.
+const MUD = { from: 1.9, falls: [0.112, 0.143, 0.9], bed: 0.17, first: 2, spread: [0.5, 0.8], cold: 0.35 };
+const MUDLEANS = (MUD.falls[1] / MUD.falls[2] / (MUD.falls[0] + MUD.falls[1]) + MUD.spread[0]).toFixed(3);          // how steeply its surface falls right at the coast, as a share of its height there
 // the flat fault under all the blocks (from the end of the crust on: the bare mantle)
 function detached(k, u) {
   const { fault: [at, high, down, soon], ends } = MARGINS[k], x = u - at;
@@ -321,18 +328,29 @@ float footOf(float side, float u) {
   if (u < e) y -= (${CRUSTED.toFixed(3)} + detach(side, 0.0)) * (1.0 - k * sqrt(k));
   return min(y, -${CRUSTED.toFixed(3)} * soft(${LAVA[0].toFixed(3)}, ${LAVA[1].toFixed(3)}, u));
 }
-// How much mud has settled on it, q: distance from the ridge. As the floor grows old the hollows fill up, until the blocks are just buried. (Here is the place for
-// more of it: this alone says where the bottom of the sea lies over the basement.)
-float mudOn(float base, float u, float q) { return soft(1.9, 4.2, q) * max(0.10 * soft(0.0, 0.18, u) * soft(1.6, 1.0, u) - base, 0.0); }
-float drape(float q, float m) { return 0.015 + 0.09 * soft(0.0, 4.0, q) * soft(0.9, 1.6, m); }          // and how much lies in the floor itself, farther out
-struct Margin { float base, foot, mud; };       // the three heights over the line of the sea floor: basement, foot of the crust, and the mud on top (its thickness)
+// The mud on it, bed by bed. A bed lies on all floor that is older than it, so it ends on the rock towards the ridge, the oldest one nearest the coast; and the most comes down by the land.
+// Everything counts from the same two sums: how much falls at m, and since when. y: height over the rock's own line (0: the sea floor's crust, before the mud has pressed it down)
+#define MUDFROM ${Math.sqrt(MUD.from).toFixed(4)}
+float clockOf(float ridge) { return sqrt(ridge + ${MUD.cold.toFixed(2)} * uGrow.y); }          // ridge: how far it is from the coast
+float falls(float m) { return ${MUD.falls[0].toFixed(3)} + ${MUD.falls[1].toFixed(3)} * exp(-m / ${MUD.falls[2].toFixed(3)}); }
+float since_(float m) { return sqrt(max(m, ${MUD.from.toFixed(3)})); }
+float bedAt(float m, float y) { return ${MUD.first.toFixed(1)} + (since_(m) - MUDFROM + (y < 0.0 ? y : y / falls(m))) / ${MUD.bed.toFixed(3)}; }          // (the hollows between the blocks fill up first)
+float mudTo(float m, float clock) { float x = clock - since_(m); return x < 0.0 ? x : x * falls(m); }          // how high it has come. clock: see clockOf
+float level(float s) { return 1.0 - uSea.y * soft(-0.55, -0.05, s); }          // at the trench (s = 0) all goes down to the line of the sea floor, so that the land lies close on it
+float risen(float m) { return exp(-${MUD.spread[0].toFixed(2)} * m) / (1.0 + ${MUD.spread[1].toFixed(2)} * m * m); }          // which part of it stands over that line
+// ... and up the slope of the land, d: from its edge. steepness: how high the coast's own beds lie there when the mud starts, how fast they grow
+float upSlope(float d) { float k = 1.0 - soft(0.05, 1.05, d); return k + ${MUDLEANS} * d * k * k; }          // (from the sea floor to the slope without a bend)
+float bedOn(float d, float h) {
+  float grows = 0.27 * (soft(3.8, 0.0, d) - 1.0 + soft(0.05, 1.05, d)) + falls(0.0) * upSlope(d);
+  return ${MUD.first.toFixed(1)} + (h - 0.67 * soft(0.05, 1.05, d)) / max(grows, 0.05) / ${MUD.bed.toFixed(3)};
+}
+struct Margin { float base, foot, mud, sag; };       // heights over the rock's own line: basement, foot of the crust; the mud on top (its thickness); how far all of it has sunk under the mud
 // (beside the ridge, where the two sides are still one, both go over into their mean)
 Margin marginAt(float side, float m, float q, float z) {
-  Margin r = Margin(0.0, -${CRUSTED.toFixed(3)}, 0.0); if (m > 1.6) return r;
+  Margin r = Margin(0.0, -${CRUSTED.toFixed(3)}, 0.0, 0.0); if (m > 1.6) return r;
   float u = m + stray(side, m, z), own = max(soft(0.0, 0.14, q), soft(0.05, 0.0, m)), n = m + q;
   r.base = basement(side, u, z); r.foot = footOf(side, u);
   if (own < 1.0) { r.base = mix(0.5 * (basement(-1.0, n, z) + basement(1.0, n, z)), r.base, own); r.foot = mix(0.5 * (footOf(-1.0, n) + footOf(1.0, n)), r.foot, own); }
-  r.mud = mudOn(r.base, m, q);
   return r;
 }
 // how much of the last blocks on the land has come: they slide down as the plates begin to part
@@ -399,8 +417,8 @@ float offs(float z) { return 0.55 * soft(1.28, 1.12, z) - 0.95 * soft(-2.22, -2.
 
 // depth of the sea floor, q = distance from the ridge, s = distance past the trench
 float floorY(float q, float s) {
-  q = max(q, 0.0);
-  float y = -(0.44 + 0.27 * sqrt(q + uGrow.y)) - 0.10 * uGrow.z * exp(-q * q * 60.0);
+  q = max(q, 0.0);          // (the floor of the valley along the ridge is flat, not a sharp edge that the columns of the cut and of the sea cannot both follow)
+  float y = -(0.44 + 0.27 * sqrt(sqrt(q * q + 0.0009) + uGrow.y)) - 0.10 * uGrow.z * exp(-q * q * 60.0);
   return mix(-0.5, y, uAge.w) + uSea.y * (0.05 * exp(-(s + 1.5) * (s + 1.5) * 4.0) - 0.16 * exp(-s * s * 2.5));      // a low swell, then the trench
 }
 // the floor of the rift valley falls towards the front: from there the sea comes in
@@ -410,6 +428,13 @@ float edgeY(float side, float z) {
   if (side > 0.0) return floorY(edgeQ(side, z), 0.0) + slab(0.0).y + lows(z);
   return floorY(edgeQ(side, z), -uEdge.z) + slab(-uEdge.z).y + lows(z);
 }
+// How high the mud lies over that at the edge of the land: what has come there (x), and what lies before it now (y): when the plate goes down it takes its mud along, and other mud comes
+vec2 foothill(float side, float z) {
+  float clock = clockOf(uEdge.w - side * uForm.w * offs(z)), gone = side > 0.0 ? max(2.0 * uEdge.w - uEdge.z, 0.0) : 0.0;
+  return max(vec2(mudTo(0.0, clock), mudTo(gone, clock) * risen(gone)), 0.0);
+}
+// ... and on the slope, d from the edge, s past the trench
+float foothill(vec2 k, float d, float s) { return (k.x * upSlope(d) - (k.x - k.y) * soft(0.5, 0.0, d)) * level(s); }
 // How far the old land at u has come down, s past the trench: with the plate that bends there, at its thin edge to the level of the sea floor, and in the end
 // only under the weight of the mountains.
 float lowered(float u, float s) { return uSea.w * ((s > -BEND ? slab(s).y : 0.0) + (floorY(uEdge.w, s) - shelf(LEFT)) * soft(1.2, LEFT, u)) + flexed(u); }
@@ -449,18 +474,19 @@ Sea seaAt(float m, float right, float z, float row) {
   float a = right > 0.5 ? 2.0 * uEdge.w - p : p;
   Sea r;
   r.m = m; r.q = ridge - p; r.s = a - uEdge.z; r.edge = marginAt(right * 2.0 - 1.0, p, r.q, z);
-  // (at the trench all is level: what stands out of the floor is shorn off, and the hollows are full, so that the land lies close on it)
-  float under = max(uSea.y, soft(0.0, 0.1, 2.0 * uEdge.w - uEdge.z)) * soft(-0.55, -0.05, r.s); r.edge.mud = mix(r.edge.mud, max(-r.edge.base, 0.0), under); r.edge.base -= under * max(r.edge.base, 0.0);
+  // (past the trench more than half of the mud is scraped off, at the end of the floor all of it: it is in the pile in front of the land)
+  float s = r.s + uPlate.y, mud = mudTo(p, clockOf(ridge)), left = max(mud, 0.0) * (1.0 - 0.6 * soft(0.0, 0.7, s)) * (1.0 - mix(1.0 - level(s), soft(0.0, 0.4, s), right) * soft(0.4, 0.0, p));
+  r.edge.mud = max((mud < 0.0 ? mud : left) - r.edge.base, 0.0); r.edge.sag = left - max(mud, 0.0) * risen(p) * level(s);
   vec3 c = slab(r.s);
-  r.at = vec3(uEdge.y + (r.s < -BEND ? r.s : c.x) + wave(z), floorY(r.q, r.s) + r.edge.base + r.edge.mud + c.y + lows(z), z);
+  r.at = vec3(uEdge.y + (r.s < -BEND ? r.s : c.x) + wave(z), floorY(r.q, r.s) + r.edge.base + r.edge.mud - r.edge.sag + c.y + lows(z), z);
   // when the plates meet, their edges take the last of the sea floor with them on their way up
-  float a0 = tall(vec2(uSeam, row)) - edgeY(-1.0, z), a1 = tall(vec2(uSeam + 1, row)) - edgeY(1.0, z);
+  float a0 = tall(vec2(uSeam, row)) - edgeY(-1.0, z) - foothill(-1.0, z).y * level(uPlate.y - uEdge.z), a1 = tall(vec2(uSeam + 1, row)) - edgeY(1.0, z) - foothill(1.0, z).y * level(0.0);
   r.at.y += mix(a0, a1, ramp(-max(uEdge.z, 1e-4), 0.0, r.s)) * ramp(0.35, 0.08, r.s);
   return r;
 }
 // f: 0 at the coast .. 1 at the ridge when the ocean is widest. The columns lie closest where the blocks of the margin are, and follow them where they wander
 Sea sea(float f, float right, float z, float row) {
-  float m = f * (0.36 + 0.64 * f * f) * (uMore.x + offs(z) * (right > 0.5 ? -1.0 : 1.0));
+  float m = f * (0.36 + f * (0.18 + f * (1.96 - 1.5 * f))) * (uMore.x + offs(z) * (right > 0.5 ? -1.0 : 1.0));
   return seaAt(m - stray(right * 2.0 - 1.0, m, z), right, z, row);
 }
 `;
@@ -468,13 +494,15 @@ Sea sea(float f, float right, float z, float row) {
 /* ── Where the volcanic islands are welded on (NOTES-islands.md, "At the trench") ──
    An island is too thick and light to go down whole: its foot stays with the sinking plate, its upper part is scraped off, jacked up and welded to the edge of the
    other continent. The land gives way for it: the pile before the coast is pressed up round it, to a low point of land. docks() in 71 fills uDock:
-   distance from the right plate's edge, Z, radius, how much of this has come (up to 0.5 the bottom of the sea rises, then the land). Nothing is asked where no island is near. */
+   distance from the right plate's edge, Z, radius, how much of this has come. Nothing is asked where no island is near. */
 const DOCKS = `
 float docked(float y, float d, float z, float rough) {
   if (d > 3.2) return y;
   for (int i = 0; i < ${ISLES.length}; i++) if (uDock[i].w > 0.0) {
-    vec4 k = uDock[i]; float r = length((vec2(d, z) - k.xy) * vec2(d < k.x ? 1.15 : 0.65, 1.0)) / k.z + 0.35 * rough;          // (longer towards the land: there it is joined to it)
-    y = mix(y, max(y, mix(-0.30, 0.04, soft(0.5, 1.0, k.w)) + 0.10 * soft(0.8, 0.1, r) + 0.12 * rough), soft(0.0, 0.5, k.w) * soft(1.0, 0.4, r) * soft(0.0, 0.4, d));
+    // a low point of land, longer towards the coast so that it is joined to it. Out at sea it falls off about as gently as the pile it lies on, and runs out into it
+    vec4 k = uDock[i]; float r = length((vec2(d, z) - k.xy) * vec2(d < k.x ? 1.0 : 0.6, 1.0)) + 0.40 * rough + 0.05 * sin(5.0 * z + 4.0 * d);
+    float top = mix(-0.95, 0.05, k.w) + 0.09 * soft(0.6 * k.z, 0.0, r) - 0.80 * max(r - 0.40 * k.z, 0.0), h = max(0.24 - abs(top - y), 0.0);
+    y = mix(y, max(y, top) + h * h, soft(0.0, 0.4, d));
   }
   return y;
 }
@@ -571,6 +599,7 @@ float before(Rift k_, float side, float d, float z, float b, float r, out float 
   float p = mix(e, -0.30, soft(0.05, 1.05, k));
   p = mix(p, -0.045, soft(0.7, 2.0, k));
   p = mix(p, b * mix(0.45, 1.0, soft(2.4, 4.4, d)) + uRift.x * (1.0 - ramp(2.5, 4.4, d)) * (1.0 + 1.9 * r), soft(1.85, 2.7, k));
+  vec2 mud = foothill(side, z); float s = side < 0.0 ? -uEdge.z : 0.0; p += foothill(mud, d, side < 0.0 ? s - near : s); e += foothill(mud, side < 0.0 ? uPlate.y : 0.0, s);          // the mud of the deep sea reaches up its foot (see 11)
   if (side < 0.0) p = mix(e, p, max(soft(0.0, 0.5, near), soft(0.1, 0.0, uPlate.y)));      // (the front of what lies over it)
   y = RIFTED ? p : mix(y, p, uAge.y);
   if (near < 0.001 && uAge.w > 0.0) y = e;
@@ -848,15 +877,17 @@ float seamY(float x) { return x > -0.2 ? 1.55 - log(1.0 + x / 0.30) / 0.63 - 0.4
 const carrying = (each) => `Carried carried(vec2 q, float z${each && ", inout float line"}) {
   Carried c; c.slice = 0; float thick = 1.0;          // thick: how much thicker it has been squeezed
   // near the core all of it has been folded once more: no thrust and no bed there runs straight
-  q.x += soft(-3.2, 0.4, q.x) * soft(0.2, 0.9, uPush[3]) * (0.10 * sin(q.y * 4.6 + 1.3 * sin(q.x * 1.1 + z)) + 0.035 * sin(q.y * 11.0 + 2.0 * q.x));
+  float lie = soft(-3.2, 0.4, q.x) * soft(0.2, 0.9, uPush[3]) * (0.10 * sin(q.y * 4.6 + 1.3 * sin(q.x * 1.1 + z)) + 0.035 * sin(q.y * 11.0 + 2.0 * q.x)); q.x += lie; vec2 dragged = vec2(lie, 0.0);
   for (int i = 0; i < 4; i++) {
     float f = fault(i, q.x), h = q.y - f, d = q.x - pick(CUTS, i), push = pick(uPush, i);
     ${each}
-    // close to a thrust the beds are dragged along or held back
-    if (h <= 0.0) { q.x += 0.25 * push * exp(h / 0.07); q.y = fault(i, q.x) + h; break; }
+    // close to a thrust the beds are dragged along or held back (steep: how much it falls there)
+    float drag = 0.25 * push * exp(-abs(h) / 0.07), steep = d < 0.0 ? 1.05 : 0.06 + 0.99 * (1.0 - (0.1 - 0.06 * d - f) / pick(RAMPS, i));
+    if (h <= 0.0) { q.x += drag; dragged += drag * vec2(1.0, -steep); q.y = fault(i, q.x) + h; break; }
     if (i == 0) { thick = swell(q.x); h /= thick; }
-    q.x += push * (1.0 - 0.25 * exp(-h / 0.07)); q.y = fault(i, q.x) + h; c.slice = i + 1;
+    q.x += push * (1.0 - 0.25 * exp(-h / 0.07)); dragged -= drag * vec2(1.0, -steep); q.y = fault(i, q.x) + h; c.slice = i + 1;
   }
+  c.calm = q - dragged;
   if (c.slice > 0) {
     // the slices are folded, each in its own way, and their folds lean forward; those of the crystalline core lie down
     int i = c.slice - 1; float w = 5.0 - z, tilt = pick(vec4(1.05, 0.70, 0.95, 0.46), i), tight = pick(vec4(4.6, 5.6, 6.6, 8.4), i), h = q.y - fault(i, q.x);
@@ -879,6 +910,7 @@ vec2 beds(float x) {
 // back down the way it came, and then the folds.
 struct Carried {
   vec2 from;           // where the rock was before
+  vec2 calm;           // the same without the folds and the drag along the thrusts
   int slice;           // how many thrusts have carried it (0: it lies where it always lay)
 };
 ${carrying("")}
@@ -1207,10 +1239,14 @@ vec3 floorAt(float f, float right, float z, float row) {
 void main() {
   int i = gl_VertexID % uPart.y;
   vec2 r = texelFetch(uGrid, ivec2(gl_VertexID / uPart.y, 2), 0).xy; float z = r.x, right = float(uPart.x), f = max(float(i - 1), 0.0) / float(uPart.y - 2);
-  vec3 a = floorAt(min(f + 0.006, 1.0), right, z, r.y) - floorAt(max(f - 0.006, 0.0), right, z, r.y), b = floorAt(f, right, z - 0.03, r.y) - floorAt(f, right, z + 0.03, r.y);
+  // the slope, from four points around it, and last the point itself (in a loop: written out five times it takes Windows a second longer to get ready)
+  vec3 a = vec3(0.0), b = a;
+  for (int k = 0; k < 5; k++) {
+    vec2 d = vec2(k == 0 ? 1.0 : k == 1 ? -1.0 : 0.0, k == 2 ? 1.0 : k == 3 ? -1.0 : 0.0);
+    vW = floorAt(clamp(f + 0.006 * d.x, 0.0, 1.0), right, z - 0.03 * d.y, r.y); a += vW * d.x; b += vW * d.y;
+  }
   vN = cross(a, b); vN *= vN.y < 0.0 ? -1.0 : 1.0;
   vN = length(vN) < 1e-7 ? vec3(0.0, 1.0, 0.0) : normalize(vN);
-  vW = floorAt(f, right, z, r.y);
   vM = vec4(one.m, one.q, z, one.s);
   // near the land it is something else (see 11): 1 where there is lava, 1 where the bare mantle lies on the bottom
   float side = right * 2.0 - 1.0, u = one.m + stray(side, one.m, z), last = ending(side), bare = detach(side, u);
@@ -1281,7 +1317,8 @@ float stiff(float q) {
 // upper side of the plate that has gone down under the right-hand land, x from the trench
 float slabTop(float x, float z) {
   float s = pastAt(x);
-  return s > 90.0 ? -9.0 : floorY(abs(min(uEdge.z + s - uPlate.y - uForm.w * offs(z), 2.0 * uEdge.w - 2.0 * uForm.w * offs(z)) - uEdge.w), s) + slab(s).y - 9.0 * soft(-0.05, 0.3, s - uSea.z);
+  float m = max(2.0 * uEdge.w - uEdge.z - s, 0.0), mud = uSea.y < 1.0 ? mudTo(m, clockOf(uEdge.w - uForm.w * offs(z))) * risen(m) * level(s) : 0.0;          // (until all is level at the trench)
+  return s > 90.0 ? -9.0 : mud + floorY(abs(min(uEdge.z + s - uPlate.y - uForm.w * offs(z), 2.0 * uEdge.w - 2.0 * uForm.w * offs(z)) - uEdge.w), s) + slab(s).y - 9.0 * soft(-0.05, 0.3, s - uSea.z);
 }
 
 float behind;                // how high the hot mantle reaches behind the other layers: a little further than the end of the sinking plate
@@ -1321,7 +1358,7 @@ void layers(float side, float x, float d, float X, float z, vec2 hb, float top, 
   float from = x - uEdge.y - wave(z), at = LEFT * uForm.x + uEdge.z, cut = 0.0;
   if (side < 0.0) {
     float s = -uEdge.z - d, u = at + s, now = soft(0.0, 0.1, uPlate.y);
-    under = Under(shelf(u) + lowered(u, s) + 3.0 * d, lowered(u, s), u, top - 1.6);
+    under = Under(shelf(u) + lowered(u, s) + foothill(foothill(-1.0, z), max(LEFT - u, 0.0), s) + 3.0 * d, lowered(u, s), u, top - 1.6);
     moho = mix(moho, crustFoot(u) + under.bent, now); base = mix(base, moho - keel(u), now);
   } else if (uSea.z > 0.0) {
     float s = mix(from, pastAt(from), uSea.w); vec4 end = tip(); at += s;
@@ -1332,6 +1369,7 @@ void layers(float side, float x, float d, float X, float z, vec2 hb, float top, 
       float slab_ = slabTop(from - end.z, z) + end.w;
       cut = 1.0 - soft(0.0, 0.2, uMore.w); under = Under(slab_, 0.0, at, sed);
       base = mix(base, moho, (1.0 - ramp(0.0, 1.7, at - LEFT)) * (1.0 - cut));          // (it lies on that of the left one, along a slope)
+      float tip_ = 2.0 * uEdge.w - uEdge.z - 0.14; cut *= soft(tip_, tip_ - 0.4, from);          // (the plate does not cut into this one all at once, but as far as its end has come)
       sed = mix(sed, max(sed, slab_), cut); moho = mix(moho, max(moho, slab_), cut);
       base = mix(base, slab_ + (max(base, slab_) - slab_) * soft(end.x, end.x + 0.9, from), cut);
     }
@@ -1394,9 +1432,10 @@ void main() {
   if (uPart.x == 2) at.x -= side * into; else at.z += uPart.x == 0 ? -into : into;
   // (a bed laid on the old land has pressed the crust under it together, less and less down to the Moho)
   // (and the coast over the sinking plate has risen with all its old blocks and beds since)
-  float w = placeOn(side, d), quiet = mix(mix(mix(edgeY(side, z), -0.30, soft(0.05, 1.05, d)), -0.045, soft(0.7, 2.0, d)), hb.y * mix(0.45, 1.0, soft(2.4, 4.4, d)), soft(1.85, 2.7, d));
+  float w = placeOn(side, d), quiet = mix(mix(mix(edgeY(side, z), -0.30, soft(0.05, 1.05, d)), -0.045, soft(0.7, 2.0, d)), hb.y * mix(0.45, 1.0, soft(2.4, 4.4, d)), soft(1.85, 2.7, d)) + foothill(foothill(side, z), d, 0.0);
   float flat_ = here + since + laid * ramp(y[3], y[0] - laid, here) - (side > 0.0 ? uAge.z * (ground - quiet) * ramp(y[3], ground, here) : 0.0), bed = later(w, flat_), deep_ = max(above - below, 1e-4);
   if (side < 0.0) bed = mix(bed * 6.0 / 7.0, 6.0 * (flat_ - hb.y) / max(y[0] + since + laid - hb.y, 0.05), soft(2.2, 3.4, w));
+  bed = mix(bedOn(w, flat_ + 0.64), bed, soft(0.6, 1.2, w));          // at the foot of the slope they are those of the sea floor
   keep(vec4(at, band), vec4(v * deep_, deep_, y[0], ground), vec4(X, -d, uPart.x == 2 ? z : side * (w - STRETCH * soft(0.0, 4.0, w)), g), vec4(even, thick, 0.0, 0.0),
     vec4(nowAt(k, w), flat_, hb.y, bed), vec4(under.seam, under.bent, under.at, under.pile));
 }`;
@@ -1426,13 +1465,13 @@ void main() {
   float more = right > 0.5 ? (uSea.z > 0.0 ? TAIL : 0.0) : uPlate.y, first = float(uPart.w), m = more * (min(float(i) / max(first, 1.0), 1.0) - 1.0);
   Sea p = sea(max(float(i) - first, 0.0) / (n - first), right, z, row);
   float s = p.s + uPlate.y + (right > 0.5 ? -m : m), u = LEFT + m; vec3 plate = slab(s);
-  float steep = plate.z, on = s < -BEND ? s : plate.x, y1 = p.edge.mud + drape(p.q, p.m);
+  float steep = plate.z, on = s < -BEND ? s : plate.x, y1 = p.edge.mud;
   // c, k: how thick the crust and the stiff mantle are
-  float now = home ? 1.0 : soft(0.0, 0.1, uPlate.y), up_ = p.edge.base + p.edge.mud, c = max(up_ - p.edge.foot, y1 + 0.001) * mix(1.0, 1.0 / cos(steep), now), k = max(stiff(p.q) + ${CRUSTED.toFixed(3)} + p.edge.foot, 0.0), top = shelf(u), sag = lowered(u, s);
+  float now = soft(0.0, 0.1, uPlate.y), up_ = p.edge.base + p.edge.mud, c = max(up_ - p.edge.foot, y1 + 0.001) * mix(1.0, 1.0 / cos(steep), now), k = max(stiff(p.q) + ${CRUSTED.toFixed(3)} + p.edge.foot - p.edge.sag, 0.0), top = shelf(u) + (home ? foothill(foothill(-1.0, z), -m, s) : 0.0), sag = lowered(u, s);
   vec4 end = tip();
-  vec3 at = vec3(uEdge.y + wave(z) + on + end.z, floorY(p.q, s) + up_ + plate.y + end.w, z);
-  if (home) { at.xy = vec2(uEdge.y + wave(z) + mix(s, on, uSea.w), top + sag); c = top - crustFoot(u); k = keel(u); steep *= uSea.w; y1 = 0.0; }
-  else if (right > 0.5 && uSea.z > 0.0) { k += c; c *= mix(1.0, soft(0.0, 0.35, p.m), min(4.0 * uSea.y, 1.0)) * (old ? 0.0 : 1.0); k = max(mix(k + min(plate.y, 0.0), min(k, m + p.m + TAIL), uSea.y) - c, 0.0); y1 = min(y1, c); }
+  vec3 at = vec3(uEdge.y + wave(z) + on + end.z, floorY(p.q, s) + up_ - p.edge.sag + plate.y + end.w, z);
+  if (home) { at.xy = vec2(uEdge.y + wave(z) + mix(s, on, uSea.w), top + sag); c = mix(c, top - crustFoot(u), now); k = mix(k, keel(u), now); steep *= uSea.w; y1 = 0.0; }
+  else if (right > 0.5 && uSea.z > 0.0) { k += c; c *= mix(1.0, soft(0.0, 0.35, p.m), soft(0.0, 0.4, 2.0 * uEdge.w - uEdge.z)) * (old ? 0.0 : 1.0); k = max(mix(k + min(plate.y, 0.0), min(k, m + p.m + TAIL), uSea.y) - c, 0.0); y1 = min(y1, c); }
   // mud lies between it and the bottom of the sea
   float up = 0.0;
   if (s < 0.3) { float bottom = right > 0.5 ? p.at.y : seaAt(s + uEdge.z, 0.0, z, row).at.y, open_ = ramp(0.3, 0.0, s); at.y -= max(at.y - bottom, 0.0) * open_; up = max(bottom - at.y, 0.0) * open_; }
@@ -1442,7 +1481,7 @@ void main() {
   if (home && band < 3 && s > 0.3 && m < -0.4) deep = c;            // (this far in the cut of the other continent hides it: nothing to paint)
   if (band == 4) {
     k += c; at.y += min(0.3, 0.5 * k) - k + (k - 0.35) * soft(-1.4, -0.2, s);         // up behind the plate that starts to sink, to fill the wedge at its end
-    if (s > 0.0) { vec3 edge = slab(0.0); at.xy = vec2(uEdge.y + edge.x + wave(z), floorY(p.q, 0.0) + up_ + edge.y - 0.30); }   // no own mantle past the trench: close up against the right-hand land's
+    if (s > 0.0) { vec3 edge = slab(0.0); at.xy = vec2(uEdge.y + edge.x + wave(z), floorY(p.q, 0.0) + up_ - p.edge.sag + edge.y - 0.30); }   // no own mantle past the trench: close up against the right-hand land's
     at.y = mix(at.y, uRift.y - 0.02, v); into = 0.18;
   } else {
     // (the pointed end stands upright at first, and leans over as the plate bends)
@@ -1451,16 +1490,18 @@ void main() {
     float under_ = soft(0.0, 0.3, s); into += 0.02 * under_; at.y += 0.05 * under_ * (1.0 - ramp(0.0, c, deep));     // past the trench: a hair behind the land, and reaching up behind it
     at.xy += vec2(0.5, -2.2) * uMore.w * (right > 0.5 ? 1.0 : soft(0.35, 0.75, m + p.m));        // broken off, the old floor sinks away
   }
-  if (home && band == 3) at.x += (0.06 + 0.12 * soft(0.0, 0.2, uMore.w)) * soft(-0.3, 0.0, m) * float(i) / first;          // (no chink where the old land ends)
+  float over = home && band == 3 ? (0.06 + 0.12 * soft(0.0, 0.2, uMore.w)) * soft(-0.3, 0.0, m) * float(i) / max(first, 1.0) : 0.0; at.x += over;          // (no chink where the old land ends)
   // when the old floor has broken off, the stiff mantle of the left plate reaches on in under that of the right one
   if (right < 0.5 && band == 3) at.x += 1.7 * clamp((deep - c) / max(k, 0.01), 0.0, 1.0) * soft(0.0, 0.2, uMore.w) * soft(-1.2, 0.0, m) * soft(0.75, 0.35, m + p.m);
-  if (i == 0) at.x += (right - 0.5) * mix(0.03, 0.20, soft(1.5, 2.6, uEdge.z));   // tucked in behind the land
-  if (old && right > 0.5) at.x -= 0.04 * soft(-0.3, 0.0, m);          // (and none between the two pieces of the right-hand one)
-  at.z = z + (uPart.x == 0 ? -into : into);
+  float tuck = i == 0 ? mix(0.015, 0.10, soft(1.5, 2.6, uEdge.z)) : 0.0; at.x += right > 0.5 ? tuck : -tuck; at.y += tuck * ${MUDLEANS} * foothill(right * 2.0 - 1.0, z).x * level(s);   // tucked in behind the land
+  if (right > 0.5 && uSea.z > 0.0) tuck = 0.0;          // (there its floor and the count of places go on, so that the patterns run straight across the coast)
+  at.y += floorY(p.q + tuck, s) - floorY(p.q, s);
+  if (old && right > 0.5) { at.x -= 0.04 * soft(-0.3, 0.0, m); into += 0.002; }          // (and none between the two pieces of the right-hand one: they overlap, this one behind)
+  at.z = z + (uPart.x == 0 ? -into : into); float flat_ = top + sag - deep + settled(-m, edgeY(-1.0, z));          // (as on the land beside it)
   keep(vec4(at, float(band) + (home ? 0.0 : 8.0)), vec4(v * (to - from), max(to - from, 1e-4), home ? 9.0 : p.at.y, 0.0),
-    home ? vec4(-1e-3, s + uEdge.z, u - LEFT, 0.0) : vec4(p.q, 1.0 + s, right > 0.5 ? -p.m - m : p.m, right * 2.0 - 1.0),          // (the land's own count goes on here)
-    vec4(HILL + r.mid - max(edgeY(right * 2.0 - 1.0, z), -0.64), (HILL + 2.0) * (1.0 - (r.now.w - r.was.w) / r.broad) + uAge.y * neck(right * 2.0 - 1.0, 0.0), under.x, 0.64 + under.y),       // the continent's crust at its edge, seen from the sea floor there; how far its lowest block has moved out and down
-    home ? vec4(-m, -deep, HILL, 0.0) : vec4(up_, -deep, 0.0, 0.0), home ? vec4(top + sag, sag, u, -9.0) : vec4(0.0));      // (the rock goes down with its plate)
+    home ? vec4(-1e-3, s + uEdge.z, u - LEFT - tuck, 0.0) : vec4(p.q, 1.0 + s, right > 0.5 ? tuck - p.m - m : p.m - tuck, right * 2.0 - 1.0),          // (the land's own count goes on here)
+    vec4(HILL + r.mid - max(edgeY(right * 2.0 - 1.0, z), -0.64) - (home ? 0.64 : 0.0), (HILL + 2.0) * (1.0 - (r.now.w - r.was.w) / r.broad) + uAge.y * neck(right * 2.0 - 1.0, 0.0), under.x, 0.64 + under.y),       // the continent's crust at its edge, seen from the sea floor there; how far its lowest block has moved out and down
+    home ? vec4(tuck - m - over, flat_, HILL, bedOn(-m, flat_ + 0.64)) : vec4(up_, -deep, 0.0, 0.0), home ? vec4(top + sag, sag, u, -9.0) : vec4(0.0));      // (the rock goes down with its plate)
 }`;
 
 // A cut face, put together from the table: six corners a quad, counted by the vertex number alone.
@@ -1481,13 +1522,54 @@ const CUTROCKS = `
 vec3 sediment(float k) { return mix(mix(#5d5244, #917f65, soft(0.0, 0.45, k)), #c9b793, soft(0.55, 1.0, k)); }
 // beds: the shade and the edge of a bed, then the thin leaves within it
 vec3 bedded(vec2 bed, float leaf) { return sediment(bed.x) * (0.86 + 0.28 * beds(leaf).x) * (1.0 - 0.5 * bed.y) * mix(vec3(1.12, 0.97, 0.84), vec3(0.93, 1.0, 1.08), fract(bed.x * 7.3)); }
+// Rock that has been drawn out long and thin. Its patterns hang on the place it had before, so they would be drawn out with it until nothing is left but flat lines (6 times as long and
+// a sixth as thick is 36 to 1). So along the layer they are looked up finer and finer as the rock gets longer, in steps of 1.68, and each step goes over softly into the next; through the layer
+// they are pressed together only a little (see squeezed()). What is left is a grain about 2 to 3 times as long as it is thick: the same rock, and one sees that it has been sheared.
+// drawnOut() comes first: from: the place before, left: how much of the layer's thickness is left (1: all), along, up: how from.x and from.y change from one pixel to the next, to the right and upwards.
+// It gives back where the patterns hang. share: how much of the finer step shows here, finer: how much finer that is. (While share is 0 nothing is read twice, and the coarser step
+// only changes where it does not show.) jumps: here the rock changes from one kind to another between two pixels, so the card would take a step that is far too long, and draw a blurred line:
+// then the sharpness of a pattern is worked out from along and up. (Only then: textureLod is slow where the picture is drawn without a card.)
+float share = 0.0, finer = 1.0; bool jumps = false; vec2 stepRight = vec2(0.0), stepUp = vec2(0.0);
+vec2 drawnOut(vec2 from, float left, vec2 along, vec2 up) {
+  float l = 0.83 * log2(1.0 / clamp(left, 0.05, 1.0)), even_ = 2.0 * floor(l * 0.5 + 0.5), odd = 2.0 * floor(l * 0.5) + 1.0, k = pow(1.68, even_);          // (1.68 ^ (0.83 * log2(6)) = 3 times finer where it is 6 times as long)
+  share = soft(0.15, 0.85, 1.0 - abs(l - odd)); finer = odd > even_ ? 1.68 : 1.0 / 1.68; from.x *= k;
+  stepRight = vec2(along.x * k, up.x); stepUp = vec2(along.y * k, up.y);
+  return from;
+}
+vec2 drawnOut(vec2 from, float left) { return drawnOut(from, left, vec2(dFdx(from.x), dFdy(from.x)), vec2(dFdx(from.y), dFdy(from.y))); }
+// how much closer together the patterns lie through such a layer, and the height y0 in the deep crust as its patterns see it, however thin (thick) that is now
+float squeezed(float left) { return pow(clamp(left, 0.05, 1.0), -0.3); }
+float pressed(float thick) { return pow(clamp(thick / (HILL + 2.0), 0.05, 1.0), -0.45); }          // (its bands lie closer still)
+float deepest(float y0, float thick) { return -0.88 + (y0 + 0.88) * thick / (HILL + 2.0) * pressed(thick); }
+// The stiff mantle: the height at which its patterns hang, down: how far below the Moho. (They hang on the Moho: what the layer gains or loses comes and goes at its lower side. Only the rock
+// close under the Moho has been pressed together; what has become stiff later, deeper down, lies as it came.) And how fast that runs with down
+float hung(float down, float left) { return -2.0 - down - 0.6 * (squeezed(left) - 1.0) * (1.0 - exp(-down / 0.6)); }
+float hungBy(float down, float left) { return 1.0 + (squeezed(left) - 1.0) * exp(-down / 0.6); }
+// A pattern of 512 points at a place that runs k times as fast as drawnOut(): which of its sizes fits, and the pattern itself. add: where it begins, mean: its middle, how wide: k
+// (two steps mixed are flatter than each by itself: that is made good again)
+float fitting(vec2 k) { vec2 a = stepRight * k, b = stepUp * k; return 9.0 + 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-12)); }
+vec4 finely(vec4 first, vec4 second, vec4 mean) { return mean + (mix(first, second, share) - mean) / sqrt(share * share + (1.0 - share) * (1.0 - share)); }
+vec4 grain(sampler2D map, vec2 at, vec2 k, vec2 add, vec4 mean) {
+  vec4 c = texture(map, at * k + add); if (jumps) c = textureLod(map, at * k + add, fitting(k));
+  if (share <= 0.0) return c;
+  k.x *= finer; return finely(c, textureLod(map, at * k + add, fitting(k)), mean);
+}
+const vec4 NOISE = vec4(0.5, 0.5, 0.4, 0.43), BUMP = vec4(0.5, 0.5, 0.32, 0.5);          // the middle of each of their four patterns
+// The clouds and ridges (r) and the fine grain (f) that every rock is painted with. f: where they hang, r: the same with the height counted in layers (1.065 high)
+void clouds(vec2 r, out vec4 a, out vec4 b) { a = grain(uNoise, r, vec2(0.17, 0.42), vec2(0.0), NOISE); b = grain(uNoise, r, vec2(0.62, 1.30), vec2(0.3), NOISE); }
+void grains(vec2 f, out vec4 e, out float grit) { e = grain(uNoise, f, vec2(2.6), vec2(0.6), NOISE); grit = e.g * 0.5 + grain(uNoise, f, vec2(9.0), vec2(0.0), NOISE).g * 0.5; }
+void grains(vec2 f, vec2 r, out vec4 a, out vec4 b, out vec4 e, out float grit) { clouds(r, a, b); grains(f, e, grit); }
 // The deep crust: gneiss, banded and folded, darker and more drawn out further down (r: along, and which layer).
 // other: how much of the other continent's rock, which is not quite the same
-vec3 gneiss(vec2 r, vec4 a, vec4 b, float other, out float relief) {
-  relief = texture(uNoise, vec2(r.x * 0.035 + 0.2, (r.y * 1.55 + (a.r - 0.5) * 1.5 + (b.r - 0.5) * 0.42) * 0.36)).g;
-  float lower = soft(1.9, 2.15, r.y + (b.r - 0.5) * 0.3);
+// down: which layer it belongs to by its colour, drawn: it may be drawn out, see drawnOut()
+vec3 gneiss(vec2 r, float down, bool drawn, vec4 a, vec4 b, float other, out float relief) {
+  float y = (r.y * 1.55 + (a.r - 0.5) * 1.5 + (b.r - 0.5) * 0.42) * 0.36, wide = min(length(vec2(dFdx(y), dFdy(y))), 2.2 * max(length(stepRight), length(stepUp)));
+  relief = texture(uNoise, vec2(r.x * 0.035 + 0.2, y)).g; if (jumps) relief = textureLod(uNoise, vec2(r.x * 0.035 + 0.2, y), 9.0 + log2(max(wide, 1e-6))).g;
+  if (drawn && share > 0.0) relief = finely(vec4(relief), textureLod(uNoise, vec2(r.x * finer * 0.035 + 0.2, y), 9.0 + log2(max(wide, 1e-6))), NOISE).g;
+  float lower = soft(1.9, 2.15, down + (b.r - 0.5) * 0.3);
   return mix(mix(mix(#574c45, #a59686, relief), mix(#332d2b, #75675d, relief), lower), mix(mix(#4d4a48, #a19c96, relief), mix(#2d2b2b, #6a6562, relief), lower), other);
 }
+vec3 gneiss(vec2 r, vec4 a, vec4 b, float other, out float relief) { return gneiss(r, r.y, false, a, b, other, relief); }
 `;
 // The cut face, 1: the continent as it is pulled apart (t 0 to 3).
 const CUTRIFT = `
@@ -1508,10 +1590,14 @@ struct Rock {
   float bed;       // which bed of these
   float cover;     // 1: the old beds that lie on the old crust
   float crack;     // 1 on a fault
+  float left;      // how much of its thickness is left where it has been drawn out (1: all, a stiff block)
+  float deep;      // 1: the deep crust
+  float down;      // there: the height it had. (from holds that height less pressed together, for the patterns, see drawnOut() in 33a)
 };
 // Every block is a stiff piece: find out which one this is, push it back up its fault and turn it back.
 // n: distance from the middle now, y: height as if the coast had not sunk since, b: height of the old land; even, thick: surface and thickness of the crust without the steps
 float drawn(float n) { return n - (now.w - was.w) * tanh(n / max(broad, 0.1)); }
+float left_(float n) { float t = tanh(n / max(broad, 0.1)); return 1.0 - (now.w - was.w) / max(broad, 0.1) * (1.0 - t * t); }          // how much of its thickness is left there
 Rock rooted(float n, float y, float b, float even, float thick) {
   float open_ = 0.0;
   vec2 dn = vec2(dFdx(n), dFdy(n)), dy = vec2(dFdx(y), dFdy(y)); float px = max(length(dy), 1e-5);
@@ -1534,7 +1620,9 @@ Rock rooted(float n, float y, float b, float even, float thick) {
   r.cover = soft(-0.5, 0.5, (r.from.y - 0.45 * b + 0.03) / px) * (1.0 - r.young);
   // the deep crust: flat bands, drawn out thin under the stiff blocks
   float y0 = HILL - (even - y) / thick * (HILL + 2.0), low = soft(-0.86, -0.90, y0);
-  r.from = mix(r.from, vec2(drawn(n), y0), low); r.crack *= 1.0 - low; r.cover *= 1.0 - low;
+  r.left = 1.0; r.down = r.from.y; r.deep = step(0.5, low);
+  if (low > 0.5) { r.left = left_(n); r.down = y0 - 0.2 * (1.0 - r.left); r.from = vec2(drawn(n), deepest(y0, thick)); }
+  r.crack *= 1.0 - low; r.cover *= 1.0 - low;
   return r;
 }
 // The beds that came after the old crust, each in its own colours: the old ones, whole before the rift and broken with their blocks,
@@ -1639,10 +1727,10 @@ Rock early(vec2 at) {
 
 const vec4 LENSES[3] = vec4[3](vec4(2.12, -0.93, 0.34, 0.045), vec4(2.84, -0.70, 0.32, 0.040), vec4(2.66, -1.14, 0.40, 0.050));      // place before, half length, half thickness
 // the left plate's rock, by the place it came from and how many thrusts have carried it. k: what the rift had made of it
-vec3 homeland(vec2 from, int slice, Rock k, vec2 r, vec4 a, vec4 b, float grit, out float relief) {
+vec3 homeland(vec2 from, int slice, Rock k, vec2 r, float down, vec4 a, vec4 b, float grit, out float relief) {
   float u = from.x, v = from.y, top = shelf(u), foot = footing(u), w = max(fwidth(v), 1e-5), young = v - top;
   bool blocks = uPush[3] < 1.05 && u > 0.2; float cooked = blocks ? heat() : 1.0;
-  vec3 c = gneiss(r, a, b, 0.0, relief);
+  vec3 c = gneiss(r, down, true, a, b, 0.0, relief);
   if (slice == 4) {
     // the core: gneiss that was deep down and hot, in light and dark bands. Some of it has melted: lenses of pale granite along the bands
     float s = beds(v * 11.0 + (a.r - 0.5) * 2.2 + (b.r - 0.5) * 0.5).x, hot = soft(0.25, 1.0, uPush[3]), old_;
@@ -1870,31 +1958,38 @@ void onFault(inout vec3 c, inout float relief, float side, float u, float h, flo
   c = mix(c, lying, show); relief = mix(relief, dent, show);
   c *= 1.0 - 0.75 * max(crack, 0.0) * max(in_, 1.0 - clear);
 }
+// The mud on it all, in its beds (see bedAt)
+vec3 muddy(float m, float y, vec4 a, out float x, out vec2 bed) { x = 40.0 + bedAt(m, y) + (a.r - 0.5) * 0.35 * soft(0.0, 0.6, m); bed = beds(x); return bedded(bed, x * 4.0); }
 // The land's side of it. n: distance from the edge, y: height as if the coast had not sunk since, to: from here up to the ground, young: mud that has come since
-vec3 calving(vec3 c, inout float relief, float side, float n, float y, float to, float z, float grit, vec4 a, vec4 b, float young) {
+vec3 calving(vec3 c, inout float relief, float side, float n, float y, float to, float z, float grit, vec4 a, vec4 b, float young, float bed) {
   float h = y + 0.64, come = calved(), px = max(length(vec2(dFdx(y), dFdy(y))), 1e-5);
   if (n > 1.2 || come < 0.01) return c;
-  h += to - to / come;
-  onFault(c, relief, side, -n + stray(side, -n, z), h, 0.67 * soft(0.05, 1.05, n), px / come, z, grit, a, b, side < 0.0 ? 0.0 : uAge.y, young);
+  h += to - to / come; px /= come;
+  // (the mud of the deep sea reaches up the slope, over the sand; bed: which one)
+  float high = 0.67 * soft(0.05, 1.05, n), over = soft(0.0, 1.2, (h - high) / px) * soft(1.0, 0.85, n) * soft(0.95, 1.0, uAge.y); vec2 own = beds(40.0 + bed);
+  c = mix(c, bedded(own, 160.0 + bed * 4.0), over); relief = mix(relief, 0.35 + 0.5 * own.x, over); young = max(young, over);
+  onFault(c, relief, side, -n + stray(side, -n, z), h, high, px, z, grit, a, b, side < 0.0 ? 0.0 : uAge.y, young);
   return c;
 }
-// The sea's side: deep: how far under the bottom of the sea. down, line: for the stiff mantle, see stiff()
-vec3 margin(vec3 c, inout float relief, float side, float m, float q, float y, float deep, float z, vec2 f, vec4 a, vec4 b, vec4 e, float grit, float v) {
+// The sea's side: deep: how far under the bottom of the sea. down: which layer of the crust, see gneiss(), v: how far down through the stiff mantle
+vec3 margin(vec3 c, inout float relief, float side, float m, float q, float y, float deep, float z, vec2 f, float down, vec4 a, vec4 b, vec4 e, float grit, float v) {
   float px = max(length(vec2(dFdx(deep), dFdy(deep))), 1e-5), wide;
   if (m > 1.6 || m < 0.0) return c;
+  vec4 open_sea = vec4(c, relief);
   Margin k = marginAt(side, m, q, z); float u = m + stray(side, m, z), own = basement(side, u, z), h = y + own - k.base, foot = k.foot + own - k.base;          // (beside the ridge the whole column is moved a little)
   // (when the right-hand floor begins to sink, the end of its crust is pointed)
   if (side > 0.0) { float fault = detach(side, u); foot = mix(foot, min(fault, fault - (fault - foot) * soft(0.0, 0.35, m)), soft(0.0, 0.4, 2.0 * uEdge.w - uEdge.z) * step(m, ending(side))); }
   // under the fault: crust, mantle, the first lava
   float lava = soft(${(LAVA[0] - 0.02).toFixed(3)}, ${(LAVA[0] + 0.01).toFixed(3)}, u), hard, below = (foot - h) / px, up = clamp((own - h) / ${CRUSTED.toFixed(3)}, 0.0, 1.0);
   vec3 mantle = stiff(f, a, e, v, lava < 0.5 && u > ending(side) ? 0.0 : soft(2.2, 0.6, abs(below)), hard) * mix(0.80, 1.0, soft(0.0, 0.20, foot - h));
-  vec3 crust = lava > 0.5 ? mix(#565d5f, #30393c, up) * (0.80 + 0.45 * texture(uNoise, vec2(m * 2.3, up * 0.05)).g) : gneiss(vec2(f.x, 1.0 + (0.13 - f.y) / 1.065), a, b, side < 0.0 ? 0.0 : uAge.y, relief);
+  vec3 crust = lava > 0.5 ? mix(#565d5f, #30393c, up) * (0.80 + 0.45 * texture(uNoise, vec2(m * 2.3, up * 0.05)).g) : gneiss(vec2(f.x, 1.0 + (0.13 - f.y) / 1.065), down, true, a, b, side < 0.0 ? 0.0 : uAge.y, relief);
   float in_ = soft(-0.6, 0.6, below); c = mix(crust, mantle, in_); relief = mix(lava > 0.5 ? 0.5 : relief, hard, in_);
   float come = max(calved(), 0.02), roof = h + deep; onFault(c, relief, side, u, roof - (roof - h) / come, own, px / come, z, grit, a, b, side < 0.0 ? 0.0 : uAge.y, soft(${(LAVA[0] - 0.02).toFixed(3)}, ${(LAVA[0] + 0.01).toFixed(3)}, u));
   // the mud on it all
-  float x = deep / 0.07 + (a.r - 0.5) * 0.8, mud = soft(-0.6, 0.6, (h - own + drape(q, m)) / px); vec2 bed = beds(x);
-  c = mix(c, bedded(bed, x * 5.0), mud); relief = mix(relief, 0.35 + 0.5 * bed.x, mud);
-  return c;
+  float x; vec2 bed; vec3 lies_ = muddy(m, y, a, x, bed); float mud = soft(0.0, 1.2, (y - k.base) / px);
+  c = mix(c, lies_, mud); relief = mix(relief, 0.35 + 0.5 * bed.x, mud);
+  open_sea = mix(open_sea, vec4(c, relief), soft(1.6, 1.55, m)); relief = open_sea.a;          // (no seam where this ends)
+  return open_sea.rgb;
 }
 `;
 // The cut face is painted by several small programs, and not by one that can do everything: a graphics card takes many seconds to get a very long program ready,
@@ -1920,7 +2015,7 @@ vec2 heart(vec3 p) { return vec2(p.x - (p.z < 0.0 ? uMelt.w : 0.0), p.y); }     
 vec2 hearth(vec3 p) { return vec2(p.x - (p.z < 0.0 ? uMelt.z : 0.0), p.y); }          // the rift and the ridge
 // stiff mantle: heavy olive-green rock with cracks. down: how far below the Moho, line: the thin dark line there
 vec3 stiff(vec2 at, vec4 a, vec4 e, float down, float line, out float relief) {
-  relief = texture(uBump, at * vec2(0.45, 0.6) + 0.7).b;
+  relief = grain(uBump, at, vec2(0.45, 0.6), vec2(0.7), BUMP).b;
   return mix(#4b4c44, #7f8073, 0.4 * a.g + 0.3 * e.g + 0.5 * (relief - 0.2)) * mix(1.0, 0.78, down) * (1.0 - 0.65 * line);
 }
 // a volcano is built of ash and lava, with a pipe in the middle
@@ -1931,11 +2026,14 @@ vec3 cone(vec3 p, float n) {
 // a thin skin of soil and roots: how much of it is here, x: with roots, y: its green edge
 vec2 soil(vec3 p, float e) {
   float t = vL.z - p.y, skin = 0.022 + 0.018 * (e - 0.5), g = vM.w;
-  return vec2(soft(skin, skin * 0.6, t) * (1.0 - g * 0.6) * (1.0 - uAge.z * step(0.0, vM.x) * 0.5), soft(0.010, 0.004, t) * (1.0 - g));
+  return (1.0 - soft(0.9, 0.0, -vM.y) * soft(uSea.x - 0.25, uSea.x - 0.5, vL.z)) * vec2(soft(skin, skin * 0.6, t) * (1.0 - g * 0.6) * (1.0 - uAge.z * step(0.0, vM.x) * 0.5), soft(0.010, 0.004, t) * (1.0 - g));
 }
 // The face is sawn and a little rough: the sun rakes over it, and there is always some light from where we stand. f: the place its patterns hang on
 vec3 lamp(vec3 p, vec2 f, float relief, float grit, float deep) {
-  vec4 cut = texture(uBump, f * 0.55), cut2 = texture(uBump, mat2(0.8, 0.6, -0.6, 0.8) * f * 1.9 + 0.4);
+  const mat2 TURNED = mat2(0.8, 0.6, -0.6, 0.8);
+  vec4 cut = grain(uBump, f, vec2(0.55), vec2(0.0), BUMP), cut2 = texture(uBump, TURNED * f * 1.9 + 0.4);
+  if (jumps) cut2 = textureLod(uBump, TURNED * f * 1.9 + 0.4, fitting(vec2(1.9)));
+  if (share > 0.0) cut2 = finely(cut2, textureLod(uBump, TURNED * vec2(f.x * finer, f.y) * 1.9 + 0.4, fitting(vec2(1.9 * finer, 1.9))), BUMP);
   vec2 k = (cut.xy - 0.5) * 0.31 + (cut2.xy - 0.5) * 0.22;
   vec3 n = normalize(uFace + vec3(uFace.z * k.x, k.y, -uFace.x * k.x)), eye = normalize(uCam.xyz - p);
   float to = max(dot(n, eye), 0.0);
@@ -1957,30 +2055,30 @@ void main() {
   float band = floor(vP.w + 0.5), v = vL.x / vL.y, X = vM.x, d = -vM.y, relief;
   // patterns that belong to the rock: along the layer and down through it
   float lift = X > 0.0 ? lifted(heart(p)) : 0.0, act = X > 0.0 ? uAge.z * soft(1.6, 0.8, d) : 0.0;        // rock that melt has pushed up; close to the trench the coast is crushed and made anew
-  Rock k = rooted(vR.x, vR.y, vR.z, vO.x, vO.y);
-  if (band > 2.5) k.from = vec2(drawn(vR.x), -2.0 - 1.35 * v);
+  Rock k = rooted(vR.x, vR.y, vR.z, vO.x, vO.y); jumps = band < 2.5 && fwidth(k.deep) > 0.0;
+  float press = band > 2.5 ? hungBy(vL.x, left_(vR.x)) : k.left < 1.0 ? pressed(vO.y) : 1.0; vec2 along = side ? vec2(dFdx(vM.z), dFdy(vM.z)) : vec2(dFdx(vR.x), dFdy(vR.x)), up = band > 2.5 ? vec2(dFdx(vL.x), dFdy(vL.x)) : vec2(dFdx(vR.y), dFdy(vR.y));
+  if (band > 2.5) { k.left = left_(vR.x); k.from = vec2(drawn(vR.x), hung(vL.x, k.left)); }
   k.from.x = side ? vM.z : vM.z < 0.0 ? -k.from.x : k.from.x;
-  vec2 f = k.from, r = vec2(f.x, mix(1.0 + (0.13 - f.y) / 1.065, band + v, act) + lift);
-  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
-  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
+  vec2 f = drawnOut(k.from, side ? 1.0 : k.left, side ? along : along * k.left, up * press), r = vec2(f.x, mix(1.0 + (0.13 - f.y) / 1.065, band + v, act) + lift);
+  vec4 a, b, e; float grit; grains(f, r, a, b, e, grit);
 
   if (band < 2.5) {
     // Beds of sand, mud and limestone, or the old crust under them?
     float laid = mix(k.young + k.cover, band < 0.5 ? 1.0 : 0.0, act), x = (band > 0.5 ? 6.0 : 6.0 * v) + lift * 6.0 / vL.y + (a.r - 0.5) * 0.8;
-    c = gneiss(r, a, b, X < 0.0 ? 0.0 : uAge.y, relief);
+    c = gneiss(r, mix(1.0 + (0.13 - k.down) / 1.065, band + v, act) + lift, true, a, b, X < 0.0 ? 0.0 : uAge.y, relief);
     if (laid > 0.0) {
       vec2 bed = beds(x), own; vec3 new_ = bedded(bed, x * 5.0);
       if (act < 1.0) {
         vec3 rift = rifted(k, vR.z, grit, own);
         // the shallow sea on the left plate leaves the six beds that end up in the mountains
-        if (X < 0.0) rift = mix(rift, strata(k.bed / 6.0), uPlate.x * k.young * (1.0 - k.wedge));
+        if (X < 0.0) rift = mix(rift, strata(k.bed / 6.0), uPlate.x * k.young * (1.0 - k.wedge) * soft(0.6, 1.1, d));
         new_ = mix(rift, new_, act); bed = mix(own, bed, act);
       }
       if (X > 0.0 && band < 0.5 && uGrow.w > 0.0) new_ = scraped(new_, vec2(p.x - uEdge.y, p.y - vI.x), grit);
       c = mix(c, new_, laid); relief = mix(relief, 0.35 + 0.5 * bed.x, laid);
     }
     if (!side) c *= 1.0 - 0.75 * k.crack * (1.0 - act);
-    if (!side && uEdge.w > 0.0) c = mix(calving(c, relief, X < 0.0 ? -1.0 : 1.0, d, vR.y, vL.z - p.y, p.z, grit, a, b, k.young), c, act);          // the last blocks of the thinned edge, see 33f
+    if (!side && uEdge.w > 0.0) c = mix(calving(c, relief, X < 0.0 ? -1.0 : 1.0, vR.x, vR.y, vL.z - p.y, p.z, grit, a, b, k.young, vR.w), c, act);          // the last blocks of the thinned edge, see 33f
     if (!side && X > 0.0 && uRift.z > 0.0) c = pluton(c, vec2(p.x - wander(p.z), p.y), a, b, grit, relief);
     if (band < 0.5 && p.y > vL.w) c = cone(p, a.r);
   } else {
@@ -2003,15 +2101,17 @@ void main() {
   float line = 0.9 * drawn_(e_.off, e_.up, 1.7) * soft(3.3, 2.6, e_.x) * (right ? 1.0 : uPlate.z), relief;
   Carried m = carried(vec2(e_.u, p.y - vI.y), p.z, line);
   vec2 q = m.from + vec2(-1.9, highOf(m.from)); Rock old; float was_ = q.y; bool edge = uPush[3] < 1.05 && m.from.x > LEFT - 1.2;
-  if (uPush[3] < 1.05 && m.from.x > 0.2) { old = early(q + vec2(1.9, 0.0)); q = mix(vec2(-old.from.x, old.from.y), q, heat()); }          // (the old blocks and beds are there until they are crushed too)
-  vec2 f = vec2(abs(uFace.z) < 0.5 ? p.z : q.x, q.y), r = vec2(f.x, 1.0 + (0.13 - q.y) / 1.065);
-  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
-  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
-  vec3 c = homeland(m.from, m.slice, old, r, a, b, grit, relief);
-  if (edge) c = mix(calving(c, relief, -1.0, LEFT - m.from.x, was_, 0.0, p.z, grit, a, b, old.young), c, heat());          // (and the last blocks of the thinned edge, see 33f)
+  float left = 1.0, down = q.y, deep = 0.0;
+  if (uPush[3] < 1.05 && m.from.x > 0.2) { old = early(q + vec2(1.9, 0.0)); down = mix(old.down, down, heat()); deep = old.deep; left = mix(old.left, 1.0, heat()); q = mix(vec2(-old.from.x, old.from.y), q, heat()); }          // (the old blocks and beds are there until they are crushed too)
+  // (the bands of the rock are folded with it and dragged along the thrusts; its fine grain follows them only a little, or it would be combed out like hair)
+  jumps = fwidth(deep) > 0.0; vec2 calm = q + 0.92 * left * (m.calm - m.from); bool side = abs(uFace.z) < 0.5; if (side) { calm.x = p.z; q.x = p.z; left = 1.0; }
+  vec4 a, b, e; float grit; vec2 f = drawnOut(calm, left), right_ = stepRight, up_ = stepUp; grains(f, e, grit);
+  vec2 r = drawnOut(q, left); r.y = 1.0 + (0.13 - q.y) / 1.065; clouds(r, a, b);
+  vec3 c = homeland(m.from, m.slice, old, r, 1.0 + (0.13 - down) / 1.065, a, b, grit, relief);
+  if (edge) c = mix(calving(c, relief, -1.0, LEFT - m.from.x, was_, 0.0, p.z, grit, a, b, old.young, bedOn(LEFT - m.from.x, was_ + 0.64)), c, heat());          // (and the last blocks of the thinned edge, see 33f)
   c *= 1.0 - 0.80 * line;
-  if (abs(uFace.z) > 0.5) c = signs(c, p, 0.0, false, 0.0, 0.0);
-  vec2 skin = soil(p, e.r);
+  if (!side) c = signs(c, p, 0.0, false, 0.0, 0.0);
+  vec2 skin = soil(p, e.r); stepRight = right_; stepUp = up_;
   o = shown(mix(mix(c, #6b5c48, skin.x), uLandA.rgb, skin.y) * lamp(p, f, relief, grit, 0.60), p) * soft(0.0, 0.1, uPlate.y);
 }`;
 
@@ -2024,7 +2124,8 @@ void main() {
   if (p.y < uRift.y || !whole && e_.off <= 0.0 && e_.u <= LEFT) discard;
   measure(p.xy);
   vec2 q; bool torn = false; float slice = 0.0;
-  if (whole) { faults(); q = vec2(-drawn(vR.x), -2.0 - 1.35 * v); deep = 1.3 * v; }
+  float left = 1.0;
+  if (whole) { faults(); left = side ? 1.0 : left_(vR.x); q = vec2(-drawn(vR.x), hung(vL.x, left)); deep = 1.3 * v; }
   else {
     // over the seam: what is left of the ocean, then the other continent
     float wide = 0.86 * pow(ramp(-2.0, 1.7, p.y), 1.25);
@@ -2040,9 +2141,8 @@ void main() {
     }
   }
   bool land = deep < 0.0 && !torn;
-  vec2 f = vec2(side ? p.z : land ? q.x - 0.1 : q.x, q.y), r = vec2(f.x, 1.0 + (0.13 - q.y) / 1.065);
-  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
-  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5; vec3 c;
+  vec2 f = drawnOut(vec2(side ? p.z : land ? q.x - 0.1 : q.x, q.y), left), r = vec2(f.x, 1.0 + (0.13 - q.y) / 1.065);
+  vec4 a, b, e; float grit; vec3 c; grains(f, r, a, b, e, grit);
   if (deep >= 0.0) {
     c = stiff(vec2(r.x, q.y), a, e, ramp(0.0, 1.3, deep), soft(2.4, 0.7, deep / max(length(stepY), 1e-5)), relief);
     if (whole) c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, s) * uSea.w;
@@ -2063,27 +2163,33 @@ void main() {
 }`;
 
 const F_SEACUT = CUTFACE + MARGIN + CUTMARGIN + CUTSIGNS + `
+const float FADES = 1.3;          // how far out from the coast the rock is drawn out
 void main() {
   vec3 p = vP.xyz, c;
   if (p.y < uRift.y || uMore.w > 0.22 && abs(vM.z - 0.35) < 0.25) discard;
   float band = floor(vP.w + 0.5) - 8.0, v = vL.x / vL.y, s = vM.y - 1.0, relief;          // s: past the trench
-  vec2 f = vec2(vM.z * (abs(vM.z) + 0.05) / (abs(vM.z) + 0.3), vR.y);          // (the first of the new plate is drawn out like the edge of the old one)
-  // the last of the continent's crust, drawn out thin: its rock goes on in the same way as under the land
-  float side = vM.w, m = side * -vM.z, last = ending(side), end = 0.0;
-  if (m >= 0.0 && m < 1.6) f.y += vR.x;
-  if (band > 0.5 && m >= 0.0) {
-    float h = vR.x + vR.y, down = (h + 0.33) / (h + vL.x - vL.y + 0.33), lap = last * (band < 2.5 ? 1.0 : 1.0 - 0.7 * down) - m; end = step(0.0, lap);
-    // (the soft deep crust ends first; over it lies a last piece of the upper crust, as in rooted(), see 33b)
-    float low = HILL - (vO.x - h) / vO.y * (HILL + 2.0) / mix(1.0, 1.9, soft(0.0, 0.7 * last, m));
-    if (lap > 0.0 && band > 2.5) f.y = -2.0 - 1.35 * down;
-    else if (lap > 0.0) f = mix(vec2(f.x - side * vO.z, h - vO.w), vec2(f.x, low), soft(-0.86, -0.90, low));
+  // Rock at the edge is drawn out like that of the land beside it, and less and less farther out (left: how much of its thickness it has kept, as left_() and drawn() in 33b). The same patterns run on across the coast.
+  float side = vM.w, m = side > 0.0 && uSea.z > 0.0 ? -vM.z : max(side * -vM.z, 0.0), last = ending(side), thin_ = 1.0 - (vO.y - uAge.y * neck(side, 0.0)) / (HILL + 2.0), t = tanh(-vM.z / FADES), left = 1.0 - thin_ * (1.0 - t * t);
+  float h = vR.x + vR.y, down = h;          // height over the line of the sea floor (from the top of the rock down, not from that of the mud)
+  vec2 f = vec2(vM.z + thin_ * FADES * t, h); bool crust = band > 0.5 && band < 2.5, rock = band > 2.5; float press = 1.0, deep = 0.0;
+  if (crust && m >= 0.0 && m < ${LAVA[0].toFixed(3)}) {
+    if (m > last) crust = false;          // (bare mantle)
+    else {
+      // the last of the continent's crust. The soft deep crust ends first; over it lies a last piece of the upper crust, as in rooted(), see 33b
+      float flat_ = detach(side, m), top = vO.x - (HILL + 0.88) / (HILL + 2.0) * vO.y, first = detach(side, 0.0), up = (first - top) / (first + ${CRUSTED.toFixed(3)}), k = clamp(m / (0.9 * last), 0.0, 1.0);
+      top = mix(flat_, footOf(side, m), mix(up, 1.0, k * sqrt(k))); rock = true; down = -0.88 - (top - h) / vO.y * (HILL + 2.0);
+      if (down < -0.88) { f.y = deepest(down, vO.y); down -= 0.2 * thin_; press = pressed(vO.y); deep = 1.0; }
+      else { f = vec2(vM.z - side * vO.z, h - vO.w); down = f.y; left = 1.0; }
+    }
   }
-  vec2 r = vec2(f.x, end < 0.5 ? band + v : 1.0 + (0.13 - f.y) / 1.065);
-  vec4 a = texture(uNoise, r * vec2(0.17, 0.42)), b = texture(uNoise, r * vec2(0.62, 1.30) + 0.3), e = texture(uNoise, f * 2.6 + 0.6);
-  float grit = e.g * 0.5 + texture(uNoise, f * 9.0).g * 0.5;
+  if (!crust && band > 0.5) { press = hungBy(-${CRUSTED.toFixed(3)} - h, left); f.y = hung(-${CRUSTED.toFixed(3)} - h, left); down = -1.5; rock = true; }
+  jumps = fwidth(deep) > 0.0;
+  if (band < 0.5) { f = vec2(vM.z * (abs(vM.z) + 0.05) / (abs(vM.z) + 0.3), h); left = 1.0; }
+  f = drawnOut(f, left, vec2(dFdx(vM.z), dFdy(vM.z)) * left, vec2(dFdx(h), dFdy(h)) * press);
+  vec2 r = vec2(f.x, rock ? 1.0 + (0.13 - f.y) / 1.065 : band + v);
+  vec4 a, b, e; float grit; grains(f, r, a, b, e, grit);
   if (band < 0.5) {
-    float x = v * 1.5 + (a.r - 0.5) * 0.8; vec2 bed = beds(x);
-    c = bedded(bed, x * 5.0); relief = 0.35 + 0.5 * bed.x;
+    float x; vec2 bed; c = muddy(m, vR.x + vR.y, a, x, bed); relief = 0.35 + 0.5 * bed.x;
   } else if (band < 2.5) {
     // sea floor: lava on top, upright walls of rock that rose along the ridge below it
     c = mix(#565d5f, #30393c, v) * (0.80 + 0.45 * texture(uNoise, vec2(vM.z * 2.3, v * 0.05)).g); relief = 0.5;
@@ -2091,9 +2197,9 @@ void main() {
     c = stiff(f, a, e, v, soft(2.2, 0.6, v / max(fwidth(v), 1e-5)), relief);
     c *= 1.0 + 0.45 * uSea.y * soft(-0.6, 1.4, s) * mix(uSea.w, 1.0, soft(0.0, 0.6, vM.z));
   }
-  c = margin(c, relief, side, m, vM.x, vR.x + vR.y, -vR.y, p.z, f, a, b, e, grit, band < 2.5 ? 0.0 : v);          // (near the land it is not yet sea floor, see 33f)
+  c = margin(c, relief, side, m, vM.x, vR.x + vR.y, -vR.y, p.z, f, 1.0 + (0.13 - down) / 1.065, a, b, e, grit, band < 2.5 ? 0.0 : v);          // (near the land it is not yet sea floor, see 33f)
   float middle = band > 2.5 && m >= 0.0 && m < 1.6 ? 0.5 * (vR.x + vR.y - vL.x + vL.y + 0.33) : (0.5 - v) * vL.y;          // (the arrows run on straight where the foot of the crust goes up and down)
-  c = signs(c, p, band, true, middle, vM.z < 0.0 ? vM.x : -vM.x) * lamp(p, f, relief, grit, 0.60 + 0.12 * soft(0.0, 1.5, abs(vM.z)));
+  c = signs(c, p, band, true, middle, side > 0.0 ? vM.x : -vM.x) * lamp(p, f, relief, grit, 0.60 + 0.12 * soft(0.0, 1.5, abs(vM.z)));
   // what sinks goes soft and hot in the deep, and what has broken off is soon lost to sight
   if (s > 0.0) {
     float slow = creep(p);
@@ -2219,14 +2325,17 @@ float wide(vec2 e) { return 1.0 + 1.15 * max(length(e) - 0.28, 0.0); }
 float map_(vec2 e) { vec4 k = uIsle[1]; return heap(mat2(k.y, k.z, -k.z, k.y) * e, int(k.w)) * 1.3048 * uIsle[2].x; }
 // how high it stands on a floor this deep; h is 1 at the shore
 float built(vec2 e, float deep, float h) {
-  vec4 k = uIsle[1], l = uIsle[2]; float u = clamp((1.0 - h) * max(2.8 * l.w - 1.8, 1.0), 0.0, 1.0);
-  return deep * (1.0 - u * mix(1.0, sqrt(u), 0.5)) + max(h - 1.0, 0.0) * k.x - uIsle[0].w * soft(0.0, 1.0, h);
+  float u = clamp(1.0 - h, 0.0, 1.0);
+  return deep * (1.0 - u * mix(1.0, sqrt(u), 0.5)) + max(h - 1.0, 0.0) * uIsle[1].x - uIsle[0].w * soft(0.0, 1.0, h);
 }
 float built(vec2 e, float deep) { return built(e, deep, map_(e)); }
-// welded on: a low, broad hill that lies on the land, askew. Its foot has gone down with the plate
-float hill(vec2 e, float h) { return h * max(1.0 - length(e) / 0.85, 0.0) * 0.21 * uIsle[1].x * (1.0 - 0.35 * e.x); }
+// welded on: a low, broad hill that lies on the land, askew, with a wandering outline and deep gullies. Its foot has gone down with the plate
+float hill(vec2 e, float h) {
+  vec2 u = sin(e.yx * vec2(6.1, 7.7) + uIsle[0].z * 43.0), v = sin(e * vec2(9.3, 8.1) + uIsle[0].z * 31.0); float l = length(e + 0.095 * u) / 0.80;
+  return mix(h, h * h, 0.5) * max(1.0 - l, 0.0) * (1.0 + 0.6 * l) * (1.0 + 0.28 * v.x * v.y) * 0.165 * uIsle[1].x * (1.0 - 0.3 * e.x);
+}
 // where on its map a corner is laid, X and Z from its middle; squeezed as it is welded on
-vec2 laid_(vec2 e) { return e * wide(e) * uIsle[0].z * vec2(1.0 - 0.25 * uIsle[3].x, 1.0); }
+vec2 laid_(vec2 e) { return e * wide(e) * uIsle[0].z * (1.0 + uIsle[3].x * vec2(-0.25, 0.20)); }
 // the column and row of the shape texture there, when it lies on the land
 vec2 under_(vec2 p) { vec4 c = uIsle[4], r = uIsle[5]; return vec2(max(c.x + p.x * (c.y + p.x * c.z), float(uSeam + 1)), clamp(r.x + p.y * (r.y + p.y * r.z), 0.0, uSize.y - 1.001)); }
 `;
@@ -2235,12 +2344,13 @@ uniform ivec4 uPart;
 centroid out vec3 vW; centroid out vec4 vE;
 void main() {
   vec2 e = vec2(gl_VertexID % uPart.x, gl_VertexID / uPart.x) / float(uPart.x - 1) * 2.0 - 1.0; e *= 0.45 + 0.55 * abs(e);
-  vec2 p = laid_(e); float on = uIsle[3].x, land = on > 0.0 ? min(tall(under_(p)), 0.10 - 0.25 * max(e.x, 0.0)) : 0.0;          // (where the coast behind it is higher it stands before that)
+  vec2 p = laid_(e); float on = uIsle[3].x, coast = on > 0.0 ? tall(under_(p)) : 0.0, land = clamp(coast, -0.10, 0.12 - 0.10 * max(e.x, 0.0));          // (where the coast behind it is higher it stands before that)
   p += uIsle[0].xy;
   float s = p.x - uEdge.z, q = abs(p.x - uEdge.w - uForm.w * offs(p.y)), deep = -floorY(q, -9.0), m = map_(e), h = built(e, deep, m);
   vec4 c = mix(vec4(s < -BEND ? vec3(s, 0.0, 0.0) : slab(s), floorY(q, s)), vec4(s, 0.0, 0.1, -deep), uIsle[2].y);
-  vE = vec4(e, deep, land * on); vW = vec3(uEdge.y + c.x + wave(p.y) + h * sin(c.z), c.w + c.y + h * cos(c.z) - 0.6 * uIsle[2].y * soft(0.6, 0.0, h / deep), p.y);          // (off the bending plate its foot reaches down into the trench)
-  if (on > 0.0) vW = mix(vW, vec3(uEdge.y + s + slab(0.0).x * uSea.w + wave(p.y) * (1.0 - soft(0.0, 7.0, s)), land + hill(e, m) + 0.005 - uIsle[3].y, p.y), on);
+  vW = vec3(uEdge.y + c.x + wave(p.y) + h * sin(c.z), c.w + c.y + h * cos(c.z), p.y);
+  if (on > 0.0) vW = mix(vW, vec3(uEdge.y + s + slab(0.0).x * uSea.w + wave(p.y) * (1.0 - soft(0.0, 7.0, s)), land + hill(e, m) - uIsle[3].y, p.y), on);
+  vE = vec4(e, deep, vW.y - coast);
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const F_ISLE = HEAD + PLACE + LIGHT + WET + ISLE + `
@@ -2248,31 +2358,33 @@ centroid in vec3 vW; centroid in vec4 vE;
 out vec4 o;
 void main() {
   vec2 e = vE.xy, p = (e + uIsle[1].w) * uIsle[0].z, d = vec2(max(0.6 * max(length(dFdx(e)), length(dFdy(e))), 0.012), 0.0);
-  float green = uIsle[2].z, near = uIsle[2].w, on = uIsle[3].x, deep = vE.z, h = built(e, deep), wet = uSea.x - vW.y, dim = soft(0.05, 0.40, wet), high = max(uSun.y, 0.0), w = 0.004 + 0.6 * fwidth(wet);
+  float green = uIsle[2].z, on = uIsle[3].x, deep = vE.z, h = built(e, deep), wet = uSea.x - vW.y, dim = soft(0.05, 0.40, wet), high = max(uSun.y, 0.0), w = 0.004 + 0.6 * fwidth(wet);
   vec4 r = vec4(built(e - d, deep), built(e + d, deep), built(e - d.yx, deep), built(e + d.yx, deep)); vec2 slope = vec2(0.0);
   if (on > 0.0) {
-    float m = hill(e, map_(e)); h = mix(h, m, on); if (on > 0.98 && m < 0.004) discard;
     r = mix(r, vec4(hill(e - d, map_(e - d)), hill(e + d, map_(e + d)), hill(e - d.yx, map_(e - d.yx)), hill(e + d.yx, map_(e + d.yx))), on);
     slope = textureLod(uSkin, (under_(laid_(e)) + 0.5) / uSize.xy, 0.0).xy * 2.0 - 1.0; slope *= on / (1.0 - min(abs(slope), 0.98));          // that of the land it lies on
   }
-  if (h < 0.004 || wet > mix(0.55 + 0.4 * near, 0.12, soft(0.6, 1.0, on))) discard;          // (further down it has the colour of the floor behind it)
-  float run = 2.0 * d.x * uIsle[0].z * wide(e); vec3 n = normalize(vec3(r.x - r.y - slope.x * run, run, r.z - r.w - slope.y * run)), k = texture(uBump, p * 2.3).xyz - 0.5;
   vec4 a = texture(uNoise, p * 0.9), b = texture(uNoise, p * 3.7);
+  // Out at sea its flank has the colour of the floor behind it from 0.55 down. Near the trench other things lie behind it, and it fades into them;
+  // welded on it runs out over the sand of the coast, torn at the edge
+  float there = mix(1.0, soft(0.30, 0.0, wet), uIsle[2].w); there = mix(there, soft(0.010, 0.045, vE.w + 0.07 * (b.g - 0.5) + 0.05 * (a.g - 0.5)) * soft(0.10, 0.0, wet), on);
+  if (h < 0.004 || wet > 0.55 || there < 0.02 || vW.z > 4.99) discard;          // (its lost corners reach out past the front: they would hide the water there)
+  float run = 2.0 * d.x * uIsle[0].z * wide(e); vec3 n = normalize(vec3(r.x - r.y - slope.x * run, run, r.z - r.w - slope.y * run)), k = texture(uBump, p * 2.3).xyz - 0.5;
   h = on > 0.0 ? -wet : h - deep;
-  // lava, green, sand; further down it looks like the floor
+  // lava, green, sand; further down it looks like the floor. (Welded on the lava shows wherever it is steep)
   vec3 c = mix(#2c2725, #6a5a4f, 0.6 * b.g + 0.9 * k.z);
-  c = mix(c, mix(uWood.rgb, uLandA.rgb, 0.3 + 0.5 * b.r) * (0.75 + 0.5 * b.g), soft(0.55, 0.30, 1.0 - n.y + 0.5 * (b.r - 0.5)) * soft(-0.05, 0.30, green - 0.6 * a.g));
+  float bare = 1.0 - n.y + 0.5 * (b.r - 0.5); c *= 1.0 + on * soft(0.06, 0.25, bare) * (0.9 * k.z + 0.8 * (b.g - 0.5) - 0.12);
+  c = mix(c, mix(uWood.rgb, uLandA.rgb, 0.3 + 0.5 * b.r) * (0.75 + 0.5 * b.g), soft(mix(0.55, 0.20, on), mix(0.30, 0.02, on), bare) * soft(-0.05, 0.30, green - 0.6 * a.g));
+  c = mix(c, mix(#6b5d49, #a8966f, b.g), on * 0.6 * soft(0.075, 0.015, vE.w + 0.10 * (b.g - 0.5) + 0.06 * (a.g - 0.5)));          // stones and sand at its foot
   c = mix(c, mix(#5e544a, #bfae88, green), soft(0.016, 0.004, h + 0.03 * (b.g - 0.5)));
-  c = mix(c, mix(#75826a, mix(#64767e, #5d6d66, min(near, 1.0)) * (0.7 + 0.6 * b.g) * mix(1.0, 0.86, soft(0.10, 0.45, wet)), soft(0.02, 0.12, wet)), soft(0.002, 0.012, wet));
-  c = mix(c, mix(#c9b48c, #5d6d66, soft(0.0, 0.42, wet)) * (0.86 + 0.28 * b.g), 0.8 * on * soft(0.0, 0.03, wet));          // the coast's own sand
-  c *= 1.0 - 0.65 * uIsle[2].y * (1.0 - on) * soft(0.25, 0.95, wet);
-  n = normalize(mix(n + 0.45 * k.xzy * vec3(1.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), dim));
+  c = mix(c, mix(#75826a, #64767e * (0.7 + 0.6 * b.g) * mix(1.0, 0.86, soft(0.10, 0.45, wet)), soft(0.02, 0.12, wet)), soft(0.002, 0.012, wet));
+  n = normalize(mix(n + (0.45 + 0.5 * on) * k.xzy * vec3(1.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), dim));
   float lit = softened(sunlit(vW, n), wet) * clouds(vW);
   c *= uSunC.rgb * lit * mix(max(dot(n, uSun.xyz), 0.0), high, soft(0.0, 0.15, wet)) + dome(n);
-  if (wet > 0.0) c = drowned(c, mix(min(wet * max(3.4 - 1.1 * near, 1.5) + 0.06, max(wet, deep + 0.04 + 0.12 * near)), wet, uIsle[2].y), lit * high, vW.xz);
+  if (wet > 0.0) c = drowned(c, mix(min(wet * 3.4 + 0.06, max(wet, deep + 0.04)), wet, 0.35 * uIsle[2].w), lit * high, vW.xz);
   // surf
   c = mix(c, #e8efee * (dome(n) + uSunC.rgb * lit * high), soft(w, 0.0, abs(wet - 0.003)) * min(0.008 / w, 1.0) * (0.5 + 0.2 * sin(uCam.w * 0.6 + 9.0 * a.r)));
-  o = give(c, vW);
+  o = give(c, vW) * there;
 }`;
 /* ── Small things: spruces, houses, and all that stands round them ── */
 const V_SMALL = HEAD + CAST + `
@@ -3076,7 +3188,7 @@ async function create(canvas, options) {
   }
   function floorY(q, s) {
     q = Math.max(q, 0);
-    return mix(-0.5, -(0.44 + 0.27 * Math.sqrt(q + S.cool)) - 0.10 * S.alive * Math.exp(-q * q * 60), S.seabed) + S.dip * (0.05 * Math.exp(-(s + 1.5) * (s + 1.5) * 4) - 0.16 * Math.exp(-s * s * 2.5));
+    return mix(-0.5, -(0.44 + 0.27 * Math.sqrt(Math.sqrt(q * q + 0.0009) + S.cool)) - 0.10 * S.alive * Math.exp(-q * q * 60), S.seabed) + S.dip * (0.05 * Math.exp(-(s + 1.5) * (s + 1.5) * 4) - 0.16 * Math.exp(-s * s * 2.5));
   }
 
   // where the ridge is now: across, and how much lower than at first (it bends down with its plate just before the trench)
@@ -3096,7 +3208,8 @@ async function create(canvas, options) {
     S.seabed = SEABED(t); S.grow = GROW(t); S.cool = COOL(t); S.alive = ALIVE(t); S.dip = DIP(t); S.hang = HANG(t);
     // the bend: from flat to steep, added up in small steps. (Past the trench the way down is there from the start, the break between the plates;
     // before it the sea floor only learns to bend. As long as the plates move apart nothing is bent.)
-    const down = (s) => late ? STEEP * mix(smooth(-0.2, 0.6, s), smooth(-BEND, 1.3, s), S.dip) : 0;
+    const deep = late ? 0.5 * smooth(3.12, 3.35, t) : 0;          // (at first it starts just past the trench, so that the coast does not drop all at once)
+    const down = (s) => late ? STEEP * mix(smooth(0.3 - deep, 1.1 - deep, s), smooth(-BEND, 1.3, s), S.dip) : 0;
     let x = 0, y = 0, a = 0;
     for (let i = 0; i < POINTS; i++) {
       const s = i * STEP - BEND, k = i * 4;
@@ -3127,11 +3240,11 @@ async function create(canvas, options) {
     const [m, z, r, high_, map, from, turn_, green, home] = ISLES[k], t = S.t, up_ = smooth(from, from + 0.33, t), a = (m > 0 ? 2 * S.mid : 0) - m * S.wide / 10, buried = smooth(0.18, 0.45, S.grow);
     if (up_ <= 0 || buried >= 1) return 0;
     // It rides with its plate until its foot catches in the trench. Then the coast slows it down, and there it stops
-    const s0 = a - S.W, to = away(1, home), s = s0 < 0.2 ? s0 : to - (to - 0.2) * Math.exp(-(s0 - 0.2) / (to - 0.2)), on = smooth(0.0, 1.3, s0) * S.dip;
-    dock.at = s; dock.up = (smooth(-1, 0.2, s0) + on) / 2 * S.dip;
+    const s0 = a - S.W, to = away(1, home + 0.32 * WEDGE(t)), s = s0 < 0.2 ? s0 : to - (to - 0.2) * Math.exp(-(s0 - 0.2) / (to - 0.2)), on = smooth(0.0, 1.3, s0) * S.dip;
+    dock.at = s; dock.up = smooth(-0.8, 1.2, s0) * S.dip;
     const sunk_ = (0.03 + 0.05 * green) * smooth(2.7, 4.5, t);
     island.set([s + S.W, z, r * (0.35 + 0.65 * up_), sunk_, 1.05 * high_, Math.cos(turn_ + 0.4 * on), Math.sin(turn_ + 0.4 * on), map,
-      up_, smooth(-1.65, -0.4, s0) * S.dip, mix(green * smooth(from, from + 0.7, t), 0.32, on), smooth(-2.4, -0.5, s0), on, 0.5 * buried, 0, 0]);
+      up_, smooth(-1.65, -0.4, s0), mix(green * smooth(from, from + 0.7, t), 0.42, on), smooth(-2.6, -1.0, s0), on, 0.5 * buried, 0, 0]);
     if (on > 0) {
       const line = (i, a, b, c, w) => { island[i] = b; island[i + 1] = (c - a) / 2 / w; island[i + 2] = (a + c - 2 * b) / 2 / w / w; };
       line(16, ...[-0.5, 0, 0.5].map((v) => seat(range.x, homeOf(Math.max(s, 0.5) + v)) + 1), 0.5); island[16] += island[17] * Math.min(s - 0.5, 0);
@@ -3534,8 +3647,13 @@ async function create(canvas, options) {
     gl.enable(gl.CULL_FACE);
     for (const k of [first, 1 - first]) { gl.frontFace(k ? gl.CCW : gl.CW); use(paint, k, cols + 1); sheet(M.land, k === first); }
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW);
-    if (open && S.grow < 0.45) { use(P.isle, ISLET); for (let k = 0; k < ISLES.length; k++) if (isle(k)) { gl.uniform4fv(P.isle.at["uIsle[0]"], island); sheet(M.isle); } }          // (welded on they stay until the mountains have buried them)
     if (sea) for (let k = 0; k < 2; k++) { use(P.seabed, k, SEA + 2); sheet(M.sea); }
+    // the islands come over what lies behind them: their foot fades (welded on they stay until the mountains have buried them)
+    if (open && S.grow < 0.45) {
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(P.isle, ISLET);
+      for (const k of eye[2] > 0 ? ISLES_BACK : ISLES_FRONT) if (isle(k)) { gl.uniform4fv(P.isle.at["uIsle[0]"], island); sheet(M.isle); }
+      gl.disable(gl.BLEND);
+    }
     ways.forEach((seen_, way) => { if (seen_) faces(way, open && way < 2); });
     if (homes) { for (const w of M.woods) small(P.small, Math.hypot(eye[0] - w.at[0], eye[2] - w.at[1]) < 2.6 ? w.close : w.afar, 0); for (const h of M.homes) small(P.home, h, 0); }
     whole(P.sky);
