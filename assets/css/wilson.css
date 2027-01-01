@@ -344,6 +344,13 @@ html.wil-held nav {
   transition: opacity 480ms ease-out, visibility 0s;
 }
 
+/* (while the model is turned or time runs one looks at the model; they come back when it
+   stands still) */
+.is-in.is-ready.is-stirring .wil-names {
+  opacity: 0.1;
+  transition: opacity 160ms linear, visibility 0s;
+}
+
 /* ── The ground under the words ──
    Nothing behind a word is brighter than --wil-ceiling (darken: the darker of
    the two), so it can be read over snow at noon, and over the dark air the
@@ -488,7 +495,7 @@ html.wil-held nav {
 
 .wil-room .wil-steps,
 .wil-room .wil-panels,
-.wil-places {
+.wil-names {
   list-style: none;
 }
 
@@ -860,6 +867,45 @@ html.wil-held nav {
     0 0 8px rgb(var(--wil-ground) / 0.75),
     0 0 16px rgb(var(--wil-ground) / 0.6),
     0 0 28px rgb(var(--wil-ground) / 0.4);
+}
+
+/* most names are only a dot, which says its word when it is pointed at, has the
+   focus or is pressed. The button on it is larger than the dot. */
+.wil-spot {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.wil-spots .wil-dot,
+.wil-spots .wil-lead,
+.wil-spots .wil-word {
+  transition: opacity 180ms linear;
+}
+
+.wil-name.is-dot .wil-lead,
+.wil-name.is-dot .wil-word,
+.wil-name.is-close .wil-dot {
+  opacity: 0;
+}
+
+.wil-name.is-said {
+  z-index: 1;
+}
+
+.wil-name.is-said .wil-lead,
+.wil-name.is-said .wil-word {
+  opacity: 1;
 }
 
 /* (the name of an open place is the heading of its text) */

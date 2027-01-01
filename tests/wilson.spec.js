@@ -14,7 +14,7 @@ const ENGINE = "**/assets/js/wilson-scene.js*", LAND = "**/wilson-land.bin*", FI
 
 // Runs in the page. Everything the page asks of the engine is written down in window.__wil.
 const STAND_IN = `(function () {
-  var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, quality: [], reduced: null, tier: "", bytes: 0 };
+  var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, quality: [], rest: [], rests: 0, size: [], reduced: null, tier: "", bytes: 0 };
   window.WilsonScene = { create: function (canvas, opt) {
     var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, veil = null, small = document.createElement("canvas");
     // the ground under the words, as the engine prints it on its picture (F_PRINT there)
@@ -29,9 +29,11 @@ const STAND_IN = `(function () {
     }
     log.made++; log.reduced = opt.reduced; log.tier = opt.tier; log.bytes = opt.data.byteLength; opt.told(0.5);
     return Promise.resolve(window.__making).then(function () { return {
-      resize: function (cw, ch) { w = cw; h = ch; canvas.width = cw; canvas.height = ch; },
+      resize: function (cw, ch, ratio, calm) { log.size = [ratio, calm]; if (w !== cw || h !== ch) { w = cw; h = ch; canvas.width = cw; canvas.height = ch; } },
+      rest: function (on) { log.rest.push(on); },
       quality: function (k) { log.quality.push(k); },
-      cost: function () { return Promise.resolve((window.__cost || function () { return 4; })(log.quality[log.quality.length - 1])); },
+      // (calm: a picture at rest)
+      cost: function (calm) { return Promise.resolve(calm ? (window.__calm || function () { return 8; })() : (window.__cost || function () { return 4; })(log.quality[log.quality.length - 1])); },
       time: function (v) { t = v; log.time = v; if (log.times[log.times.length - 1] !== v) log.times.push(v); },
       orbit: function (y, p) { log.orbit = [y, p]; },
       zoom: function (k) { log.zoom = k; },
@@ -39,19 +41,26 @@ const STAND_IN = `(function () {
       insets: function (a, b, c, d) { log.insets = [a, b, c, d]; },
       veil: function (map, w, h) { veil = { map: map.slice(), w: w, h: h }; },
       frame: function () {
-        var paint = window.__paint || "#46525e";
-        log.frames++; g.fillStyle = paint; g.fillRect(0, 0, w, h);
+        var paint = window.__paint || "#46525e", resting = log.rest[log.rest.length - 1];
+        log.frames++; if (resting) log.rests++; g.fillStyle = paint; g.fillRect(0, 0, w, h);
         if (veil) { if (veil.on !== paint) ground(paint); g.drawImage(small, 0, 0, w, h); }
-        for (var end = performance.now() + (window.__slow || 0); performance.now() < end;) { /* a slow computer */ }
-        return false;
+        for (var end = performance.now() + (resting ? window.__slowRest || 0 : window.__slow || 0); performance.now() < end;) { /* a slow computer */ }
+        return !!window.__mist;
       },
       anchor: function (id, out) {
         var places = ${JSON.stringify(PLACES)}, i = places.indexOf(id), room = log.insets || [56, 0, 260, 0];
         var free = h - room[0] - room[2], wide = w - room[3];
         if (i >= 0) { out.x = room[3] + wide * (0.2 + 0.1 * i); out.y = room[0] + free * (0.92 - 0.12 * i); out.on = t > 6.7 && performance.now() - (log.flown || 0) >= (window.__flight || 0) ? 1 : 0; return out; }
-        var at = { riftvalley: 1, faults: 1, neck: 2, baremantle: 2, ridge: 3, shelf: 3, trench: 4, slab: 4, arc: 4 }[id];
-        var k = { faults: 1, baremantle: 1, shelf: 1, slab: 1, arc: 2 }[id] || 0;
-        out.x = room[3] + wide * (0.3 + 0.2 * k); out.y = room[0] + free * (0.6 + 0.12 * k); out.on = at !== undefined && Math.abs(t - at) < 0.4 ? 1 : 0;
+        // what there is at each step, and where (shares of the free room)
+        var at = [{}, { riftvalley: [0.3, 0.6], faults: [0.5, 0.72], thinned: [0.68, 0.55], melt: [0.42, 0.9] },
+          { neck: [0.3, 0.6], baremantle: [0.5, 0.72], newcrust: [0.42, 0.5], blocks: [0.68, 0.6], caldera: [0.75, 0.3] },
+          { ridge: [0.3, 0.6], shelf: [0.5, 0.72], islands: [0.45, 0.4], sediment: [0.65, 0.85] },
+          { ridge: [0.2, 0.45], trench: [0.3, 0.6], slab: [0.5, 0.72], arc: [0.7, 0.84], chamber: [0.8, 0.6], dikes: [0.78, 0.45], islands: [0.45, 0.35] },
+          { trench: [0.3, 0.6], slab: [0.5, 0.72], terrane: [0.7, 0.84], arc: [0.6, 0.4], chamber: [0.8, 0.6], dikes: [0.78, 0.45], wedge: [0.45, 0.35] },
+          { suture2: [0.3, 0.6], root: [0.5, 0.72], foreland: [0.7, 0.84], pluton: [0.8, 0.6] }, {}][Math.round(t)][id];
+        if (!at) { out.on = 0; return out; }
+        // (seen from closer by they are further apart)
+        out.x = room[3] + wide * (0.5 + (at[0] - 0.5) * log.zoom); out.y = room[0] + free * (0.6 + (at[1] - 0.6) * log.zoom); out.on = Math.abs(t - Math.round(t)) < 0.4 ? 1 : 0;
         return out;
       },
       // the old continent's layers, seen straight from the front: a side that ends at four fifths of the free width
@@ -775,9 +784,149 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await expect.poll(async () => (await at("ridge")).up).toBeGreaterThan(20);
   });
 
-  test("the words of the page do not name what the model does not show", async ({ page }) => {
-    const html = await (await page.request.get(PAGE)).text();
-    expect(html).not.toMatch(/[ck]aldera/i);
+  /* ── Few names, and dots for the others ── */
+  // what is written out at each step, and what is only a dot
+  const WRITTEN = {
+    1: [["faults", "thinned", "melt"], ["riftvalley"]],
+    2: [["newcrust", "baremantle", "neck"], ["blocks", "caldera"]],
+    3: [["ridge", "islands", "sediment"], ["shelf"]],
+    4: [["slab", "trench", "arc", "ridge"], ["chamber", "dikes", "islands"]],
+    5: [["slab", "terrane", "trench"], ["wedge", "arc", "chamber", "dikes"]],
+    6: [["suture2", "root", "foreland"], ["pluton"]],
+  };
+  const nameOf = (page, id) => page.locator(`.wil-name[data-name="${id}"]`);
+  // is its word seen, and its dot?
+  const seenOf = (page, id) => nameOf(page, id).evaluate((e) => {
+    const on = (el) => getComputedStyle(e).visibility === "visible" && Number(getComputedStyle(e).opacity) > 0.9 && Number(getComputedStyle(el).opacity) > 0.9;
+    return [on(e.querySelector(".wil-word")), on(e.querySelector(".wil-dot"))];
+  });
+  // no hand on the model and no time running: the names are there again
+  const still = (page) => expect.poll(() => page.evaluate(() => !document.querySelector(".wil-room").matches(".is-stirring") && getComputedStyle(document.querySelector(".wil-spots")).opacity)).toBe("1");
+
+  test("at each step three or four names are written out, and the others are dots", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [i, [words, dots]] of Object.entries(WRITTEN)) {
+      await hurry(page, Number(i));
+      await settled(page, Number(i));
+      await still(page);
+      for (const id of words) await expect.poll(() => seenOf(page, id), id).toEqual([true, true]);
+      for (const id of dots) await expect.poll(() => seenOf(page, id), id).toEqual([false, true]);
+      // who listens to the page gets every one of them once: the words as they are, the dots as buttons
+      const list = page.getByRole("list", { name: "Navn på modellen" });
+      for (const id of words) { await expect(list.getByText(await nameOf(page, id).locator(".wil-word").textContent(), { exact: true })).toHaveAttribute("id", "wil-l-" + id); await expect(nameOf(page, id).locator(".wil-word")).not.toHaveAttribute("aria-hidden", /./); await expect(nameOf(page, id).getByRole("button")).toHaveCount(0); }
+      for (const id of dots) await expect(list.getByRole("button", { name: await nameOf(page, id).locator(".wil-word").textContent(), exact: true })).toBeVisible();
+      await expect(list.getByRole("button")).toHaveCount(dots.length);
+    }
+  });
+
+  test("a dot says its name under the mouse, with the focus of the keyboard, and when it is pressed", async ({ page }) => {
+    await open(page);
+    await hurry(page, 2);
+    await settled(page, 2);
+    await still(page);
+    const blocks = nameOf(page, "blocks").getByRole("button"), caldera = nameOf(page, "caldera").getByRole("button");
+    await blocks.hover();
+    await expect.poll(() => seenOf(page, "blocks")).toEqual([true, true]);
+    await caldera.hover();
+    await expect.poll(() => seenOf(page, "caldera")).toEqual([true, true]);
+    await expect.poll(() => seenOf(page, "blocks")).toEqual([false, true]);      // (one at a time)
+    // pressed, it stays; a press beside it takes it away
+    await caldera.click();
+    await page.mouse.move(700, 120);
+    await page.waitForTimeout(400);
+    expect(await seenOf(page, "caldera")).toEqual([true, true]);
+    await page.mouse.click(700, 120);
+    await expect.poll(() => seenOf(page, "caldera")).toEqual([false, true]);
+    // the keyboard
+    await page.locator(".wil-toggle").focus();
+    await page.keyboard.press("Tab");
+    for (let i = 0; i < 4 && !(await blocks.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(blocks).toBeFocused();
+    await expect.poll(() => seenOf(page, "blocks")).toEqual([true, true]);
+    await page.keyboard.press("Tab");
+    await expect.poll(() => seenOf(page, "blocks")).toEqual([false, true]);
+    // no dot without names
+    await page.locator(".wil-toggle").click();
+    await expect(blocks).toBeHidden();
+    await expect.poll(() => seenOf(page, "blocks")).toEqual([false, false]);
+  });
+
+  test("a turn of the model can begin on a dot", async ({ page }) => {
+    await open(page);
+    await hurry(page, 2);
+    await settled(page, 2);
+    await still(page);
+    const at = await nameOf(page, "blocks").getByRole("button").boundingBox();
+    await page.mouse.move(at.x + 14, at.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(at.x - 120, at.y + 14, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await wil(page, "orbit"))[0])).toBeGreaterThan(0.2);
+    await still(page);
+    expect(await seenOf(page, "blocks")).toEqual([false, true]);
+  });
+
+  for (const [w, h] of [[1440, 810], [1100, 700], [820, 1180], [700, 480]]) {
+    test(`a dot is large enough to hit, and never under a word or a key (${w}x${h})`, async ({ page }) => {
+      await open(page, [w, h]);
+      await page.evaluate(() => document.fonts.ready);
+      let dots = 0;
+      for (const i of [1, 2, 3, 4, 5, 6]) {
+        await hurry(page, i);
+        await settled(page, i);
+        await still(page);
+        const found = await page.evaluate(() => {
+          const box = (e) => e.getBoundingClientRect(), all = [...document.querySelectorAll(".wil-spot")].filter((e) => getComputedStyle(e).visibility === "visible" && !e.hidden);
+          const others = [".wil-step.is-on", ".wil-toggle", ".wil-close", ".wil-foot"].map((q) => box(document.querySelector(".wil-room " + q)));
+          return all.map((e) => {
+            const r = box(e), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { id: e.parentNode.dataset.name, size: Math.min(r.width, r.height), free: !others.some((o) => Math.min(r.right, o.right) - Math.max(r.left, o.left) > 0.5 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 0.5), hit: hit === e };
+          });
+        });
+        for (const d of found) expect(d, `step ${i + 1}`).toEqual({ id: d.id, size: 28, free: true, hit: true });
+        dots += found.length;
+      }
+      expect(dots).toBeGreaterThan(2);
+    });
+  }
+
+  test("seen from close by more names are written out", async ({ page }) => {
+    await open(page);
+    await hurry(page, 4);
+    await settled(page, 4);
+    await still(page);
+    const many = () => page.locator(".wil-name:not(.wil-place):not(.is-dot) .wil-word:visible").count();
+    await expect.poll(many).toBe(4);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("+");
+    await expect.poll(many).toBeGreaterThan(4);
+  });
+
+  test("the names are almost gone while the model is turned or time runs, and come back", async ({ page }) => {
+    await open(page);
+    const seen = () => page.evaluate(() => Number(getComputedStyle(document.querySelector(".wil-spots")).opacity));
+    await still(page);
+    await page.mouse.move(800, 300);
+    await page.mouse.down();
+    expect(await seen()).toBe(1);          // (a mere press does nothing to them)
+    await page.mouse.move(860, 300, { steps: 4 });
+    await expect.poll(seen).toBeLessThan(0.15);
+    await page.mouse.up();
+    await still(page);
+    await stop(page, 1).click();
+    await expect.poll(seen).toBeLessThan(0.15);
+    await settled(page, 1);
+    await still(page);
+    await page.keyboard.press("+");
+    await expect.poll(seen).toBeLessThan(0.15);
+    await still(page);
+  });
+
+  test("sediment is called just that", async ({ page }) => {
+    await open(page);
+    await expect(nameOf(page, "sediment").locator(".wil-word")).toHaveText("Sedimenter");
+    const texts = await page.evaluate(() => JSON.parse(document.querySelector("#i18n-data").textContent));
+    expect([texts.nb["wil.l.sediment"], texts.en["wil.l.sediment"]]).toEqual(["Sedimenter", "Sediment"]);
   });
 
   // the names of the old continent's layers and the two brackets, as they are seen
@@ -1063,6 +1212,72 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await quickScreen(page, "1 + 3 * k * k", { rate: 100 });
     await play(page);
     expect(await pace(page)).toBeGreaterThan(0.9);
+  });
+
+  test.describe("on a screen with two points to a px", () => {
+    test.use({ deviceScaleFactor: 2 });
+    // (2 ms whatever the size, and 40 ms for all the pixels: half of them each way while something moves)
+    const heavy = (page) => page.addInitScript(() => { window.__mist = true; window.__cost = (k) => 2 + 40 * k * k; });
+
+    test("the picture at rest has all the points of the screen, and the moving one as many as it can be drawn with", async ({ page }) => {
+      await heavy(page);
+      // a picture at rest takes long here, and nobody minds
+      await page.addInitScript(() => { window.__calm = () => 90; window.__slowRest = 90; });
+      await open(page, [1440, 810]);
+      const resting = () => page.evaluate(() => window.__wil.rest.slice(-1)[0] || false);
+      await expect.poll(resting).toBe(true);
+      const quality = (await wil(page, "quality")).pop(), [live, calm] = await wil(page, "size");
+      expect(quality).toBeCloseTo(Math.sqrt(11 / 40), 3);
+      expect(live * live * 1440 * 810).toBeLessThan(3.21e6);
+      expect(calm).toBe(2);
+      // the hand on it: from the first picture that shows the turn it is the light one
+      await page.evaluate(() => {
+        const log = window.__wil;
+        window.__first = null;
+        (function look() { if (!window.__first && Math.abs(log.orbit[0]) > 0.001) window.__first = { resting: log.rest.slice(-1)[0], rests: log.rests }; requestAnimationFrame(look); })();
+      });
+      await page.mouse.move(800, 300);
+      await page.mouse.down();
+      await page.mouse.move(900, 300, { steps: 6 });
+      await expect.poll(() => page.evaluate(() => window.__first)).toBeTruthy();
+      const first = await page.evaluate(() => window.__first);
+      expect(first.resting).toBe(false);
+      expect(await resting()).toBe(false);          // (the hand still holds it)
+      expect(await wil(page, "rests")).toBe(first.rests);
+      await page.mouse.up();
+      await expect.poll(resting).toBe(true);
+      // the same while time runs, and for a place that is flown to
+      await stop(page, 1).click();
+      await expect.poll(resting).toBe(false);
+      await settled(page, 1);
+      await expect.poll(resting).toBe(true);
+      // at rest it comes at a calm beat, and those slow pictures do not make it coarser
+      const count = () => page.evaluate(() => [window.__wil.frames, window.__wil.rests]), before = await count();
+      await page.waitForTimeout(3000);
+      const after = await count(), n = after[0] - before[0];
+      expect(n).toBeGreaterThan(5);
+      expect(n).toBeLessThan(24);
+      expect(after[1] - before[1]).toBe(n);
+      expect((await wil(page, "quality")).pop()).toBe(quality);
+      expect(await wil(page, "size")).toEqual([live, calm]);
+    });
+
+    test("a picture at rest that would take too long has fewer points", async ({ page }) => {
+      await heavy(page);
+      await page.addInitScript(() => { window.__calm = () => 250; });
+      await open(page, [1440, 810]);
+      const [live, calm] = await wil(page, "size"), quality = (await wil(page, "quality")).pop();
+      expect(calm).toBeCloseTo(2 * Math.sqrt(100 / 250), 3);
+      expect(calm).toBeGreaterThan(live * quality);
+    });
+
+    test("where all the points can be drawn in time there is one kind of picture", async ({ page }) => {
+      await page.addInitScript(() => { window.__mist = true; });
+      await open(page, [1440, 810]);
+      const [live, calm] = await wil(page, "size");
+      expect(calm).toBe(live);
+      expect((await wil(page, "quality")).pop()).toBe(1);
+    });
   });
 
   test("a model that is far too fine for this computer is made coarser at once, and for a week", async ({ page }) => {
@@ -1833,6 +2048,38 @@ test.describe("3D Wilson cycle: the real model", () => {
     expect(off.error).toBe(0);
   });
 
+  test("the picture at rest is the same one, only sharper, and nothing has to be made when it changes", async ({ page }) => {
+    test.setTimeout(240000);
+    await engine(page);
+    const seen = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2");
+      if (!gl) return "skip";
+      const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", told() {} });
+      let made = 0;
+      for (const k of ["texStorage2D", "renderbufferStorageMultisample", "bufferData"]) { const was = gl[k]; gl[k] = function (...a) { made++; return was.apply(gl, a); }; }
+      scene.resize(480, 270, 1, 2); scene.quality(0.5); scene.insets(20, 0, 20, 0); scene.time(1); scene.still();
+      const W = 960, H = 540, look = (now, rest) => {
+        made = 0; scene.rest(rest); scene.frame(now);
+        const size = [canvas.width, canvas.height], p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);
+        let sum = 0, fine = 0; const fields = new Array(36).fill(0), cells = new Array(36).fill(0);
+        for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 4, k = Math.floor(y / 90) * 6 + Math.floor(x / 160); sum += p[i + 1]; fields[k] += p[i + 1]; cells[k]++; fine += Math.abs(p[i + 1] - p[i - 3]); }
+        return { size, made, mean: sum / W / H, fine: fine / W / H, fields: fields.map((v, k) => v / cells[k]), error: gl.getError() };
+      };
+      look(1000, false); look(1000, true);
+      return { moving: look(1000, false), first: look(1010, true), rest: look(1400, true), again: look(1410, false) };
+    });
+    test.skip(seen === "skip", "this browser has no WebGL 2");
+    for (const k in seen) expect([...seen[k].size, seen[k].made, seen[k].error], k).toEqual([960, 540, 0, 0]);
+    const { moving, first, rest } = seen;
+    expect(rest.fine).toBeGreaterThan(moving.fine * 1.2);
+    // it grows out of the last one
+    expect(first.fine).toBeGreaterThan(moving.fine * 1.01);
+    expect(first.fine).toBeLessThan(rest.fine);
+    // as bright, and in the same place
+    expect(Math.abs(rest.mean - moving.mean)).toBeLessThan(1);
+    rest.fields.forEach((v, k) => expect(Math.abs(v - moving.fields[k]), "field " + k).toBeLessThan(10));
+  });
+
   test("the layers of the old continent are where it says they are, from every side", async ({ page }) => {
     test.setTimeout(240000);
     await engine(page);
@@ -1890,7 +2137,8 @@ test.describe("3D Wilson cycle: the real model", () => {
     test.skip(seen === "skip", "this browser has no WebGL 2");
     const [narrow, wide, sinks, closes] = seen.map((s) => s.map((n) => n.id));
     // the narrow sea, from left to right: the crust thins, the new floor, bare mantle and the blocks of the other side
-    expect(narrow).toEqual(["neck", "newcrust", "baremantle", "blocks"]);
+    expect(narrow.filter((id) => id !== "caldera")).toEqual(["neck", "newcrust", "baremantle", "blocks"]);
+    expect(narrow).toContain("caldera");           // (what became of the volcanoes beside the rift)
     expect([...wide].sort()).toEqual(["islands", "ridge", "sediment", "shelf"]);
     // the ridge is still at work when the floor begins to sink, and gone when the ocean closes; then an island is welded on
     expect([...sinks].sort()).toEqual(["arc", "chamber", "dikes", "islands", "ridge", "slab", "trench"]);

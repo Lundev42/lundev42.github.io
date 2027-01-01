@@ -371,7 +371,7 @@
   var free = [0, 0, 0, 0], freeTo = [0, 0, 0, 0], freePace = 0.22;   // what the text covers: top, right, bottom, left
   var taken = [];                          // the boxes on the scene where no name may stand
   var flyUntil = 0;
-  var raf = 0, nap = 0, last = 0, stirred = 0, wasBusy = false;
+  var raf = 0, nap = 0, last = 0, stirred = 0, wasMoving = false, lively = false;
 
   /* A critically damped spring: it never swings past its goal, and it feels
      the same at 60 and at 120 frames a second. */
@@ -700,10 +700,11 @@
      Gives back the first of the two. (judge goes on from there.) */
   var SOON = 13, SLOW = 22, LATE = 11;     // ms for a picture: what is hoped for, when the model is too fine, and what a screen of 120 a second surely does not get
   function weigh(s) {
-    resizeScene(s);
+    calmest = 1;
     s.quality(quality = 0.5);
+    resizeScene(s);
     return s.cost().then(function (few) {
-      if (!(few < SLOW)) return few;
+      if (!(few < SLOW)) return weighRest(s, few).then(function () { return few; });
       s.quality(0.75);
       return s.cost().then(function (more) {
         // some of it goes with the number of points, the rest is always the same
@@ -711,9 +712,25 @@
         var can = Math.sqrt(Math.max(SOON - rest, rest * 0.6) / points);
         s.quality(quality = can > 0.9 ? 1 : Math.max(0.5, can));
         least = rest + points * quality * quality > LATE ? TWO : 0;
-        return few;
+        return weighRest(s, rest + points * quality * quality).then(function () { return few; });
       });
     });
+  }
+
+  /* The picture at rest (see rest) may take longer, for nobody sees that it
+     comes later. But not longer than LONG, or the first move of the hand would
+     have to wait for it: then it has fewer points too. live: how long one takes
+     while something moves. */
+  var LONG = 100, calmest = 1, BEAT = 60, beat = BEAT;
+  function weighRest(s, live) {
+    function heavy(ms) {
+      if (ms > LONG) { calmest = Math.sqrt(LONG / ms); resizeScene(s); }
+      beat = Math.max(BEAT, 1.5 * Math.min(ms, LONG));   // (the card has a rest between two of them)
+    }
+    var ms = live * resizeScene(s);
+    if (ms < 4 * LONG) return s.cost(true).then(function (is) { heavy(is || ms); });
+    heavy(ms || LONG);
+    return Promise.resolve();
   }
 
   // a model that has been weighed
@@ -726,6 +743,7 @@
     }
     got.scene = 0.1;
     showProgress();
+    madeCalm = calm.matches;
     return Promise.resolve(window.WilsonScene.create(canvas, {
       data: data, reduced: calm.matches, tier: strength(),
       told: function (k) { got.scene = 0.1 + 0.7 * k; showProgress(); }
@@ -754,7 +772,8 @@
       showProgress();
       gaps = [];
       slowest = shaky = 0;
-      settled = false;
+      settled = rested = false;
+      calmSince = 0;
       warm = 12;
       if (isOpen && !closing && grown) wakeUp();
     });
@@ -839,15 +858,19 @@
     listen();
   }
 
-  calm.addEventListener("change", function () {
-    if (!scene) return;
+  // (A browser that is asked what the reader wants while it draws does not tell
+  // of the change any more, so tick looks too.)
+  var madeCalm = false;                    // the model that is shown was made for less motion
+  function newWish() {
+    if (!scene || madeCalm === calm.matches) return;
     scene.destroy();
     scene = null;
     newCanvas();
     still.src = pictureOf(clamp(step, 0, MAP));
     room.classList.remove("is-ready");
     if (isOpen && !closing) make().catch(giveUp);
-  });
+  }
+  calm.addEventListener("change", newWish);
 
   /* ── Size, and what is free for the scene ── */
   function fit() {
@@ -856,6 +879,8 @@
     if (!backTo) putPage();
     size.w = w;
     size.h = h;
+    calmSince = 0;
+    rest(false);
     namesMeasured = false;
     measureRoom();
     free = freeTo.slice();
@@ -868,10 +893,17 @@
   }
   new ResizeObserver(fit).observe(stage);
 
+  /* How many points the pictures have. While something moves: sharp, but never
+     more than a small graphics chip can fill (and fewer where that is still too
+     many, see quality). When nothing does, all the points of the screen (see
+     rest). Both kinds are kept ready, so the large one may be the larger the
+     smaller the other is. */
   function resizeScene(s) {
-    // sharp, but never more pixels than a small graphics chip can fill
-    var most = Math.max(1, Math.sqrt(3.2e6 / (size.w * size.h)));
-    (s || scene).resize(size.w, size.h, Math.min(window.devicePixelRatio || 1, most, 2));
+    var all = size.w * size.h, screen = Math.min(window.devicePixelRatio || 1, 2);
+    function within(most) { return Math.min(screen, Math.max(1, Math.sqrt(most / all))); }
+    var live = within(3.2e6), still = calm.matches ? live : within(clamp(5.6e6 - all * Math.pow(live * quality, 2), 3.2e6, 4.7e6)) * calmest;
+    (s || scene).resize(size.w, size.h, live, Math.max(still, live * quality));
+    return Math.max(1, Math.pow(still / (live * quality), 2));   // (so many times more at rest)
   }
 
   /* The picture of the box, in the room: it covers the window (the stage cuts
@@ -1342,21 +1374,24 @@
 
   function gap() { return Math.hypot(fingers[0].x - fingers[1].x, fingers[0].y - fingers[1].y) || 1; }
 
-  pane.addEventListener("pointerdown", function (e) {
+  function catchIt(e) { try { pane.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ } }
+
+  function grab(e) {
     if (!awake() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    var onDot = e.currentTarget !== pane;  // (it may be a press on the dot, or the start of a turn)
     fingers.push({ id: e.pointerId, x: e.clientX, y: e.clientY });
-    try { pane.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
+    if (!onDot) catchIt(e);
     if (fingers.length === 1) {
-      drag = { touch: e.pointerType !== "mouse", how: "", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, yaw: yaw.to, pitch: pitch.to, at: time.x, trail: [] };
+      drag = { onDot: onDot, touch: e.pointerType !== "mouse", how: "", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, yaw: yaw.to, pitch: pitch.to, at: time.x, trail: [] };
       if (!playing) { yaw.to = drag.yaw = yaw.x; }   // a hand on it stops its spinning
     } else if (fingers.length === 2) {
       drag = { how: "pinch", gap: gap(), zoom: zoom.x };
       loose = loose ? 1 : 0;
       used();
     } else drag = null;
-  });
+  }
 
-  pane.addEventListener("pointermove", function (e) {
+  function pull(e) {
     var f = fingers.filter(function (p) { return p.id === e.pointerId; })[0];
     if (!f) return;
     f.x = e.clientX;
@@ -1370,6 +1405,7 @@
     if (!drag.how) {
       var slack = drag.touch ? 9 : 4, far = Math.hypot(dx, dy);
       if (far < slack) return;
+      if (drag.onDot) catchIt(e);
       // a finger moves time up and down, and turns the model sideways
       drag.how = drag.touch && Math.abs(dy) > Math.abs(dx) ? "time" : "turn";
       drag.x += dx * slack / far;
@@ -1395,7 +1431,7 @@
       pace = 0.1;
     }
     wake();
-  });
+  }
 
   function letGo(e) {
     var n = fingers.length;
@@ -1426,11 +1462,16 @@
         if (off < far) { far = off; near = n; }
       });
       if (near) openPlace(near.id);
-    }
+    } else if (e.type === "pointerup" && !d.onDot) pick(dotAt(e, d.touch ? 30 : 16));
     wake();
   }
-  pane.addEventListener("pointerup", letGo);
-  pane.addEventListener("pointercancel", letGo);
+  function forHand(el) {
+    el.addEventListener("pointerdown", grab);
+    el.addEventListener("pointermove", pull);
+    el.addEventListener("pointerup", letGo);
+    el.addEventListener("pointercancel", letGo);
+  }
+  forHand(pane);
 
   /* ── The keys ── */
   // (heard by the whole page: when what has the focus goes from the scene, the
@@ -1472,12 +1513,28 @@
   /* ── Names on the scene ──
      The engine says where each spot is in the window. The word stands above
      its spot on a thin line, or beside or below it: wherever it is clear of the
-     other words, the other spots, the buttons and the text. */
+     other words, the other spots, the buttons and the text.
+     Only what matters most at a step is written out, or the words would hide
+     the model. The others are dots, and say their name when they are pointed
+     at, have the focus or are pressed. Close by there is room for more words. */
+  // for each step: how many are written out, and its names, the most important first
+  var SAID = [
+    [0],
+    [3, "faults", "thinned", "melt", "riftvalley"],
+    [3, "newcrust", "baremantle", "neck", "blocks", "caldera"],
+    [3, "ridge", "islands", "sediment", "shelf"],
+    [4, "slab", "trench", "arc", "ridge", "chamber", "dikes", "islands"],
+    [3, "slab", "terrane", "trench", "wedge", "arc", "chamber", "dikes"],
+    [3, "suture2", "root", "foreland", "pluton"],
+    [0]
+  ];
+  var HIT = 14;                            // a dot can be hit this far from its middle
   function Name(el) {
     this.el = el;
     this.id = el.getAttribute("data-name");
     this.word = el.querySelector(".wil-word");
     this.lead = el.querySelector(".wil-lead");
+    this.spot = el.querySelector(".wil-spot");   // the button on its dot
     this.isPlace = el.classList.contains("wil-place");
     // a few stand best under their spot, to one side of it (which one, and how
     // many px under it): above it they would hide what they are about
@@ -1495,9 +1552,46 @@
     this.shown = -1;
     this.alone = false;
     this.was = { x: 0, y: 0 };
+    this.rank = 0;
+    this.dot = false;                      // only a dot ...
+    this.close = false;                    // ... and so close to one that matters more that it stays away
   }
   var names = all(".wil-name").map(function (el) { return new Name(el); });
   var namesMeasured = false, namesPlaced = "", namesOn = true;
+
+  // the one dot that says its name now: the one pointed at, or else the one that was pressed
+  var pointed = null, picked = null, saying = null;
+  function say() {
+    var n = pointed || picked;
+    if (n && !n.dot) n = null;
+    if (n === saying) return;
+    if (saying) saying.el.classList.remove("is-said");
+    if (n) n.el.classList.add("is-said");
+    saying = n;
+  }
+  function pick(n) { picked = n; say(); }
+
+  // the dot at a press beside it
+  function dotAt(e, far) {
+    var s = stage.getBoundingClientRect(), near = null;
+    names.forEach(function (n) {
+      if (!n.dot || n.close || n.shown < 0.5) return;
+      var off = Math.hypot(n.at.x - (e.clientX - s.left), n.at.y - (e.clientY - s.top));
+      if (off < far) { far = off; near = n; }
+    });
+    return near;
+  }
+
+  names.forEach(function (n) {
+    if (!n.spot) return;
+    forHand(n.spot);
+    n.spot.addEventListener("click", function () { pick(picked === n ? null : n); });
+    function point(on) { if (on) pointed = n; else if (pointed === n) pointed = null; say(); }
+    n.spot.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") point(true); });
+    n.spot.addEventListener("pointerleave", function () { point(false); });
+    n.spot.addEventListener("focus", function () { if (n.spot.matches(":focus-visible")) point(true); });
+    n.spot.addEventListener("blur", function () { point(false); });
+  });
 
   // Where a word may stand: above its spot on a line (up, and which way it
   // leans), beside it, or just below. The cheapest ones are the ones to prefer.
@@ -1548,7 +1642,26 @@
     };
   }
 
-  function placeNames(list) {
+  // What the best spot for n costs, clear of the words that stand already; n.to is that spot.
+  function choose(n, words) {
+    var best = null, least = Infinity;
+    n.may.forEach(function (m) {
+      var cost = m.cost;
+      words.forEach(function (other) {
+        var w = other.to;
+        if (other === n || !w) return;
+        cost += 60 * meet(m.ink, w.ink) + 4 * meet(m.box, w.box);
+        if (meet(m.pole, w.ink)) cost += 12;
+        if (meet(m.ink, w.pole)) cost += 12;
+      });
+      if (n.to && n.to.spot === m.spot) cost -= 0.4;
+      if (cost < least) { least = cost; best = m; }
+    });
+    n.to = best;
+    return least;
+  }
+
+  function placeNames(list, many) {
     // the nearest (lowest) spot chooses first, so its line stays short
     list.sort(function (a, b) { return b.at.y - a.at.y; });
     list.forEach(function (n) {
@@ -1567,25 +1680,46 @@
       n.to = n.to ? n.may[n.to.spot] : null;   // the choice until now, at today's place
     });
     // everyone chooses, then chooses again now that they know what the others took
+    var words = list.filter(function (n) { return n.isPlace || n.rank < many[0]; });
     for (var round = 0; round < 3; round++) {
-      list.forEach(function (n) {
-        var best = null, least = Infinity;
-        n.may.forEach(function (m) {
-          var cost = m.cost;
-          list.forEach(function (other) {
-            var w = other.to;
-            if (other === n || !w) return;
-            cost += 60 * meet(m.ink, w.ink) + 4 * meet(m.box, w.box);
-            if (meet(m.pole, w.ink)) cost += 12;
-            if (meet(m.ink, w.pole)) cost += 12;
-          });
-          if (n.to && n.to.spot === m.spot) cost -= 0.4;
-          if (cost < least) { least = cost; best = m; }
-        });
-        n.to = best;
-        n.fitTo = least < 40 || (n.isPlace && !n.under) ? 1 : 0;
+      words.forEach(function (n) {
+        var cost = choose(n, words);
+        n.fitTo = n.isPlace && !n.under ? 1 : +(cost < 40);
       });
     }
+    if (onThePlaces(list)) return;
+    // where there is no room for a word its dot is left, and where there is room to spare more of them are written
+    words = words.filter(function (n) { return n.fitTo && !n.under; });
+    list.slice().sort(function (a, b) { return a.rank - b.rank; }).forEach(function (n) {
+      var in_ = words.indexOf(n) >= 0, was = !n.dot;
+      n.fitTo = 1;
+      if (!in_ && !n.under && words.length < many[1] && choose(n, words) < (was ? 14 : 9)) { words.push(n); in_ = true; }
+      n.dot = !in_;
+    });
+    list.forEach(function (n) {
+      if (!n.dot) { n.close = false; return; }
+      choose(n, words);
+      // (nor may it lie so close to a word or a key that they cannot be told apart by a finger)
+      var hit = [n.at.x - HIT, n.at.y - HIT, n.at.x + HIT, n.at.y + HIT];
+      n.close = list.some(function (o) { return o.rank < n.rank && Math.hypot(o.at.x - n.at.x, o.at.y - n.at.y) < (n.close ? 24 : 20); });
+      if (taken.some(function (b) { return meet(hit, b); })) n.under = true;
+    });
+  }
+
+  // (of the map every name is a key to its place, so they are all written out)
+  function onThePlaces(list) { return list.some(function (n) { return n.isPlace; }); }
+
+  // a dot is a button that says the name; a name that is written out is just a word
+  function tellDot(n) {
+    var now = n.close ? 2 : +n.dot;
+    if (n.kind === now) return;
+    n.kind = now;
+    n.el.classList.toggle("is-dot", n.dot);
+    n.el.classList.toggle("is-close", n.close);
+    n.spot.hidden = now !== 1;
+    if (now === 1) n.word.setAttribute("aria-hidden", "true"); else n.word.removeAttribute("aria-hidden");   // (one of the two is read aloud)
+    if (picked === n && now !== 1) picked = null;
+    say();
   }
 
   function put(n, what, el, value) {
@@ -1597,7 +1731,9 @@
   function drawNames(dt, atOnce) {
     if (!namesMeasured) measureNames();
     var onMap = step === MAP && time.x > MAP - 0.45;
-    var list = [], today = "", moving = false, changed = false;
+    // how many are written out whatever it takes, and how many where there is room: more of them when the model is seen from close by
+    var said = SAID[clamp(step, 0, MAP)], many = [said[0], said[0] + Math.floor(Math.max(0, Math.exp(zoom.x) - 1) / 0.35 + 0.01)];
+    var list = [], today = step + "/" + many[1] + " ", moving = false, changed = false;
     names.forEach(function (n) {
       scene.anchor(n.id, n.at);
       var on = namesOn ? clamp(n.at.on || 0, 0, 1) : 0;
@@ -1607,13 +1743,15 @@
       if (on <= 0.01) return;
       // its spot lies under the text or a button
       n.under = taken.some(function (b) { return n.at.x > b[0] && n.at.x < b[2] && n.at.y > b[1] && n.at.y < b[3]; });
+      var no = said.indexOf(n.id);
+      n.rank = n.isPlace ? 0 : no < 0 ? 99 : no - 1;
       list.push(n);
       today += n.id + (n.under ? "- " : " ");
       if (Math.abs(n.at.x - n.was.x) + Math.abs(n.at.y - n.was.y) > 0.3) changed = true;
     });
     if (changed || today !== namesPlaced) {
       list.forEach(function (n) { n.was.x = n.at.x; n.was.y = n.at.y; });
-      placeNames(list);
+      placeNames(list, many);
       list.forEach(function (n) { if (n.under) n.fitTo = 0; });
       namesPlaced = today;
     }
@@ -1622,9 +1760,11 @@
     names.forEach(function (n) {
       if (n.on <= 0.01) {
         if (n.shown !== 0) { n.el.style.visibility = "hidden"; n.el.style.opacity = "0"; n.shown = 0; n.to = null; }
+        if (picked === n) pick(null);
         return;
       }
-      if (n.shown <= 0) { n.up = n.to.up; n.dx = n.to.dx; n.foot = n.to.foot; n.fit = n.fitTo; }
+      if (n.spot) tellDot(n);
+      if (n.shown <= 0 || n.dot) { n.up = n.to.up; n.dx = n.to.dx; n.foot = n.to.foot; n.fit = n.fitTo; }
       n.fit += (n.fitTo - n.fit) * k;
       n.up += (n.to.up - n.up) * k;
       n.dx += (n.to.dx - n.dx) * k;
@@ -1830,18 +1970,36 @@
     ask();
   }
 
-  function draw(t, dt, atOnce) {
-    scene.insets(free[0], free[1], free[2], free[3]);
-    scene.time(clamp(time.x, 0, MAP));
-    scene.orbit(yaw.x, pitch.x);
-    scene.zoom(Math.exp(zoom.x));
-    if (drawVeil(dt, atOnce)) wasBusy = true;
-    var moves = scene.frame(t);
-    if (drawNames(dt, atOnce)) wasBusy = true;
+  // what the model says when it has drawn: does anything on it move by itself?
+  var moves = false, drawnAt = 0;
+
+  // onlyWords: the picture stays as it is, but not what stands on it
+  function draw(t, dt, atOnce, onlyWords) {
+    lively = false;
+    if (!onlyWords) {
+      scene.insets(free[0], free[1], free[2], free[3]);
+      scene.time(clamp(time.x, 0, MAP));
+      scene.orbit(yaw.x, pitch.x);
+      scene.zoom(Math.exp(zoom.x));
+    }
+    if (drawVeil(dt, atOnce, onlyWords)) lively = true;
+    if (!onlyWords) { moves = scene.frame(t); drawnAt = t; }
+    if (drawNames(dt, atOnce)) lively = true;
     var at = clamp(railAt === null ? time.x / MAP : railAt.x, 0, 1);
     fill.style.transform = "scaleX(" + at.toFixed(4) + ")";
     knob.style.transform = "translateX(" + (clamp(time.x, 0, MAP) / MAP * 100).toFixed(3) + "%)";
-    return moves;
+  }
+
+  /* When nothing has been moved for a moment (no hand on the model, no time
+     running, no flight) the picture gets all its points, and comes at a calm
+     beat: only the mist, the smoke and the water move then. And the names,
+     which are almost gone while something moves, come back. */
+  var CALM = 200;                          // ms
+  var rested = false, restedAt = 0, calmSince = 0;   // (0: from the next beat on)
+  function rest(on) {
+    if (on === rested || !scene) return;
+    rested = on;
+    scene.rest(on);
   }
 
   /* A screen of 120 pictures a second asks for twice the work of an ordinary
@@ -1853,12 +2011,12 @@
   function tick(t) {
     raf = 0;
     if (!awake()) { last = 0; return; }
+    if (madeCalm !== calm.matches) { newWish(); return; }
     if (last && t - last < least) { ask(); return; }
     var gap = last ? t - last : 16.7;
     last = t;
     var dt = clamp(gap, 1, 400) / 1000;
-    var before = wasBusy, busy = false, i;
-    wasBusy = false;
+    var moving = false, busy = false, i;   // the model is moved; something on the page moves
 
     if (playing) { playOn(dt); busy = true; }
     if (calm.matches) {
@@ -1872,11 +2030,14 @@
     } else {
       if (loose && performance.now() > loose) settle();
       if (film) rollOn(dt);
-      if (ease(time, film ? film.x : goal, pace, dt) || film || loose) busy = true;
-      if (ease(yaw, yaw.to, turnPace, dt)) busy = true;
-      if (ease(pitch, pitch.to, Math.min(turnPace, 0.4), dt)) busy = true;
-      if (ease(zoom, zoom.to, 0.2, dt)) busy = true;
+      if (ease(time, film ? film.x : goal, pace, dt) || film || loose) moving = true;
+      if (ease(yaw, yaw.to, turnPace, dt)) moving = true;
+      if (ease(pitch, pitch.to, Math.min(turnPace, 0.4), dt)) moving = true;
+      if (ease(zoom, zoom.to, 0.2, dt)) moving = true;
+      if (t < flyUntil) moving = true;
     }
+    if (drag || scrub) busy = true;
+    if ((drag && drag.how) || (scrub && scrub.on)) moving = true;
     if (railAt) { if (ease(railAt, time.x / MAP, 0.5, dt)) busy = true; else railAt = null; }
     showStep(film ? passing() : Math.round(goal));
     mark(Math.round(goal));
@@ -1887,23 +2048,29 @@
       var d = freeTo[i] - free[i];
       if (Math.abs(d) > 0.5) { free[i] += d * k; glides = busy = true; } else free[i] = freeTo[i];
     }
-    if (!glides) freePace = 0.22;
+    if (!glides) freePace = 0.22; else if (!calm.matches) moving = true;
 
-    var moves = draw(t, dt, calm.matches);
-    if (wasBusy) busy = true;
+    if (moving || !calmSince) calmSince = t;
+    var still = !moving && (calm.matches || t - calmSince >= CALM), fresh = still && !rested;
+    if (!calm.matches) rest(still);
+    if (fresh) restedAt = t;
+    fresh = rested && t - restedAt < 260;  // (the picture grows sharp within a moment)
+    room.classList.toggle("is-stirring", !still);
+
+    draw(t, dt, calm.matches, rested && !fresh && t - drawnAt < beat - 8);
+    if (lively) busy = true;
     if (focusOn) giveFocusBack();
+    if (calm.matches && moves) busy = true;
 
-    // (the engine always says yes while there are waves and mist, so the page keeps its own count then)
-    if (calm.matches ? moves : t < flyUntil || drag || scrub) busy = true;
-    wasBusy = busy;
-    if (busy) {
-      if (before && !calm.matches) judge(gap);
+    if (moving && wasMoving) judge(gap);
+    wasMoving = moving && !calm.matches;
+    if (moving || busy || fresh) {
       stirred = Math.max(stirred, playing ? performance.now() : 0);
       ask();
-    } else if (moves && !calm.matches && performance.now() - stirred < 60000) {
+    } else if (!calm.matches && (!rested || (moves && performance.now() - stirred < 60000))) {
       // nothing but the waves and the mist moves: a slower beat is enough, and
       // none at all once the reader has been still for a minute
-      nap = setTimeout(function () { nap = 0; ask(); }, 60);
+      nap = setTimeout(function () { nap = 0; ask(); }, rested ? beat : BEAT);
     } else {
       last = 0;
     }
@@ -1939,6 +2106,7 @@
       return;
     }
     scene.quality(quality);
+    resizeScene();
   }
 
   ["pointermove", "keydown"].forEach(function (what) {
