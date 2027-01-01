@@ -169,14 +169,14 @@
              picture is free round the block (top right bottom left).
              On a phone the box plays a film of the model instead, and so it does
              on a computer that cannot show the model. data-steps:
-             the second each step begins, and then the village; data-clock:
-             the hour in the film, as second:hour. -->
+             the second each step begins, and then the village; data-length:
+             the second it ends. -->
         <figure class="wil-box">
           <div class="wil-frame">
             <div class="wil-pictures" role="img" aria-label="Bilde av modellen, en blokk av jordskorpa som er skåret opp foran så lagene ned i mantelen vises." data-i18n-aria-label="wil.pic" data-room="36 60 132 60">
               <img src="assets/3d/wilson-0.webp" width="1280" height="720" alt="" loading="lazy" decoding="async">
             </div>
-            <video class="wil-film" data-src="assets/3d/wilson-film.mp4" width="1280" height="720" preload="none" playsinline controls hidden aria-label="Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene, der det blir natt og morgen." data-i18n-aria-label="wil.filmpic" data-steps="0 2.38 6.36 9.95 13.79 17.86 22.31 27.88 33.92" data-clock="30.33:17 30.87:17.09 32.12:17.53 34.45:17.97 34.79:18.18 35.16:18.62 35.45:19.09 35.79:19.73 36.79:21.94 37.29:21.94 37.33:22.01 37.37:22.22 37.41:22.55 37.45:22.97 37.5:23.47 37.58:24.65 37.75:27.18 37.83:28.24 37.87:28.66 37.91:28.97 37.95:29.18 38:29.24 38.29:29.39 38.62:29.85 38.91:30.43 39.7:32.22 39.91:32.6 40.12:32.9 40.29:33.06 40.45:33.14 41.41:33.14"></video>
+            <video class="wil-film" data-src="assets/3d/wilson-film.mp4" width="1280" height="720" preload="none" playsinline controls hidden aria-label="Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene." data-i18n-aria-label="wil.filmpic" data-steps="0 2.38 6.36 9.95 13.79 17.86 22.31 27.88 33.92" data-length="37.87"></video>
             <div class="wil-sign">
               <p class="wil-sign-step">
                 <strong data-i18n="wil.s0.name">Et gammelt kontinent</strong>
@@ -185,7 +185,7 @@
               <button type="button" class="wil-open" aria-haspopup="dialog"><span class="wil-of-model" data-i18n="wil.open">Åpne modellen</span><span class="wil-of-film" data-i18n="wil.film" hidden>Se videoen</span><span data-i18n="wil.pause" hidden>Pause</span><span data-i18n="wil.play" hidden>Spill av</span></button>
             </div>
           </div>
-          <figcaption class="wil-how"><span class="wil-of-model" data-i18n="wil.how">I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.</span><span class="wil-of-film" data-i18n="wil.filmhow" hidden>Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.</span><span class="wil-instead" hidden><span data-i18n="wil.instead">Modellen ville ikke starte på denne maskinen, så her er den som video.</span> <button type="button" class="wil-again" data-i18n="wil.again">Prøv modellen igjen</button></span><span class="wil-no3d" data-i18n="wil.no3d" hidden>Nettleseren viser ikke 3D akkurat nå, så her er modellen som video. Noen ganger hjelper det å lukke nettleseren helt og åpne den igjen.</span></figcaption>
+          <figcaption class="wil-how"><span class="wil-of-model" data-i18n="wil.how">I modellen kan du la tiden gå, snu på blokken og til slutt fly inn mellom fjellene.</span><span class="wil-of-film" data-i18n="wil.filmhow" hidden>Dette er en video av modellen. På en datamaskin kan du åpne selve modellen og snu på blokken.</span><span class="wil-instead" hidden><span data-i18n="wil.instead">Modellen ville ikke starte på denne maskinen, så her er den som video.</span> <button type="button" class="wil-again" data-i18n="wil.again">Prøv modellen igjen</button></span><span class="wil-no3d" data-i18n="wil.no3d" hidden>Nettleseren viser ikke 3D akkurat nå, så her er modellen som video. Noen ganger hjelper det å lukke nettleseren helt og åpne den igjen.</span></figcaption>
         </figure>
 
         <!-- The steps and the places as text. The model shows them one at a
@@ -297,7 +297,6 @@
             <div class="wil-shade is-plain" data-under="place"></div>
             <div class="wil-shade" data-under="place"></div>
             <div class="wil-shade" data-under="foot"></div>
-            <div class="wil-shade" data-under="sun"></div>
             <div class="wil-shade" data-under="bar"></div>
             <div class="wil-shade" data-under="hint"></div>
             <canvas class="wil-canvas" role="img" aria-label="3D-modell av en blokk av jordskorpa, skåret opp foran så lagene ned i mantelen vises. Når du scroller, sprekker kontinentet, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede." data-i18n-aria-label="wil.scene"></canvas>
@@ -307,14 +306,6 @@
             <button type="button" class="wil-say wil-toggle"><span data-i18n="wil.namesoff">Skjul navn</span><span data-i18n="wil.names" hidden>Vis navn</span></button>
             <button type="button" class="wil-say wil-view" data-i18n="wil.view">Nullstill vinkelen</button>
             <button type="button" class="wil-key wil-close" data-i18n="wil.close">Lukk</button>
-          </div>
-
-          <div class="wil-sun">
-            <svg class="wil-arc" aria-hidden="true" focusable="false"><path class="wil-night"/><path class="wil-day"/><path class="wil-hours"/><path class="wil-horizon"/></svg>
-            <p class="wil-clock" aria-hidden="true"></p>
-            <div class="wil-disc" role="slider" tabindex="0" aria-label="Flytt sola" data-i18n-aria-label="wil.sun" aria-valuemin="0" aria-valuemax="24" aria-valuenow="12"></div>
-            <p class="wil-sun-foot"><span data-i18n="wil.sun">Flytt sola</span><button type="button" class="wil-say wil-sun-back" data-i18n="wil.sunback">La sola gå av seg selv</button></p>
-            <span class="wil-clock-form" data-i18n="wil.clock" hidden>kl. {t}</span>
           </div>
 
           <div class="wil-names" aria-hidden="true">
@@ -365,7 +356,7 @@
               <button type="button" class="wil-say wil-back" data-i18n="wil.map.back">Tilbake til fjellene</button>
             </div>
           </div>
-          <p class="wil-hint"><span class="wil-hint-mouse" data-i18n="wil.turn">Scroll for å la tiden gå. Dra for å snu. Flytt sola langs buen.</span><span class="wil-hint-touch" data-i18n="wil.turnt">Sveip opp for å la tiden gå. Dra sidelengs for å snu.</span></p>
+          <p class="wil-hint"><span class="wil-hint-mouse" data-i18n="wil.turn">Scroll for å la tiden gå. Dra for å snu.</span><span class="wil-hint-touch" data-i18n="wil.turnt">Sveip opp for å la tiden gå. Dra sidelengs for å snu.</span></p>
 
           <div class="wil-foot">
             <button type="button" class="wil-key wil-play"><svg aria-hidden="true" focusable="false" viewBox="0 0 10 12"><path class="wil-play-go" d="M1 0.5 9.5 6 1 11.5z"/><path class="wil-play-stop" d="M1 1h2.6v10H1zM6.4 1H9v10H6.4z"/></svg><span data-i18n="wil.play">Spill av</span><span data-i18n="wil.pause" hidden>Pause</span></button>
@@ -477,8 +468,8 @@
         "wil.title": "Når et hav blir til fjell",
         "wil.p1": "Et hav varer ikke evig. Det åpner seg når et kontinent sprekker, og det vokser i mange millioner år. Til slutt synker havbunnen ned i mantelen igjen, og havet lukker seg. Der kontinentene møtes, presses det opp fjell.",
         "wil.p2": "Norge har vært gjennom alt dette. Geologer kaller det en Wilson-syklus, etter den kanadiske geofysikeren John Tuzo Wilson. I 1966 foreslo han at Atlanterhavet hadde lukket seg en gang før og så åpnet seg igjen. Modellen under viser en slik runde. Den er sterkt forenklet, tidene er et eksempel, og høydene er overdrevet.",
-        "wil.how": "I modellen kan du la tiden gå, snu på blokken, flytte sola og til slutt fly inn mellom fjellene.",
-        "wil.filmhow": "Dette er en video av modellen. På en datamaskin kan du åpne selve modellen, snu på blokken og flytte sola.",
+        "wil.how": "I modellen kan du la tiden gå, snu på blokken og til slutt fly inn mellom fjellene.",
+        "wil.filmhow": "Dette er en video av modellen. På en datamaskin kan du åpne selve modellen og snu på blokken.",
         "wil.instead": "Modellen ville ikke starte på denne maskinen, så her er den som video.",
         "wil.again": "Prøv modellen igjen",
         "wil.no3d": "Nettleseren viser ikke 3D akkurat nå, så her er modellen som video. Noen ganger hjelper det å lukke nettleseren helt og åpne den igjen.",
@@ -573,22 +564,19 @@
         "wil.read": "Les om hvert steg",
         "wil.steps": "Steg i Wilson-syklusen",
         "wil.scene": "3D-modell av en blokk av jordskorpa, skåret opp foran så lagene ned i mantelen vises. Når du scroller, sprekker kontinentet, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede.",
-        "wil.turn": "Scroll for å la tiden gå. Dra for å snu. Flytt sola langs buen.",
+        "wil.turn": "Scroll for å la tiden gå. Dra for å snu.",
         "wil.open": "Åpne modellen",
         "wil.film": "Se videoen",
         "wil.close": "Lukk",
         "wil.load": "Henter modellen",
         "wil.play": "Spill av",
         "wil.pause": "Pause",
-        "wil.sun": "Flytt sola",
-        "wil.sunback": "La sola gå av seg selv",
-        "wil.clock": "kl. {t}",
         "wil.names": "Vis navn",
         "wil.namesoff": "Skjul navn",
         "wil.view": "Nullstill vinkelen",
         "wil.turnt": "Sveip opp for å la tiden gå. Dra sidelengs for å snu.",
         "wil.pic": "Bilde av modellen, en blokk av jordskorpa som er skåret opp foran så lagene ned i mantelen vises.",
-        "wil.filmpic": "Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene, der det blir natt og morgen.",
+        "wil.filmpic": "Video av modellen. Et kontinent sprekker, et hav åpner og lukker seg, og to kontinenter kolliderer og danner en fjellkjede. Til slutt går turen ned til en bygd i fjellene.",
         "geo.norway.title": "Hvordan Norge ble til",
         "geo.norway.p1": "Landskapet du ser på en fjelltur er resultatet av hendelser som strekker seg over mer enn en milliard år. Her er de viktigste kapitlene, veldig forenklet.",
         "geo.t1.time": "Over 1 milliard år siden",
@@ -670,8 +658,8 @@
         "wil.title": "When an ocean becomes mountains",
         "wil.p1": "An ocean does not last forever. It opens when a continent cracks, and it grows for many millions of years. In the end its floor sinks back into the mantle, and the ocean closes. Where the continents meet, mountains are pushed up.",
         "wil.p2": "Norway has been through all of this. Geologists call it a Wilson cycle, after the Canadian geophysicist John Tuzo Wilson. In 1966 he suggested that the Atlantic had closed once before and then opened again. The model below shows one such cycle. It is greatly simplified, the times are an example, and the heights are exaggerated.",
-        "wil.how": "In the model you can let time pass, turn the block, move the sun and, at the end, fly in among the mountains.",
-        "wil.filmhow": "This is a video of the model. On a computer you can open the model itself, turn the block and move the sun.",
+        "wil.how": "In the model you can let time pass, turn the block and, at the end, fly in among the mountains.",
+        "wil.filmhow": "This is a video of the model. On a computer you can open the model itself and turn the block.",
         "wil.instead": "The model would not start on this computer, so here it is as a video.",
         "wil.again": "Try the model again",
         "wil.no3d": "The browser is not showing 3D right now, so here is the model as a video. Sometimes it helps to close the browser completely and open it again.",
@@ -766,22 +754,19 @@
         "wil.read": "Read about each step",
         "wil.steps": "Steps of the Wilson cycle",
         "wil.scene": "3D model of a block of the Earth’s crust, cut open at the front so the layers down into the mantle show. As you scroll, the continent cracks, an ocean opens and closes, and two continents collide and form a mountain range.",
-        "wil.turn": "Scroll to let time pass. Drag to turn. Move the sun along the arc.",
+        "wil.turn": "Scroll to let time pass. Drag to turn.",
         "wil.open": "Open the model",
         "wil.film": "Watch the video",
         "wil.close": "Close",
         "wil.load": "Loading the model",
         "wil.play": "Play",
         "wil.pause": "Pause",
-        "wil.sun": "Move the sun",
-        "wil.sunback": "Let the sun move by itself",
-        "wil.clock": "{t}",
         "wil.names": "Show names",
         "wil.namesoff": "Hide names",
         "wil.view": "Reset the view",
         "wil.turnt": "Swipe up to let time pass. Drag sideways to turn.",
         "wil.pic": "Picture of the model, a block of the Earth’s crust cut open at the front so the layers down into the mantle show.",
-        "wil.filmpic": "Video of the model. A continent cracks, an ocean opens and closes, and two continents collide and form a mountain range. At the end it goes down to a village in the mountains, where night falls and morning comes.",
+        "wil.filmpic": "Video of the model. A continent cracks, an ocean opens and closes, and two continents collide and form a mountain range. At the end it goes down to a village in the mountains.",
         "geo.norway.title": "How Norway came to be",
         "geo.norway.p1": "The landscape you see on a mountain hike is the result of events stretching back more than a billion years. Here are the main chapters, greatly simplified.",
         "geo.t1.time": "Over 1 billion years ago",

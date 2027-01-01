@@ -4,7 +4,7 @@
  *   - opening it: the box grows until it fills the window (a modal <dialog>),
  *     and shrinks back into its place when it is closed
  *   - time: the wheel, a finger up and down, the keys, the time line, play
- *   - turning, zooming, and the sun, which can be taken hold of
+ *   - turning and zooming
  *   - the text, the names on the scene and the places of the map
  *   - fetching the model when the box is opened, and drawing it only while it
  *     is open and seen
@@ -56,13 +56,6 @@
   function marked(address) {
     var at = holder.src.indexOf("?");
     return address + (at > 0 ? holder.src.slice(at) : "");
-  }
-
-  var clockForm = one(".wil-clock-form");  // "kl. {t}"
-  function two(n) { return (n < 10 ? "0" : "") + n; }
-  function hourText(h) {
-    var m = Math.round(h * 6) * 10 % 1440;   // to the nearest ten minutes
-    return clockForm.textContent.replace("{t}", two(Math.floor(m / 60)) + ":" + two(m % 60));
   }
 
   function copyText(to, from) {
@@ -186,31 +179,25 @@
     var name = sign.querySelector("strong"), when = sign.querySelector("span");
     var read = one(".wil-read"), note = one(".wil-nofilm"), does = Array.prototype.slice.call(opener.children, 1);
     var starts = film.getAttribute("data-steps").split(" ").map(Number);   // each step, and then the village
-    var hours = film.getAttribute("data-clock").split(" ").map(function (p) { return p.split(":").map(Number); });
+    var length = Number(film.getAttribute("data-length"));
     var village = starts.length - 1, at = -1;
     var tracks = {}, words = null;
 
     function nameOf(i) { return i < village ? listed[i].querySelector("h3") : one(".wil-list [data-place='village'] h4"); }
     function whenOf(i) { return i < village ? listed[i].querySelector(".wil-when") : null; }
 
-    // At the end of the film the sun goes down over the mountains and comes up again.
-    function hourAt(t) {
-      var k = 1;
-      while (k < hours.length - 1 && hours[k][0] < t) k++;
-      var a = hours[k - 1], b = hours[k];
-      return a[1] + (b[1] - a[1]) * clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
-    }
-
     function follow() {
       if (film.hidden) return;
-      var t = film.currentTime, i = village, dusk = t >= hours[0][0];
+      var t = film.currentTime, i = village;
       while (i > 0 && t < starts[i]) i--;
-      if (i !== at) copyText(name, nameOf(i));
-      if (dusk) {
+      if (i === at) return;
+      copyText(name, nameOf(i));
+      if (whenOf(i)) copyText(when, whenOf(i));
+      else {                               // (the village is a place and not a time)
         when.removeAttribute("data-i18n");
-        when.textContent = hourText(hourAt(t));
-      } else if (i !== at || !when.hasAttribute("data-i18n")) copyText(when, whenOf(i));
-      if (i !== at && at >= 0 && !calm.matches) sign.firstElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
+        when.textContent = "\u00a0";        // (its line stays, or the box would shrink)
+      }
+      if (at >= 0 && !calm.matches) sign.firstElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
       at = i;
     }
 
@@ -224,7 +211,7 @@
       words = tracks[lang] = film.addTextTrack("subtitles", lang === "en" ? "English" : "Norsk", lang);
       words.mode = "hidden";
       starts.forEach(function (from, i) {
-        var to = i < village ? starts[i + 1] : hours[hours.length - 1][0];
+        var to = i < village ? starts[i + 1] : length;
         words.addCue(new window.VTTCue(from, to, nameOf(i).textContent + (whenOf(i) ? "\n" + whenOf(i).textContent : "")));
       });
     }
@@ -286,8 +273,6 @@
       else film.pause();
     });
     ["timeupdate", "seeking"].forEach(function (what) { film.addEventListener(what, follow); });
-    // (the hour changes language too)
-    new MutationObserver(follow).observe(root, { attributes: true, attributeFilter: ["lang"] });
     ["play", "playing", "pause"].forEach(function (what) { film.addEventListener(what, label); });
     film.addEventListener("ended", over);
     film.addEventListener("webkitbeginfullscreen", resized);
@@ -356,7 +341,7 @@
 
   var bar = one(".wil-bar"), foot = one(".wil-foot"), text = one(".wil-text"), said = one(".wil-said"), hint = one(".wil-hint");
   var line = one(".wil-line"), rail = one(".wil-rail"), fill = one(".wil-rail-fill"), knob = one(".wil-knob"), stops = all(".wil-stop");
-  var viewButton = one(".wil-view"), toggle = one(".wil-toggle"), playButton = one(".wil-play");
+  var viewButton = one(".wil-view"), toggle = one(".wil-toggle"), playButton = one(".wil-play"), closer = one(".wil-close");
   var steps = [], panels = [];
 
   // the window is wide enough for the text to stand beside the scene, or it is
@@ -581,16 +566,15 @@
 
   // the room closes, or the model is lost, while a hand is on something
   function handsOff() {
-    drag = scrub = sunHeld = null;
+    drag = scrub = null;
     fingers = [];
     loose = loose ? 1 : 0;                 // (time comes to rest)
     line.classList.remove("is-held");
-    sun.classList.remove("is-held");
     room.classList.remove("is-turning");
   }
 
   opener.addEventListener("click", function () { openModel(); });
-  one(".wil-close").addEventListener("click", function () { closeModel(); });
+  closer.addEventListener("click", function () { closeModel(); });
 
   // Escape closes the innermost thing first: a place, then the room
   function escape() { if (place) openPlace(null); else closeModel(); }
@@ -772,7 +756,6 @@
       slowest = shaky = 0;
       settled = false;
       warm = 12;
-      scene.sun(sunAt);
       if (isOpen && !closing && grown) wakeUp();
     });
     making.catch(function () { making = null; });
@@ -874,7 +857,6 @@
     size.w = w;
     size.h = h;
     namesMeasured = false;
-    drawDial();
     measureRoom();
     free = freeTo.slice();
     fitPicture();
@@ -923,17 +905,17 @@
     if (!isOpen || !size.w) return;
     var open = place && panelOf(place);
     var words = boxOf(open || one(".wil-room .wil-steps"));
-    var low = boxOf(foot), sky = boxOf(sun);
+    var low = boxOf(foot), sky = boxOf(closer)[3] + 50;      // (sky: the top line, and some air under it)
     if (open) words[3] = boxOf(text)[3];
-    if (sideways.matches) freeTo = [sky[3] * 0.5, 0, size.h - low[1], words[2]];
+    if (sideways.matches) freeTo = [sky * 0.5, 0, size.h - low[1], words[2]];
     else if (wide.matches) {
       // the block may reach in behind the text; the map and a place stand clear of it
-      if (open) freeTo = [sky[3], 0, size.h - low[1], words[2] * 0.86];
-      else if (step === MAP) freeTo = [sky[3] + 100, 0, size.h - low[1] + 20, words[2] * 0.7];
-      else freeTo = [sky[3] - 6, 0, size.h - low[1] + (low[1] - words[1]) * 0.36, words[2] * 0.46];
-    } else freeTo = [sky[3], 0, size.h - words[1], 0];
+      if (open) freeTo = [sky, 0, size.h - low[1], words[2] * 0.86];
+      else if (step === MAP) freeTo = [sky + 108, 0, size.h - low[1] + 20, words[2] * 0.7];
+      else freeTo = [sky, 0, size.h - low[1] + (low[1] - words[1]) * 0.36, words[2] * 0.46];
+    } else freeTo = [sky, 0, size.h - words[1], 0];
     layShades(words, low, sky, !!open);
-    taken = [words, low, [sky[0] - 8, 0, sky[2] + 8, sky[3] + 26], boxOf(one(".wil-close")), boxOf(toggle)];
+    taken = [words, low, boxOf(closer), boxOf(toggle)];
     if (room.classList.contains("is-moved")) taken.push(boxOf(viewButton));
     if (room.classList.contains("is-new")) taken.push(boxOf(hint));
     namesPlaced = "";
@@ -946,18 +928,17 @@
   var shades = all(".wil-shade").map(function (el) {
     var under = el.getAttribute("data-under");
     // what it does: 0 all a little darker, 1 nothing above the ceiling, 2 the same for white words only
-    return { el: el, under: under, does: el.classList.contains("is-plain") ? 0 : under === "bar" || under === "sun" ? 2 : 1, on: false, now: 0, at: "", box: [0, 0, 0, 0], soft: [0, 0, 0, 0] };
+    return { el: el, under: under, does: el.classList.contains("is-plain") ? 0 : under === "bar" ? 2 : 1, on: false, now: 0, at: "", box: [0, 0, 0, 0], soft: [0, 0, 0, 0] };
   });
   function layShades(words, low, sky, open) {
     var W = size.w, H = size.h;
     var at = {
       // on the map the land fills the window: a darker sky and a darker foot
-      top: step === MAP && [[0, 0, W, 24], 0, sky[3] + 70],
+      top: step === MAP && [[0, 0, W, 24], 0, sky + 78],
       base: step === MAP && [[0, low[1] + 24, W, H], 0, 170],
       text: !open && [words, 150, 110],
       place: open && [words, 150, 110],
       foot: [[0, low[1], W, H], 0, 80],
-      sun: sky[3] > 0 && [[sky[0] - 4, 0, sky[2] + 4, boxOf(sunFoot)[3] - 4], 200, 90],
       bar: [[0, 0, W, boxOf(room.classList.contains("is-moved") ? viewButton : toggle)[3]], 0, 130],
       hint: room.classList.contains("is-new") && [boxOf(hint), 110, 80]
     };
@@ -1033,7 +1014,6 @@
 
   function newWords() {
     namesMeasured = false;
-    clockSaid = discAt = "";
     measureRoom();
     wake();
   }
@@ -1452,130 +1432,6 @@
   pane.addEventListener("pointerup", letGo);
   pane.addEventListener("pointercancel", letGo);
 
-  /* ── The sun ──
-     Its path over the horizon: a wide arc by day, a shallow one below it by
-     night. The hours run from the right (sunrise, 6) over the top (12) to the
-     left (sunset, 18), like the light on the land as the reader sees it. */
-  var sun = one(".wil-sun"), sunFoot = one(".wil-sun-foot"), disc = one(".wil-disc"), clock = one(".wil-clock");
-  var dial = { w: 0, h: 0, x: 0, y: 0, across: 0, up: 0, down: 0 };
-  var sunAt = null;                        // the hour the reader has chosen; null: the story's own
-  var sunHeld = null, clockSaid = "", discAt = "";
-
-  function onPath(hour, out) {
-    var a = (hour - 6) / 24 * TURN, s = Math.sin(a);
-    out[0] = dial.x + dial.across * Math.cos(a);
-    out[1] = dial.y - (s > 0 ? dial.up : dial.down) * s;
-    return s;
-  }
-
-  function drawDial() {
-    var w = sun.clientWidth, h = sun.clientHeight;
-    if (!w || (w === dial.w && h === dial.h)) return;
-    dial.w = w;
-    dial.h = h;
-    dial.x = w / 2;
-    dial.across = w / 2 - 14;
-    dial.down = Math.round(6 + w * 0.04);
-    dial.y = h - dial.down - 12 + 0.5;
-    dial.up = dial.y - 12;
-    var ends = [dial.x - dial.across, dial.x + dial.across], p = [0, 0], q = "", len;
-    one(".wil-arc").setAttribute("viewBox", "0 0 " + w + " " + h);
-    one(".wil-day").setAttribute("d", "M" + ends[0] + " " + dial.y + "A" + dial.across + " " + dial.up + " 0 0 1 " + ends[1] + " " + dial.y);
-    one(".wil-night").setAttribute("d", "M" + ends[0] + " " + dial.y + "A" + dial.across + " " + dial.down + " 0 0 0 " + ends[1] + " " + dial.y);
-    one(".wil-horizon").setAttribute("d", "M0 " + dial.y + "H" + w);
-    // a mark for every hour, inside the arc and square to it; noon has a longer one
-    for (var i = 7; i < 18; i++) {
-      onPath(i, p);
-      var nx = (p[0] - dial.x) / (dial.across * dial.across), ny = (p[1] - dial.y) / (dial.up * dial.up), l = Math.hypot(nx, ny);
-      len = i === 12 ? 7 : 4;
-      q += "M" + p[0].toFixed(1) + " " + p[1].toFixed(1) + "l" + (-nx / l * len).toFixed(1) + " " + (-ny / l * len).toFixed(1);
-    }
-    one(".wil-hours").setAttribute("d", q);
-    discAt = "";
-  }
-
-  var spot = [0, 0];
-  function drawSun() {
-    var h = sunAt === null ? scene.hour() : sunAt;
-    if (!(h >= 0)) h = 12;
-    var up = onPath(h, spot), at = spot[0].toFixed(1) + "px," + spot[1].toFixed(1) + "px";
-    if (at === discAt) return;
-    discAt = at;
-    disc.style.transform = "translate(" + at + ")";
-    // warm and red when it is low, a pale ring at night
-    var k = clamp(up / 0.55, 0, 1);
-    var day = "rgb(255," + Math.round(168 + 66 * k) + "," + Math.round(92 + 116 * k) + ")";
-    disc.style.setProperty("--disc", up > -0.02 ? day : "#c9d8f2");
-    disc.style.setProperty("--disc-in", up > -0.02 ? day : "#1b2433");
-    var says = hourText(h);
-    if (says === clockSaid) return;
-    clockSaid = says;
-    clock.textContent = says;
-    disc.setAttribute("aria-valuenow", (Math.round(h * 6) / 6).toFixed(2));
-    disc.setAttribute("aria-valuetext", says);
-  }
-
-  function setSun(h) {
-    sunAt = ((h % 24) + 24) % 24;
-    sun.classList.add("is-mine");
-    scene.sun(sunAt);
-    flyUntil = Math.max(flyUntil, performance.now() + 900);
-    used();
-    wake();
-  }
-
-  function sunBack() {
-    if (sunAt === null) return;
-    sunAt = null;
-    if (sun.contains(document.activeElement)) disc.focus({ preventScroll: true });
-    sun.classList.remove("is-mine");
-    if (scene) scene.sun(null);
-    flyUntil = Math.max(flyUntil, performance.now() + 1500);
-    wake();
-  }
-
-  function sunTo(e) {
-    var s = sun.getBoundingClientRect(), x = e.clientX - s.left - dial.x, y = dial.y - (e.clientY - s.top);
-    if (Math.hypot(x, y) < 14) return;     // (too close to the middle to tell the hour)
-    setSun(6 + Math.atan2(y / (y > 0 ? dial.up : dial.down), x / dial.across) / TURN * 24);
-  }
-  sun.addEventListener("pointerdown", function (e) {
-    if (!scene || sunHeld !== null || e.target.closest("button") || (e.pointerType === "mouse" && e.button !== 0)) return;
-    e.preventDefault();
-    disc.focus({ preventScroll: true });
-    if (e.target.closest(".wil-sun-foot")) return;   // (the words under the path: its name, not a place on it)
-    sunHeld = e.pointerId;
-    try { sun.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
-    sun.classList.add("is-held");
-    sunTo(e);
-  });
-  sun.addEventListener("pointermove", function (e) { if (e.pointerId === sunHeld) sunTo(e); });
-  function dropSun(e) {
-    if (e.pointerId !== sunHeld) return;
-    sunHeld = null;
-    sun.classList.remove("is-held");
-  }
-  sun.addEventListener("pointerup", dropSun);
-  sun.addEventListener("pointercancel", dropSun);
-  sun.addEventListener("dblclick", function (e) { if (!e.target.closest("button")) sunBack(); });
-  one(".wil-sun-back").addEventListener("click", sunBack);
-
-  disc.addEventListener("keydown", function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || !scene) return;
-    var h = sunAt === null ? scene.hour() : sunAt;
-    h = Math.round(h * 2) / 2;             // half an hour at a time
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") h += 0.5;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") h -= 0.5;
-    else if (e.key === "PageUp") h += 3;
-    else if (e.key === "PageDown") h -= 3;
-    else if (e.key === "Home") h = 6;
-    else if (e.key === "End") h = 18;
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-    setSun(h);
-  });
-
   /* ── The keys ── */
   // (heard by the whole page: when what has the focus goes from the scene, the
   // focus falls out of the room)
@@ -1982,7 +1838,6 @@
     if (drawVeil(dt, atOnce)) wasBusy = true;
     var moves = scene.frame(t);
     if (drawNames(dt, atOnce)) wasBusy = true;
-    drawSun();
     var at = clamp(railAt === null ? time.x / MAP : railAt.x, 0, 1);
     fill.style.transform = "scaleX(" + at.toFixed(4) + ")";
     knob.style.transform = "translateX(" + (clamp(time.x, 0, MAP) / MAP * 100).toFixed(3) + "%)";
@@ -2039,7 +1894,7 @@
     if (focusOn) giveFocusBack();
 
     // (the engine always says yes while there are waves and mist, so the page keeps its own count then)
-    if (calm.matches ? moves : t < flyUntil || drag || scrub || sunHeld !== null) busy = true;
+    if (calm.matches ? moves : t < flyUntil || drag || scrub) busy = true;
     wasBusy = busy;
     if (busy) {
       if (before && !calm.matches) judge(gap);

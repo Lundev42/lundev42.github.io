@@ -14,9 +14,9 @@ const ENGINE = "**/assets/js/wilson-scene.js*", LAND = "**/wilson-land.bin*", FI
 
 // Runs in the page. Everything the page asks of the engine is written down in window.__wil.
 const STAND_IN = `(function () {
-  var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, suns: [], quality: [], reduced: null, tier: "", bytes: 0 };
+  var log = window.__wil = window.__wil || { frames: 0, made: 0, gone: 0, time: 0, times: [], places: [], insets: null, orbit: [0, 0], zoom: 1, quality: [], reduced: null, tier: "", bytes: 0 };
   window.WilsonScene = { create: function (canvas, opt) {
-    var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, wish = null, veil = null, small = document.createElement("canvas");
+    var g = canvas.getContext("2d"), w = 1, h = 1, t = 0, veil = null, small = document.createElement("canvas");
     // the ground under the words, as the engine prints it on its picture (F_PRINT there)
     function ground(paint) {
       var d = new ImageData(veil.w, veil.h), dark = [8, 10, 13], one = [94, 94, 98], two = [112, 112, 118];
@@ -33,8 +33,6 @@ const STAND_IN = `(function () {
       quality: function (k) { log.quality.push(k); },
       cost: function () { return Promise.resolve((window.__cost || function () { return 4; })(log.quality[log.quality.length - 1])); },
       time: function (v) { t = v; log.time = v; if (log.times[log.times.length - 1] !== v) log.times.push(v); },
-      sun: function (v) { wish = v; log.suns.push(v); },
-      hour: function () { return wish === null ? 8 + t : wish; },
       orbit: function (y, p) { log.orbit = [y, p]; },
       zoom: function (k) { log.zoom = k; },
       place: function (id) { if (id !== log.places[log.places.length - 1]) { log.places.push(id); log.flown = performance.now(); } },
@@ -391,7 +389,7 @@ test.describe("3D Wilson cycle: opening and closing", () => {
     await expect(page.locator(".wil-room .wil-step.is-on h3")).toBeVisible();
     await expect(page.locator(".wil-still")).toBeVisible();
     await expect(page.locator(".wil-play")).toBeHidden();
-    await expect(page.locator(".wil-sun")).toBeHidden();
+    await expect(page.locator(".wil-toggle")).toBeHidden();
     const share = () => page.locator(".wil-rail-fill").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a);
     expect(await share()).toBeLessThan(0.5);
     // the keys and the wheel wait for the model
@@ -656,79 +654,13 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await settled(page, 1);
   });
 
-  test("the sun is a slider: the keys, the hand, and back to the story's own light", async ({ page }) => {
+  test("the light stands still: nothing on the scene moves the sun, and the engine has one hour for all steps", async ({ page }) => {
     await open(page);
-    const sun = page.getByRole("slider"), last = async () => (await wil(page, "suns")).slice(-1)[0];
-    await expect(sun).toHaveAttribute("aria-valuemin", "0");
-    await expect(sun).toHaveAttribute("aria-valuemax", "24");
-    await expect(sun).toHaveAttribute("aria-valuetext", "kl. 08:00");
-    expect(await last()).toBe(null);
-    // it goes with the story until it is taken hold of
-    await stop(page, 4).click();
-    await settled(page, 4);
-    await expect(sun).toHaveAttribute("aria-valuetext", "kl. 12:00");
-    await expect(page.locator(".wil-sun-back")).toBeHidden();
-
-    await sun.focus();
-    await page.keyboard.press("ArrowRight");
-    expect(await last()).toBe(12.5);
-    expect(await step(page)).toBe("4");    // (the arrow keys move the sun here, not time)
-    await expect(page.locator(".wil-clock")).toHaveText("kl. 12:30");
-    await page.keyboard.press("Home");
-    expect(await last()).toBe(6);
-    await page.keyboard.press("ArrowLeft");
-    expect(await last()).toBe(5.5);
-    await page.keyboard.press("End");
-    expect(await last()).toBe(18);
-
-    // by hand along the arc: noon at the top, evening on the left, night below the horizon
-    const box = await page.locator(".wil-arc").boundingBox(), horizon = await page.locator(".wil-horizon").evaluate((e) => e.getBoundingClientRect().top);
-    const midX = box.x + box.width / 2;
-    await page.mouse.move(midX, box.y + 14);
-    await page.mouse.down();
-    expect(await last()).toBeCloseTo(12, 0);
-    await page.mouse.move(box.x + 16, horizon - 18, { steps: 5 });
-    const evening = await last();
-    expect(evening).toBeGreaterThan(15.5);
-    expect(evening).toBeLessThan(18);
-    await page.mouse.move(midX, horizon + 60, { steps: 5 });
-    expect(await last()).toBeCloseTo(0, 0);
-    await page.mouse.move(box.x + box.width - 10, horizon - 16, { steps: 5 });
-    const morning = await last();
-    expect(morning).toBeGreaterThan(6);
-    expect(morning).toBeLessThan(8.5);
-    await page.mouse.up();
-    // the disc is where the hand let go, and the model has not been turned by it
-    const disc = await sun.boundingBox();
-    expect(disc.x + disc.width / 2).toBeGreaterThan(midX + 100);
-    expect(await wil(page, "orbit")).toEqual([0, 0]);
-    // back to the story
-    await page.locator(".wil-sun-back").click();
-    expect(await last()).toBe(null);
-    await expect(page.locator(".wil-clock")).toHaveText("kl. 12:00");
-    await expect(page.locator(".wil-sun-back")).toBeHidden();
-    await sun.press("ArrowRight");
-    expect(await last()).toBe(12.5);
-    await page.mouse.dblclick(midX, box.y + 14);
-    expect(await last()).toBe(null);
-  });
-
-  test("the sun can be taken hold of at midnight too, and the words under its path are not a part of the path", async ({ page }) => {
-    await open(page);
-    const sun = page.getByRole("slider"), last = async () => (await wil(page, "suns")).slice(-1)[0];
-    await page.locator(".wil-sun-foot > span").click();
-    expect(await last()).toBe(null);
-    await expect(sun).toBeFocused();
-    await page.keyboard.press("Home");
-    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
-    await expect(page.locator(".wil-clock")).toHaveText("kl. 00:00");
-    const disc = await sun.boundingBox(), x = disc.x + disc.width / 2, y = disc.y + disc.height / 2;
-    await page.mouse.move(x, y + 5);
-    await page.mouse.down();
-    await page.mouse.move(x + 100, y - 40, { steps: 5 });
-    await page.mouse.up();
-    expect(await last()).toBeGreaterThan(6);
-    await expect(page.locator(".wil-sun-back")).toBeVisible();
+    await expect(page.locator(".wil-room").getByRole("slider")).toHaveCount(0);
+    await expect(page.locator(".wil-room")).not.toContainText(/\bsol|kl\. \d/i);
+    const engine = await (await page.request.get("/assets/js/wilson-scene.js")).text();
+    expect(engine.match(/^const HOUR = .*$/gm)).toEqual(["const HOUR = 10;"]);
+    expect(engine).not.toMatch(/^ +(sun|hour)\(/m);          // (what the page could ask it for)
   });
 
   test("the model turns all the way round, stays there, and finds back to its start view", async ({ page }) => {
@@ -886,7 +818,7 @@ test.describe("3D Wilson cycle: the opened model", () => {
         // nothing lies on anything else
         const boxes = all.flatMap((n) => (n.bracket ? [n.word, n.bracket] : [n.word]).map((b) => ({ ...b, id: n.id })));
         for (let i = 0; i < boxes.length; i++) for (let k = i + 1; k < boxes.length; k++) expect(cross(boxes[i], boxes[k]), `${boxes[i].id} / ${boxes[k].id}`).toBe(false);
-        const others = await page.evaluate(() => [".wil-room .wil-step.is-on", ".wil-sun", ".wil-close", ".wil-toggle", ".wil-foot"].map((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, sel }; }));
+        const others = await page.evaluate(() => [".wil-room .wil-step.is-on", ".wil-close", ".wil-toggle", ".wil-foot"].map((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, sel }; }));
         for (const b of boxes) {
           for (const o of others) expect(cross(b, o), `${b.id} / ${o.sel}`).toBe(false);
           expect(b.l >= 0 && b.t >= 0 && b.r <= w && b.b <= h, b.id).toBe(true);
@@ -1002,7 +934,6 @@ test.describe("3D Wilson cycle: the opened model", () => {
     });
     const data = await page.evaluate(() => JSON.parse(document.getElementById("i18n-data").textContent));
     for (const [key, text] of await texts()) expect(text, key).toBe(data.nb[key]);
-    await expect(page.locator(".wil-clock")).toHaveText("kl. 08:00");
     await page.keyboard.press("Escape");
     await shut(page);
     await page.locator(".lang-toggle").first().click();
@@ -1011,8 +942,6 @@ test.describe("3D Wilson cycle: the opened model", () => {
     for (const [key, text] of en) expect(text, key).toBe(data.en[key]);
     await page.locator(".wil-open").click();
     await expect(page.locator(".wil-room")).toHaveClass(/is-ready/);
-    await expect(page.locator(".wil-clock")).toHaveText("08:00");
-    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "08:00");
     // (Pause is Pause in both)
     const same = Object.keys(data.nb).filter((k) => k.startsWith("wil.") && !/\.href$/.test(k) && data.nb[k] === data.en[k]);
     expect(same).toEqual(["wil.pause"]);
@@ -1166,12 +1095,12 @@ test.describe("3D Wilson cycle: the opened model", () => {
     await open(page);
     await stop(page, 3).click();
     await settled(page, 3);
-    // (the reader is just moving the sun)
-    const sun = await page.locator(".wil-arc").boundingBox();
-    await page.mouse.move(sun.x + 150, sun.y + 14);
+    // (the reader is just turning it)
+    await page.mouse.move(700, 300);
     await page.mouse.down();
+    await page.mouse.move(740, 300, { steps: 3 });
     await page.evaluate(() => document.querySelector(".wil-canvas").dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
-    await page.mouse.move(sun.x + 100, sun.y + 20, { steps: 3 });
+    await page.mouse.move(800, 310, { steps: 3 });
     await page.mouse.up();
     await expect(page.locator(".wil-room")).not.toHaveClass(/is-ready/);
     await expect(page.locator(".wil-still")).toHaveAttribute("src", /wilson-3\.webp/);
@@ -1202,7 +1131,7 @@ test.describe("3D Wilson cycle: the opened model", () => {
           const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, what: (e.className + " " + e.textContent.trim().slice(0, 20)).trim() };
         });
         return {
-          text: list(".wil-room .wil-step.is-on > *, .wil-room .wil-panel.is-on, .wil-go"), hint: list(".wil-hint"), keys: list(".wil-close, .wil-toggle, .wil-view, .wil-play"), sun: list(".wil-sun"), line: list(".wil-line"),
+          text: list(".wil-room .wil-step.is-on > *, .wil-room .wil-panel.is-on, .wil-go"), hint: list(".wil-hint"), keys: list(".wil-close, .wil-toggle, .wil-view, .wil-play"), line: list(".wil-line"),
           marks: list(".wil-stop-name").filter((b) => b.w > 2), places: list(".wil-place .wil-word"),
           small: [...document.querySelectorAll(".wil-room *")].filter((e) => e.children.length === 0 && e.textContent.trim() && getComputedStyle(e).visibility === "visible" && parseFloat(getComputedStyle(e).fontSize) < 14).map((e) => e.className),
           body: parseFloat(getComputedStyle(document.querySelector(".wil-room .wil-step.is-on .wil-what")).fontSize)
@@ -1212,9 +1141,7 @@ test.describe("3D Wilson cycle: the opened model", () => {
       const inside = (b) => { expect(b.l, b.what).toBeGreaterThanOrEqual(-0.5); expect(b.r, b.what).toBeLessThanOrEqual(w + 0.5); expect(b.t, b.what).toBeGreaterThanOrEqual(0); expect(b.b, b.what).toBeLessThanOrEqual(h + 0.5); };
       const clear = (s) => {
         for (const b of [...s.text, ...s.hint, ...s.keys, ...s.marks, ...s.places, ...s.line]) inside(b);
-        for (const t of [...s.text, ...s.hint]) for (const other of [...s.keys, ...s.line, ...s.sun]) expect(meets(t, other), `${t.what} / ${other.what}`).toBe(false);
-        // (the ends of the horizon may reach a little under a button)
-        for (const b of [...s.keys, ...s.line]) expect(meets(b, { ...s.sun[0], l: s.sun[0].l + 8, r: s.sun[0].r - 8 }), `${b.what} / the sun`).toBe(false);
+        for (const t of [...s.text, ...s.hint]) for (const other of [...s.keys, ...s.line]) expect(meets(t, other), `${t.what} / ${other.what}`).toBe(false);
         for (let i = 0; i < s.keys.length; i++) for (let k = i + 1; k < s.keys.length; k++) expect(meets(s.keys[i], s.keys[k]), `${s.keys[i].what} / ${s.keys[k].what}`).toBe(false);
         for (let i = 1; i < s.marks.length; i++) expect(meets(s.marks[i - 1], s.marks[i]), s.marks[i].what).toBe(false);
       };
@@ -1235,7 +1162,6 @@ test.describe("3D Wilson cycle: the opened model", () => {
       expect(s.keys.length).toBe(4);
       for (const b of s.keys) expect(b.h, b.what).toBeGreaterThanOrEqual(40);
       expect(s.line[0].h).toBeGreaterThanOrEqual(44);
-      expect(s.sun[0].w).toBeGreaterThanOrEqual(w < 360 ? 110 : 168);
       expect(s.small).toEqual([]);
       expect(s.body).toBeGreaterThanOrEqual(h < 541 ? 15 : 16);
       // the map: every place's text fits, or can be scrolled
@@ -1264,7 +1190,7 @@ test.describe("3D Wilson cycle: the opened model", () => {
       await page.waitForTimeout(600);
       const b = await page.evaluate(() => {
         const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, what: e.className }; };
-        return { text: box(document.querySelector(".wil-room .wil-step.is-on")), others: [...document.querySelectorAll(".wil-close, .wil-toggle, .wil-view, .wil-play, .wil-line, .wil-sun")].filter((e) => e.offsetWidth && getComputedStyle(e).visibility === "visible").map(box) };
+        return { text: box(document.querySelector(".wil-room .wil-step.is-on")), others: [...document.querySelectorAll(".wil-close, .wil-toggle, .wil-view, .wil-play, .wil-line")].filter((e) => e.offsetWidth && getComputedStyle(e).visibility === "visible").map(box) };
       });
       for (const o of b.others) {
         expect(Math.min(b.text.r, o.r) - Math.max(b.text.l, o.l) > 0.5 && Math.min(b.text.b, o.b) - Math.max(b.text.t, o.t) > 0.5, o.what).toBe(false);
@@ -1291,14 +1217,14 @@ test.describe("3D Wilson cycle: the opened model", () => {
       const lum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
       const check = async (what) => {
         await page.waitForTimeout(900);
-        const parts = await page.evaluate(() => [...document.querySelectorAll(".wil-room .wil-step.is-on > *, .wil-panel.is-on > *, .wil-go button, .wil-clock, .wil-sun-foot > *, .wil-toggle span, .wil-view, .wil-close, .wil-play span, .wil-stop-name, .wil-hint span")]
+        const parts = await page.evaluate(() => [...document.querySelectorAll(".wil-room .wil-step.is-on > *, .wil-panel.is-on > *, .wil-go button, .wil-toggle span, .wil-view, .wil-close, .wil-play span, .wil-stop-name, .wil-hint span")]
           .filter((e) => getComputedStyle(e).visibility === "visible" && e.offsetWidth > 2 && !e.hidden).map((e) => {
             const range = document.createRange(); range.selectNodeContents(e);
             const r = range.getBoundingClientRect(), s = getComputedStyle(e);
             return { x: Math.floor(r.left), y: Math.floor(r.top), width: Math.ceil(r.width), height: Math.ceil(r.height), color: s.color.match(/[\d.]+/g).map(Number), what: e.className || e.parentNode.className || e.tagName };
           }));
         expect(parts.length).toBeGreaterThan(6);
-        const style = await page.addStyleTag({ content: ".wil-room :is(h3, h4, p, a, span, button) { color: transparent !important; text-decoration-color: transparent !important; transition: none !important; } .wil-names, .wil-arc, .wil-disc { opacity: 0 !important; }" });
+        const style = await page.addStyleTag({ content: ".wil-room :is(h3, h4, p, a, span, button) { color: transparent !important; text-decoration-color: transparent !important; transition: none !important; } .wil-names { opacity: 0 !important; }" });
         const shot = await page.screenshot();
         const worst = await page.evaluate(async ([b64, parts]) => {
           const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
@@ -1317,7 +1243,6 @@ test.describe("3D Wilson cycle: the opened model", () => {
       await stop(page, 5).evaluate((b) => b.click());
       await settled(page, 5);
       await page.keyboard.press("+");
-      await page.getByRole("slider").press("ArrowRight");
       await check("step 5");
       await toMap(page);
       await check("the map");
@@ -1418,11 +1343,6 @@ test.describe("3D Wilson cycle: on a phone", () => {
   const at = (page, t) => film(page).evaluate((f, t) => { f.currentTime = t; }, t);
   // almost at the end of the stand-in, which is a little longer than the film
   const toEnd = (page) => film(page).evaluate((f) => { f.currentTime = f.duration - 0.3; });
-  // when the page's clock says this hour (first), in seconds of the film
-  const when = (page, hour) => film(page).evaluate((f, hour) => {
-    const c = f.dataset.clock.split(" ").map((p) => p.split(":").map(Number)), i = c.findIndex((p) => p[1] >= hour);
-    return i < 1 ? c[0][0] : c[i - 1][0] + (c[i][0] - c[i - 1][0]) * (hour - c[i - 1][1]) / (c[i][1] - c[i - 1][1]);
-  }, hour);
 
   async function onPhone(page, size) {
     const asked = [];
@@ -1483,15 +1403,12 @@ test.describe("3D Wilson cycle: on a phone", () => {
       await at(page, starts[i] + 0.1);
       await expect.poll(() => sign(page)).toEqual([nb[`wil.s${i}.name`], nb[`wil.s${i}.time`]]);
     }
-    // at the end the sun goes down over the mountains, and the sign tells the time
-    await at(page, await when(page, 17.5));
-    await expect.poll(() => sign(page)).toEqual([nb["wil.s7.name"], "kl. 17:30"]);
-    await at(page, 0.2 + await when(page, 21.94));       // (the night stands still for a moment)
-    await expect.poll(() => sign(page)).toEqual([nb["wil.p.village.name"], "kl. 22:00"]);
+    // at the end it goes down to the village, which is a place and has no time
+    await at(page, starts[STEPS] + 0.1);
+    await expect.poll(() => sign(page)).toEqual([nb["wil.p.village.name"], "\u00a0"]);
+    expect(await page.locator(".wil-frame").evaluate((e) => e.offsetHeight)).toBe(high);
     await page.locator(".lang-toggle").first().tap();
-    await expect.poll(() => sign(page)).toEqual([en["wil.p.village.name"], "22:00"]);
-    await at(page, 0.2 + await when(page, 33.14));
-    await expect.poll(() => sign(page)).toEqual([en["wil.p.village.name"], "09:10"]);
+    await expect.poll(() => sign(page)).toEqual([en["wil.p.village.name"], "\u00a0"]);
     await expect(button(page)).toHaveText("Play", { useInnerText: true });
     // and back again
     await at(page, starts[2] + 0.5);
@@ -1614,9 +1531,9 @@ test.describe("3D Wilson cycle: on a phone", () => {
     // its length, from the movie header
     const head = file.indexOf("mvhd") + 4, seconds = file.readUInt32BE(head + 16) / file.readUInt32BE(head + 12);
     await page.goto(PAGE);
-    const clock = await film(page).evaluate((f) => f.dataset.clock.split(" ").map((p) => p.split(":").map(Number)));
-    expect(seconds - clock[clock.length - 1][0]).toBeGreaterThanOrEqual(0);
-    expect(seconds - clock[clock.length - 1][0]).toBeLessThan(0.2);
+    const length = await film(page).evaluate((f) => Number(f.dataset.length));
+    expect(seconds - length).toBeGreaterThanOrEqual(0);
+    expect(seconds - length).toBeLessThan(0.2);
     const starts = await film(page).evaluate((f) => f.dataset.steps.split(" ").map(Number));
     expect(starts[STEPS]).toBeLessThan(seconds);
   });
@@ -1817,7 +1734,7 @@ test.describe("3D Wilson cycle: the real model", () => {
   };
   const rests = (page, i) => expect.poll(() => page.locator(".wil-knob").evaluate((e) => (new DOMMatrix(getComputedStyle(e).transform).e / e.offsetWidth) * 7), { timeout: 90000 }).toBeCloseTo(i, 1);
 
-  test("draws a scene that changes from step to step and with the sun, without errors", async ({ page }) => {
+  test("draws a scene that changes from step to step, without errors", async ({ page }) => {
     test.setTimeout(240000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -1834,9 +1751,6 @@ test.describe("3D Wilson cycle: the real model", () => {
     expect(apart(pictures[0], pictures[1])).toBeGreaterThan(6);
     expect(apart(pictures[1], pictures[2])).toBeGreaterThan(6);
     await expect(page.locator(".wil-place .wil-word:visible").first()).toBeVisible();
-    await page.getByRole("slider").press("Home");
-    await page.waitForTimeout(3500);
-    expect(apart(pictures[2], await look(page))).toBeGreaterThan(4);
     expect(errors).toEqual([]);
   });
 
@@ -1900,7 +1814,7 @@ test.describe("3D Wilson cycle: the real model", () => {
       const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
       const W = 160, H = 100, look = () => { const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
       // the mountains with their snow, without a word on them
-      scene.resize(W, H, 1); scene.time(7); scene.sun(12); scene.still(); scene.frame(0);
+      scene.resize(W, H, 1); scene.time(7); scene.still(); scene.frame(0);
       const bare = look();
       // four fields: as it was, darker, under the first ceiling, under the second (the top row of the map is the top of the picture)
       const map = new Uint8Array([255, 0, 0, 0, 148, 0, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0]);
@@ -1927,7 +1841,7 @@ test.describe("3D Wilson cycle: the real model", () => {
       if (!gl) return "skip";
       const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
       const W = 960, H = 600, p = new Uint8Array(W * H * 4), cut = { x: [], y: [] }, views = [];
-      scene.resize(W, H, 1); scene.insets(0, 0, 80, 0); scene.time(0); scene.sun(12);
+      scene.resize(W, H, 1); scene.insets(0, 0, 80, 0); scene.time(0);
       for (const yaw of [0, 0.6, 1.2, -1]) {
         scene.orbit(yaw, 0); scene.still(); scene.frame(0);
         gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);
@@ -1967,7 +1881,7 @@ test.describe("3D Wilson cycle: the real model", () => {
       const canvas = document.createElement("canvas");
       if (!canvas.getContext("webgl2")) return "skip";
       const data = await (await fetch("/assets/3d/wilson-land.bin")).arrayBuffer(), scene = await window.WilsonScene.create(canvas, { data, tier: "low", reduced: true, told() {} });
-      scene.resize(320, 200, 1); scene.insets(0, 0, 0, 0); scene.sun(12);
+      scene.resize(320, 200, 1); scene.insets(0, 0, 0, 0);
       return [2, 3, 4, 5].map((t) => {
         scene.time(t); scene.still(); scene.frame(0);
         return words.map((id) => { const at = { on: 0 }; scene.anchor(id, at); return { id, on: at.on, x: at.x, y: at.y }; }).filter((n) => n.on > 0.99).sort((a, b) => a.x - b.x);
