@@ -1766,57 +1766,18 @@ test.describe("The front picture lifts off About me", () => {
     expect(new Set(await page.evaluate(() => window.__seen))).toEqual(new Set(["1"]));
   });
 
-  // "Extend the yellowish thing background light to the top ... add some of
-  // the clouds ... keep the mountains as they are dont edit them"
-  test("Devon has a golden evening sky with clouds from the section's top down behind the mountains, and dark words on it; the other periods keep their own skies", async ({ page, request }) => {
-    await page.setViewportSize({ width: 1901, height: 945 });
-    await page.addInitScript(() => { try { localStorage.setItem("theme", "devonian"); } catch (e) {} });
+  // the owner, 2027-01-01, of the golden sky with clouds that Devon had for a
+  // while: "remove the different atmosphere background ... and go back to the
+  // original (same as the other palettes)"
+  test("every period, Devon too, has the scene's own sky behind the mountains, and Devon's words are as light as the other dark periods'", async ({ page }) => {
     await page.goto(PAGE_URL);
-    const sky = page.locator("#om-meg .about-sky");
-    await expect(sky).toHaveAttribute("aria-hidden", "true");
-    const url = await sky.evaluate((el) => (getComputedStyle(el).backgroundImage.match(/url\("([^"]+)"\)/) || [])[1]);
-    expect(url).toMatch(/assets\/img\/about\/sky-gold\.webp$/);
-    const file = await request.get(url);
-    expect(file.status()).toBe(200);
-    expect((await file.body()).length).toBeLessThan(200 * 1024);
-    // it reaches from the top edge to well below the ridges
-    const r = await page.evaluate(() => {
-      const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const s = box("#om-meg"), k = box("#om-meg .about-sky"), p = box("#om-meg .about-scene");
-      return { top: k.top - s.top, left: k.left - s.left, right: s.right - k.right, foot: k.bottom, horizon: p.top + p.height * 0.5 };
-    });
-    expect(Math.abs(r.top) + Math.abs(r.left) + Math.abs(r.right), JSON.stringify(r)).toBeLessThan(1);
-    expect(r.foot, JSON.stringify(r)).toBeGreaterThan(r.horizon);
-    // the scene's own evening-blue sky is kept only behind the land, where it
-    // shines through the hairlines between the shapes
-    await expect(page.locator("#om-meg .about-scene .sky-devonian")).toHaveCSS("clip-path", /^polygon\(/);
-    await toAbout(page);
-    await page.waitForTimeout(700);
-    const shot = (await page.screenshot()).toString("base64");
-    const spots = await page.evaluate(async (shot) => {
-      const pic = new Image();
-      pic.src = "data:image/png;base64," + shot;
-      await pic.decode();
-      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-      ctx.canvas.width = pic.width;
-      ctx.canvas.height = pic.height;
-      ctx.drawImage(pic, 0, 0);
-      // open sky, from under the menu bar down to between the summits
-      return [[120, 90], [120, 300], [1750, 90], [1750, 380], [700, 420], [800, 560], [1400, 560]].map(([x, y]) => [x, y, ...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
-    }, shot);
-    for (const [x, y, red, green, blue] of spots) {
-      const say = `at ${x},${y}: ${red} ${green} ${blue}`;
-      expect(red, say).toBeGreaterThan(150);
-      expect(red, say).toBeGreaterThan(green);
-      expect(green, say).toBeGreaterThan(blue + 15);
-    }
-    await expect(page.locator("#om-meg .text-col h2")).toHaveCSS("color", "rgb(43, 26, 13)");
-    await expect(page.locator("#om-meg .text-col p").first()).toHaveCSS("color", "rgb(43, 26, 13)");
+    await expect(page.locator("#om-meg .about-sky")).toHaveCount(0);
     for (const theme of PERIODS) {
-      if (theme === "devonian") continue;
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await expect(sky, theme).toBeHidden();
+      await expect(page.locator(`#om-meg .about-scene .sky-${theme}`), theme).toHaveCSS("display", "inline");
       await expect(page.locator(`#om-meg .about-scene .sky-${theme}`), theme).toHaveCSS("clip-path", "none");
+      const dark = await page.locator("#om-meg").evaluate((el) => ["h2", ".text-col p", ".peak-group-name"].map((q) => getComputedStyle(el.querySelector(q)).color.match(/\d+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0) / 3 < 128));
+      expect(dark, theme).toEqual(Array(3).fill(theme === "quaternary"));
     }
   });
 });
@@ -1888,8 +1849,8 @@ test.describe("About me mountain background", () => {
     expect(order[0]).toBeGreaterThanOrEqual(0);
     expect(order[0]).toBeLessThan(order[1]);
     expect(order[1]).toBe(order[2] - 1);
-    // stars: on the dark skies, none on the light ones (Kvartær, and Devon's
-    // golden evening), none on phones
+    // stars: on the dark skies, none on the light one (Kvartær),
+    // none on phones
     const stars = page.locator("#om-meg .about-stars");
     await expect(stars).toHaveAttribute("aria-hidden", "true");
     expect(parseFloat(await stars.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.3);
@@ -1928,10 +1889,8 @@ test.describe("About me mountain background", () => {
     expect(lit.behind, JSON.stringify(lit)).toBe(0);
     expect(lit.beside, JSON.stringify(lit)).toBeGreaterThan(10);
     await page.evaluate(() => document.head.lastElementChild.remove());
-    for (const light of ["quaternary", "devonian"]) {
-      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), light);
-      await expect(stars).toHaveCSS("opacity", "0");
-    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "quaternary"));
+    await expect(stars).toHaveCSS("opacity", "0");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "cretaceous"));
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(stars).toBeHidden();
